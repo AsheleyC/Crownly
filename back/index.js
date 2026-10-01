@@ -1,0 +1,69 @@
+require('dotenv').config();
+
+const ip = require('ip');
+const express = require('express');
+const cors = require('cors');
+
+const pool = require('./src/database/connection');
+const authRoutes = require('./src/routes/authRoutes');
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+app.use('/auth', authRoutes);
+
+app.get('/', (req, res) => {
+    res.json({
+        mensagem: 'API Crownly funcionando 👑',
+    });
+});
+
+app.get('/health', async (req, res) => {
+    try {
+        const [resultado] = await pool.query(
+            'SELECT NOW() AS horario'
+        );
+
+        res.json({
+            api: 'online',
+            banco: 'conectado',
+            horario: resultado[0].horario,
+        });
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            api: 'online',
+            banco: 'erro',
+            erro: error.message,
+        });
+    }
+});
+
+app.get('/livros', async (req, res) => {
+    try {
+        const [livros] = await pool.query(`
+      SELECT *
+      FROM livros
+      ORDER BY titulo
+    `);
+
+        res.json(livros);
+
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            mensagem: 'Erro ao buscar livros.',
+        });
+    }
+});
+
+
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor rodando em: http://${ip.address()}:${PORT}`);
+});
