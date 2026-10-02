@@ -1,0 +1,27 @@
+const express = require('express');
+const authMiddleware = require('../middleware/authMiddleware');
+const {
+    listar,
+    criar,
+    renomear,
+    excluir,
+    reordenar,
+    adicionarLivro,
+    alterarLivro,
+    removerLivro
+} = require('../controllers/estanteController');
+
+const router = express.Router();
+
+router.get('/', authMiddleware, listar);
+router.post('/', authMiddleware, criar);
+router.patch('/reordenar', authMiddleware, reordenar);
+
+router.patch('/:id', authMiddleware, renomear);
+router.delete('/:id', authMiddleware, excluir);
+
+router.post('/:id/livros', authMiddleware, adicionarLivro);
+router.patch('/:id/livros/:livroId', authMiddleware, alterarLivro);
+router.delete('/:id/livros/:livroId', authMiddleware, removerLivro);
+
+module.exports = router;

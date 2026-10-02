@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,14 +16,19 @@ export default function CrownlyInput({
     autoCapitalize = 'sentences',
     maxLength,
     autoCorrect = true,
+    onSubmitEditing,
+    returnKeyType,
     style
 }) {
     const theme = useTheme();
     const [focused, setFocused] = useState(false);
     const [mostrarSenha, setMostrarSenha] = useState(false);
 
-    const campoSenha = secureTextEntry;
-    const senhaOculta = campoSenha && !mostrarSenha;
+    useEffect(() => {
+        if (!secureTextEntry) setMostrarSenha(false);
+    }, [secureTextEntry]);
+
+    const senhaOculta = secureTextEntry && !mostrarSenha;
 
     return (
         <View style={[styles.wrapper, style]}>
@@ -67,6 +72,8 @@ export default function CrownlyInput({
                     selectionColor={theme.colors.primary}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
+                    onSubmitEditing={onSubmitEditing}
+                    returnKeyType={returnKeyType}
                     textAlignVertical={multiline ? 'top' : 'center'}
                     style={[
                         styles.input,
@@ -75,7 +82,7 @@ export default function CrownlyInput({
                     ]}
                 />
 
-                {campoSenha && (
+                {secureTextEntry && (
                     <Pressable onPress={() => setMostrarSenha(!mostrarSenha)} hitSlop={10}>
                         <Ionicons
                             name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'}

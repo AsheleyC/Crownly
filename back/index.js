@@ -8,6 +8,8 @@ const pool = require('./src/database/connection');
 const authRoutes = require('./src/routes/authRoutes');
 const perfilRoutes = require('./src/routes/perfilRoutes');
 const livroRoutes = require('./src/routes/livroRoutes');
+const bibliotecaRoutes = require('./src/routes/bibliotecaRoutes');
+const estanteRoutes = require('./src/routes/estanteRoutes');
 
 const app = express();
 
@@ -17,6 +19,8 @@ app.use(express.json());
 app.use('/auth', authRoutes);
 app.use('/perfil', perfilRoutes);
 app.use('/livros', livroRoutes);
+app.use('/biblioteca', bibliotecaRoutes);
+app.use('/estantes', estanteRoutes);
 
 app.get('/', (req, res) => {
     res.json({
