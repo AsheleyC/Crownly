@@ -1,24 +1,14 @@
 import React from 'react';
 
-import {
-  NavigationContainer,
-} from '@react-navigation/native';
-
-import {
-  PaperProvider,
-} from 'react-native-paper';
-
-import {
-  ThemeProvider,
-  useAppTheme,
-} from './src/contexts/ThemeContext';
-
-import TabNavigator from './src/navigation/TabNavigator';
+import { NavigationContainer, } from '@react-navigation/native';
+import { PaperProvider, } from 'react-native-paper';
+import { ThemeProvider, useAppTheme, } from './src/contexts/ThemeContext';
+import { AuthProvider, } from './src/contexts/AuthContext';
+import AppNavigator from './src/navigation/AppNavigator';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 function CrownlyApp() {
-  const {
-    theme,
-  } = useAppTheme();
+  const { theme } = useAppTheme();
 
   const navigationTheme = {
     dark: theme.dark,
@@ -57,17 +47,21 @@ function CrownlyApp() {
 
   return (
     <PaperProvider theme={theme}>
-      <NavigationContainer theme={navigationTheme}>
-        <TabNavigator />
-      </NavigationContainer>
+      <AuthProvider>
+        <NavigationContainer theme={navigationTheme}>
+          <AppNavigator />
+        </NavigationContainer>
+      </AuthProvider>
     </PaperProvider>
   );
 }
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <CrownlyApp />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <CrownlyApp />
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }
