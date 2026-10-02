@@ -1,0 +1,7 @@
+PENDÊNCIAS:
+
+- Na parte de ler, quero que seja parecido com o do ziguur
+- Permitir que aplicativo crie um Widgets
+- Nas partes de escrever com input, fazer o input subir e descer com o teclado, para não tampar minha visão. - Login e cadastro
+- Adicionar mais conquistas
+- A câmera do escanear ibsn não está funcionando
