@@ -1,18 +1,19 @@
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, Switch, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Avatar, Menu, Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 
-import { useAppTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 
 export default function PerfilScreen({ navigation }) {
     const theme = useTheme();
-    const { isDark, toggleTheme } = useAppTheme();
-    const { usuario, token, logout } = useAuth();
+    const { usuario, token } = useAuth();
 
+    const [menuAberto, setMenuAberto] = useState(false);
+    const [carregando, setCarregando] = useState(true);
     const [estatisticas, setEstatisticas] = useState({
         livrosFinalizados: 0,
         totalSessoes: 0,
@@ -21,12 +22,18 @@ export default function PerfilScreen({ navigation }) {
         ofensivaAtual: 0
     });
 
-    useEffect(() => {
-        if (token) carregarEstatisticas();
-    }, [token]);
+    useFocusEffect(
+        useCallback(() => {
+            carregarEstatisticas();
+        }, [token])
+    );
 
     async function carregarEstatisticas() {
+        if (!token) return;
+
         try {
+            setCarregando(true);
+
             const dados = await api('/perfil/estatisticas', {
                 headers: {
                     Authorization: `Bearer ${token}`
@@ -36,218 +43,207 @@ export default function PerfilScreen({ navigation }) {
             setEstatisticas(dados);
         } catch (error) {
             console.log('Erro ao carregar estatísticas:', error.message);
+        } finally {
+            setCarregando(false);
         }
     }
 
-    function formatarTempo(segundos) {
-        const horas = Math.floor(segundos / 3600);
-        const minutos = Math.floor((segundos % 3600) / 60);
+    function iniciais() {
+        if (!usuario?.nome) return 'C';
 
-        if (horas === 0) return `${minutos}min`;
-        if (minutos === 0) return `${horas}h`;
+        return usuario.nome
+            .split(' ')
+            .filter(Boolean)
+            .slice(0, 2)
+            .map(nome => nome[0])
+            .join('')
+            .toUpperCase();
+    }
+
+    function formatarTempo(segundos) {
+        const total = Number(segundos) || 0;
+        const horas = Math.floor(total / 3600);
+        const minutos = Math.floor((total % 3600) / 60);
+
+        if (!horas) return `${minutos} min`;
 
         return `${horas}h ${minutos}min`;
     }
 
-    const inicial = usuario?.nome?.charAt(0).toUpperCase() || '?';
-
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-                <Text variant="headlineMedium" style={[styles.title, { color: theme.colors.text }]}>
-                    Perfil
-                </Text>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+                <View style={styles.header}>
+                    <Text variant="headlineMedium" style={[styles.headerTitle, { color: theme.colors.text }]}>
+                        Perfil
+                    </Text>
 
-                <Card style={[styles.profileCard, { backgroundColor: theme.colors.surface }]}>
-                    <Card.Content style={styles.cardContent}>
-                        {usuario?.foto_url ? (
-                            <Avatar.Image size={95} source={{ uri: usuario.foto_url }} />
-                        ) : (
-                            <Avatar.Text
-                                size={95}
-                                label={inicial}
-                                labelStyle={styles.avatarLabel}
-                                style={{ backgroundColor: theme.colors.primary }}
-                            />
-                        )}
+                    <Menu
+                        visible={menuAberto}
+                        onDismiss={() => setMenuAberto(false)}
+                        anchor={
+                            <Pressable
+                                onPress={() => setMenuAberto(true)}
+                                style={({ pressed }) => [
+                                    styles.menuButton,
+                                    {
+                                        backgroundColor: theme.colors.surface,
+                                        opacity: pressed ? 0.7 : 1
+                                    }
+                                ]}
+                            >
+                                <Ionicons name="ellipsis-horizontal" size={25} color={theme.colors.text} />
+                            </Pressable>
+                        }
+                        contentStyle={[styles.menuContent, { backgroundColor: theme.colors.surface }]}
+                    >
+                        <Menu.Item
+                            leadingIcon="cog-outline"
+                            title="Configurações"
+                            onPress={() => {
+                                setMenuAberto(false);
+                                navigation.navigate('Configuracoes');
+                            }}
+                        />
+                    </Menu>
+                </View>
 
-                        <Text variant="headlineSmall" style={[styles.name, { color: theme.colors.text }]}>
-                            {usuario?.nome || 'Usuário'}
+                <View style={styles.profileArea}>
+                    {usuario?.foto_url ? (
+                        <Avatar.Image size={96} source={{ uri: usuario.foto_url }} />
+                    ) : (
+                        <Avatar.Text
+                            size={96}
+                            label={iniciais()}
+                            style={{ backgroundColor: theme.colors.surfaceVariant }}
+                            color={theme.colors.primary}
+                        />
+                    )}
+
+                    <Text variant="headlineSmall" style={[styles.name, { color: theme.colors.text }]}>
+                        {usuario?.nome || 'Leitor'}
+                    </Text>
+
+                    <Text style={[styles.username, { color: theme.colors.textSecondary }]}>
+                        @{usuario?.username || 'usuario'}
+                    </Text>
+                </View>
+
+                <Pressable
+                    onPress={() => navigation.navigate('AdicionarLivro')}
+                    style={({ pressed }) => [
+                        styles.addBook,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline,
+                            opacity: pressed ? 0.75 : 1
+                        }
+                    ]}
+                >
+                    <View style={[styles.addBookIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons name="add" size={24} color={theme.colors.primary} />
+                    </View>
+
+                    <View style={styles.addBookText}>
+                        <Text style={[styles.addBookTitle, { color: theme.colors.text }]}>
+                            Adicionar livro
                         </Text>
 
                         <Text style={{ color: theme.colors.textSecondary }}>
-                            @{usuario?.username || 'usuario'}
+                            Adicione um novo livro à sua biblioteca
                         </Text>
+                    </View>
 
-                        <View style={styles.mainStats}>
-                            <View style={styles.stat}>
-                                <Text variant="titleLarge" style={[styles.statNumber, { color: theme.colors.text }]}>
+                    <Ionicons name="chevron-forward" size={22} color={theme.colors.textSecondary} />
+                </Pressable>
+
+                <View style={styles.sectionHeader}>
+                    <Text variant="titleLarge" style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                        Sua leitura
+                    </Text>
+                </View>
+
+                {carregando ? (
+                    <View style={styles.loading}>
+                        <ActivityIndicator size="large" color={theme.colors.primary} />
+                    </View>
+                ) : (
+                    <>
+                        <View style={styles.statsGrid}>
+                            <View style={[styles.statCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                <View style={[styles.statIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                    <Ionicons name="book-outline" size={22} color={theme.colors.primary} />
+                                </View>
+
+                                <Text style={[styles.statValue, { color: theme.colors.text }]}>
                                     {estatisticas.livrosFinalizados}
                                 </Text>
-                                <Text style={{ color: theme.colors.textSecondary }}>
-                                    Livros
+
+                                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                                    Livros lidos
                                 </Text>
                             </View>
 
-                            <View style={[styles.statDivider, { backgroundColor: theme.colors.outline }]} />
+                            <View style={[styles.statCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                <View style={[styles.statIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                    <Ionicons name="reader-outline" size={22} color={theme.colors.primary} />
+                                </View>
 
-                            <View style={styles.stat}>
-                                <Text variant="titleLarge" style={[styles.statNumber, { color: theme.colors.text }]}>
+                                <Text style={[styles.statValue, { color: theme.colors.text }]}>
+                                    {estatisticas.paginasLidas}
+                                </Text>
+
+                                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                                    Páginas
+                                </Text>
+                            </View>
+
+                            <View style={[styles.statCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                <View style={[styles.statIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                    <Ionicons name="time-outline" size={22} color={theme.colors.primary} />
+                                </View>
+
+                                <Text style={[styles.statValueSmall, { color: theme.colors.text }]}>
                                     {formatarTempo(estatisticas.tempoTotalSegundos)}
                                 </Text>
-                                <Text style={{ color: theme.colors.textSecondary }}>
-                                    Leitura
+
+                                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                                    Tempo de leitura
                                 </Text>
                             </View>
 
-                            <View style={[styles.statDivider, { backgroundColor: theme.colors.outline }]} />
+                            <View style={[styles.statCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                <View style={[styles.statIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                    <Ionicons name="flame-outline" size={22} color={theme.colors.secondary} />
+                                </View>
 
-                            <View style={styles.stat}>
-                                <Text variant="titleLarge" style={[styles.statNumber, { color: theme.colors.text }]}>
+                                <Text style={[styles.statValue, { color: theme.colors.text }]}>
+                                    {estatisticas.ofensivaAtual}
+                                </Text>
+
+                                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
+                                    Dias seguidos
+                                </Text>
+                            </View>
+                        </View>
+
+                        <View style={[styles.sessionCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                            <View style={[styles.sessionIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                <Ionicons name="repeat-outline" size={24} color={theme.colors.primary} />
+                            </View>
+
+                            <View style={styles.sessionText}>
+                                <Text style={[styles.sessionValue, { color: theme.colors.text }]}>
                                     {estatisticas.totalSessoes}
                                 </Text>
+
                                 <Text style={{ color: theme.colors.textSecondary }}>
-                                    Sessões
+                                    sessões de leitura registradas
                                 </Text>
                             </View>
                         </View>
-                    </Card.Content>
-                </Card>
-
-                <View style={styles.section}>
-                    <Text variant="titleMedium" style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                        AÇÕES
-                    </Text>
-
-                    <TouchableRipple
-                        onPress={() => navigation.navigate('AdicionarLivro')}
-                        borderless
-                        style={styles.actionRow}
-                    >
-                        <View style={styles.actionContent}>
-                            <View style={styles.actionLeft}>
-                                <View style={[styles.actionIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                                    <Ionicons name="add" size={24} color={theme.colors.primary} />
-                                </View>
-
-                                <View>
-                                    <Text variant="titleMedium" style={{ color: theme.colors.text }}>
-                                        Adicionar livro
-                                    </Text>
-                                    <Text style={{ color: theme.colors.textSecondary }}>
-                                        Adicione por ISBN ou manualmente
-                                    </Text>
-                                </View>
-                            </View>
-
-                            <Ionicons name="chevron-forward" size={21} color={theme.colors.textSecondary} />
-                        </View>
-                    </TouchableRipple>
-                </View>
-
-                <View style={styles.section}>
-                    <Text variant="titleMedium" style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                        ESTATÍSTICAS
-                    </Text>
-
-                    <View style={[styles.statisticsRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.statisticsLeft}>
-                            <Ionicons name="flame-outline" size={22} color={theme.colors.textSecondary} />
-                            <Text style={[styles.statisticsLabel, { color: theme.colors.text }]}>
-                                Ofensiva atual
-                            </Text>
-                        </View>
-
-                        <Text style={[styles.statisticsValue, { color: theme.colors.text }]}>
-                            {estatisticas.ofensivaAtual} dias
-                        </Text>
-                    </View>
-
-                    <View style={[styles.statisticsRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.statisticsLeft}>
-                            <Ionicons name="time-outline" size={22} color={theme.colors.textSecondary} />
-                            <Text style={[styles.statisticsLabel, { color: theme.colors.text }]}>
-                                Tempo de leitura
-                            </Text>
-                        </View>
-
-                        <Text style={[styles.statisticsValue, { color: theme.colors.text }]}>
-                            {formatarTempo(estatisticas.tempoTotalSegundos)}
-                        </Text>
-                    </View>
-
-                    <View style={[styles.statisticsRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.statisticsLeft}>
-                            <Ionicons name="book-outline" size={22} color={theme.colors.textSecondary} />
-                            <Text style={[styles.statisticsLabel, { color: theme.colors.text }]}>
-                                Livros finalizados
-                            </Text>
-                        </View>
-
-                        <Text style={[styles.statisticsValue, { color: theme.colors.text }]}>
-                            {estatisticas.livrosFinalizados}
-                        </Text>
-                    </View>
-
-                    <View style={[styles.statisticsRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.statisticsLeft}>
-                            <Ionicons name="reader-outline" size={22} color={theme.colors.textSecondary} />
-                            <Text style={[styles.statisticsLabel, { color: theme.colors.text }]}>
-                                Páginas lidas
-                            </Text>
-                        </View>
-
-                        <Text style={[styles.statisticsValue, { color: theme.colors.text }]}>
-                            {estatisticas.paginasLidas}
-                        </Text>
-                    </View>
-
-                    <View style={[styles.statisticsRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.statisticsLeft}>
-                            <Ionicons name="library-outline" size={22} color={theme.colors.textSecondary} />
-                            <Text style={[styles.statisticsLabel, { color: theme.colors.text }]}>
-                                Sessões
-                            </Text>
-                        </View>
-
-                        <Text style={[styles.statisticsValue, { color: theme.colors.text }]}>
-                            {estatisticas.totalSessoes}
-                        </Text>
-                    </View>
-                </View>
-
-                <View style={styles.section}>
-                    <Text variant="titleMedium" style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                        CONFIGURAÇÕES
-                    </Text>
-
-                    <View style={[styles.settingRow, { borderBottomColor: theme.colors.outline }]}>
-                        <View style={styles.settingLeft}>
-                            <Ionicons name={isDark ? 'moon' : 'moon-outline'} size={22} color={theme.colors.textSecondary} />
-
-                            <View style={styles.settingText}>
-                                <Text variant="titleMedium" style={{ color: theme.colors.text }}>
-                                    Tema escuro
-                                </Text>
-                                <Text style={{ color: theme.colors.textSecondary }}>
-                                    Alterar aparência do Crownly
-                                </Text>
-                            </View>
-                        </View>
-
-                        <Switch value={isDark} onValueChange={toggleTheme} />
-                    </View>
-                </View>
-
-                <Button
-                    mode="outlined"
-                    onPress={logout}
-                    icon={() => <Ionicons name="log-out-outline" size={21} color={theme.colors.error} />}
-                    textColor={theme.colors.error}
-                    style={styles.logoutButton}
-                >
-                    Sair da conta
-                </Button>
+                    </>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -258,136 +254,153 @@ const styles = StyleSheet.create({
         flex: 1
     },
 
-    scrollContent: {
-        padding: 24,
+    content: {
+        paddingHorizontal: 22,
+        paddingTop: 15,
         paddingBottom: 120
     },
 
-    title: {
-        marginBottom: 25,
-        fontWeight: 'bold'
-    },
-
-    profileCard: {
-        borderRadius: 28
-    },
-
-    cardContent: {
+    header: {
+        flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 25
+        justifyContent: 'space-between'
     },
 
-    avatarLabel: {
-        fontSize: 36
+    headerTitle: {
+        fontWeight: '700'
+    },
+
+    menuButton: {
+        width: 46,
+        height: 46,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    menuContent: {
+        borderRadius: 18
+    },
+
+    profileArea: {
+        alignItems: 'center',
+        marginTop: 26
     },
 
     name: {
-        marginTop: 15,
-        fontWeight: 'bold'
+        fontWeight: '700',
+        marginTop: 16
     },
 
-    mainStats: {
-        width: '100%',
+    username: {
+        fontSize: 15,
+        marginTop: 4
+    },
+
+    addBook: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-around',
+        borderWidth: 1,
+        borderRadius: 22,
+        padding: 14,
         marginTop: 30
     },
 
-    stat: {
+    addBookIcon: {
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    addBookText: {
         flex: 1,
-        alignItems: 'center'
+        marginLeft: 13
     },
 
-    statNumber: {
-        fontWeight: 'bold'
+    addBookTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        marginBottom: 3
     },
 
-    statDivider: {
-        width: 1,
-        height: 45,
-        opacity: 0.5
-    },
-
-    section: {
-        marginTop: 35
+    sectionHeader: {
+        marginTop: 32,
+        marginBottom: 14
     },
 
     sectionTitle: {
-        textAlign: 'center',
-        fontWeight: 'bold',
-        marginBottom: 12
+        fontWeight: '700'
     },
 
-    actionRow: {
-        borderRadius: 16
+    loading: {
+        paddingVertical: 50
     },
 
-    actionContent: {
+    statsGrid: {
         flexDirection: 'row',
-        alignItems: 'center',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
-        paddingVertical: 12
+        gap: 12
     },
 
-    actionLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 14
+    statCard: {
+        width: '48%',
+        minHeight: 155,
+        borderWidth: 1,
+        borderRadius: 22,
+        padding: 16
     },
 
-    actionIcon: {
-        width: 46,
-        height: 46,
+    statIcon: {
+        width: 42,
+        height: 42,
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    statisticsRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 17,
-        borderBottomWidth: 1
+    statValue: {
+        fontSize: 28,
+        fontWeight: '700',
+        marginTop: 16
     },
 
-    statisticsLeft: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12
+    statValueSmall: {
+        fontSize: 21,
+        fontWeight: '700',
+        marginTop: 18
     },
 
-    statisticsLabel: {
-        fontSize: 16
+    statLabel: {
+        fontSize: 13,
+        marginTop: 3
     },
 
-    statisticsValue: {
-        fontSize: 16,
-        fontWeight: 'bold'
-    },
-
-    settingRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 17,
-        borderBottomWidth: 1
-    },
-
-    settingLeft: {
-        flex: 1,
+    sessionCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12
+        borderWidth: 1,
+        borderRadius: 22,
+        padding: 16,
+        marginTop: 12
     },
 
-    settingText: {
-        flex: 1
+    sessionIcon: {
+        width: 50,
+        height: 50,
+        borderRadius: 16,
+        alignItems: 'center',
+        justifyContent: 'center'
     },
 
-    logoutButton: {
-        marginTop: 35,
-        borderRadius: 15
+    sessionText: {
+        marginLeft: 14
+    },
+
+    sessionValue: {
+        fontSize: 23,
+        fontWeight: '700'
     }
 });

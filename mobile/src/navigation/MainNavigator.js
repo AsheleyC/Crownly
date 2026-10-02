@@ -4,19 +4,25 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import TabNavigator from './TabNavigator';
 import AdicionarLivroScreen from '../screens/livros/AdicionarLivroScreen';
 import ArrumarEstanteScreen from '../screens/ArrumarEstanteScreen';
+import DetalhesLivroScreen from '../screens/DetalhesLivroScreen';
+import ConfiguracoesScreen from '../screens/ConfiguracoesScreen';
+import ConfiguracoesContaScreen from '../screens/ConfiguracoesContaScreen';
+import AparenciaScreen from '../screens/AparenciaScreen';
+import CalendarioLeituraScreen from '../screens/CalendarioLeituraScreen';
 
 const Stack = createNativeStackNavigator();
 
 export default function MainNavigator() {
     return (
-        <Stack.Navigator
-            screenOptions={{
-                headerShown: false
-            }}
-        >
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Tabs" component={TabNavigator} />
             <Stack.Screen name="AdicionarLivro" component={AdicionarLivroScreen} />
             <Stack.Screen name="ArrumarEstante" component={ArrumarEstanteScreen} />
+            <Stack.Screen name="DetalhesLivro" component={DetalhesLivroScreen} />
+            <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} />
+            <Stack.Screen name="ConfiguracoesConta" component={ConfiguracoesContaScreen} />
+            <Stack.Screen name="Aparencia" component={AparenciaScreen} />
+            <Stack.Screen name="CalendarioLeitura" component={CalendarioLeituraScreen} />
         </Stack.Navigator>
     );
 }

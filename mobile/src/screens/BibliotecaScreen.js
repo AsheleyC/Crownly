@@ -1,22 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-    Image,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    View
-} from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import CrownlyInput from '../components/CrownlyInput';
+import BookCover from '../components/BookCover';
 
 const coresLivros = [
     '#9276B5',
@@ -35,11 +27,9 @@ export default function BibliotecaScreen({ navigation }) {
     const [estantes, setEstantes] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState('');
-
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
     const [busca, setBusca] = useState('');
     const [filtro, setFiltro] = useState('todos');
-
     const [modalNovaEstante, setModalNovaEstante] = useState(false);
     const [nomeNovaEstante, setNomeNovaEstante] = useState('');
     const [criando, setCriando] = useState(false);
@@ -114,7 +104,10 @@ export default function BibliotecaScreen({ navigation }) {
         }
 
         if (filtro === 'todos') return true;
-        if (filtro === 'favoritos') return Boolean(Number(livro.favorito));
+
+        if (filtro === 'favoritos') {
+            return Boolean(Number(livro.favorito));
+        }
 
         return livro.status === filtro;
     }
@@ -131,13 +124,24 @@ export default function BibliotecaScreen({ navigation }) {
             });
     }, [estantes, busca, filtro]);
 
+    function abrirDetalhes(livro) {
+        navigation.navigate('DetalhesLivro', {
+            livroId: livro.livro_id
+        });
+    }
+
     function renderLivro(livro) {
         if (livro.visualizacao === 'deitado') {
             return (
                 <Pressable
                     key={livro.livro_id}
-                    onPress={() => navigation.navigate('ArrumarEstante')}
-                    style={[styles.livroDeitado, { backgroundColor: corLivro(livro) }]}
+                    onPress={() => abrirDetalhes(livro)}
+                    style={[
+                        styles.livroDeitado,
+                        {
+                            backgroundColor: corLivro(livro)
+                        }
+                    ]}
                 >
                     <Text numberOfLines={1} style={styles.tituloDeitado}>
                         {livro.titulo}
@@ -150,8 +154,13 @@ export default function BibliotecaScreen({ navigation }) {
             return (
                 <Pressable
                     key={livro.livro_id}
-                    onPress={() => navigation.navigate('ArrumarEstante')}
-                    style={[styles.lombada, { backgroundColor: corLivro(livro) }]}
+                    onPress={() => abrirDetalhes(livro)}
+                    style={[
+                        styles.lombada,
+                        {
+                            backgroundColor: corLivro(livro)
+                        }
+                    ]}
                 >
                     <Text numberOfLines={2} style={styles.tituloLombada}>
                         {livro.titulo}
@@ -163,24 +172,16 @@ export default function BibliotecaScreen({ navigation }) {
         return (
             <Pressable
                 key={livro.livro_id}
-                onPress={() => navigation.navigate('ArrumarEstante')}
+                onPress={() => abrirDetalhes(livro)}
                 style={styles.capaWrapper}
             >
-                {livro.capa_url ? (
-                    <Image
-                        source={{ uri: livro.capa_url }}
-                        style={styles.capa}
-                        resizeMode="cover"
-                    />
-                ) : (
-                    <View style={[styles.capa, styles.semCapa, { backgroundColor: corLivro(livro) }]}>
-                        <Ionicons name="book-outline" size={25} color="#FFFFFF" />
-
-                        <Text numberOfLines={4} style={styles.semCapaTitulo}>
-                            {livro.titulo}
-                        </Text>
-                    </View>
-                )}
+                <BookCover
+                    uri={livro.capa_url}
+                    isbn={livro.isbn}
+                    titulo={livro.titulo}
+                    style={styles.capa}
+                    iconSize={25}
+                />
             </Pressable>
         );
     }
@@ -188,8 +189,22 @@ export default function BibliotecaScreen({ navigation }) {
     function renderEstante(estante) {
         return (
             <View key={estante.id} style={styles.estante}>
-                <View style={[styles.nomeEstante, { backgroundColor: theme.colors.surface }]}>
-                    <Text style={[styles.nomeEstanteTexto, { color: theme.colors.text }]}>
+                <View
+                    style={[
+                        styles.nomeEstante,
+                        {
+                            backgroundColor: theme.colors.surface
+                        }
+                    ]}
+                >
+                    <Text
+                        style={[
+                            styles.nomeEstanteTexto,
+                            {
+                                color: theme.colors.text
+                            }
+                        ]}
+                    >
                         {estante.nome}
                     </Text>
                 </View>
@@ -209,7 +224,12 @@ export default function BibliotecaScreen({ navigation }) {
                                     estanteNome: estante.nome
                                 })
                             }
-                            style={[styles.adicionarLivro, { backgroundColor: theme.colors.surface }]}
+                            style={[
+                                styles.adicionarLivro,
+                                {
+                                    backgroundColor: theme.colors.surface
+                                }
+                            ]}
                         >
                             <Ionicons name="add" size={26} color={theme.colors.text} />
                         </Pressable>
@@ -229,7 +249,14 @@ export default function BibliotecaScreen({ navigation }) {
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
+        >
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -239,20 +266,45 @@ export default function BibliotecaScreen({ navigation }) {
                 <View style={styles.header}>
                     <Pressable
                         onPress={() => setFiltrosAbertos(!filtrosAbertos)}
-                        style={[styles.headerButton, { backgroundColor: theme.colors.surface }]}
+                        style={[
+                            styles.headerButton,
+                            {
+                                backgroundColor: theme.colors.surface
+                            }
+                        ]}
                     >
                         <Ionicons name="grid-outline" size={25} color={theme.colors.text} />
                     </Pressable>
 
-                    <View style={[styles.headerTitle, { backgroundColor: theme.colors.surface }]}>
-                        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
+                    <View
+                        style={[
+                            styles.headerTitle,
+                            {
+                                backgroundColor: theme.colors.surface
+                            }
+                        ]}
+                    >
+                        <Text
+                            variant="headlineSmall"
+                            style={[
+                                styles.title,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Sua biblioteca
                         </Text>
                     </View>
 
                     <Pressable
                         onPress={() => navigation.navigate('ArrumarEstante')}
-                        style={[styles.headerButton, { backgroundColor: theme.colors.surface }]}
+                        style={[
+                            styles.headerButton,
+                            {
+                                backgroundColor: theme.colors.surface
+                            }
+                        ]}
                     >
                         <Ionicons name="pencil" size={23} color={theme.colors.text} />
                     </Pressable>
@@ -291,20 +343,14 @@ export default function BibliotecaScreen({ navigation }) {
                                         style={[
                                             styles.filtro,
                                             {
-                                                backgroundColor: ativo
-                                                    ? theme.colors.primary
-                                                    : theme.colors.surface,
-                                                borderColor: ativo
-                                                    ? theme.colors.primary
-                                                    : theme.colors.outline
+                                                backgroundColor: ativo ? theme.colors.primary : theme.colors.surface,
+                                                borderColor: ativo ? theme.colors.primary : theme.colors.outline
                                             }
                                         ]}
                                     >
                                         <Text
                                             style={{
-                                                color: ativo
-                                                    ? theme.colors.onPrimary
-                                                    : theme.colors.text
+                                                color: ativo ? theme.colors.onPrimary : theme.colors.text
                                             }}
                                         >
                                             {nome}
@@ -317,9 +363,22 @@ export default function BibliotecaScreen({ navigation }) {
                 )}
 
                 {!!erro && (
-                    <View style={[styles.erro, { backgroundColor: `${theme.colors.error}12` }]}>
+                    <View
+                        style={[
+                            styles.erro,
+                            {
+                                backgroundColor: `${theme.colors.error}12`
+                            }
+                        ]}
+                    >
                         <Ionicons name="alert-circle-outline" size={20} color={theme.colors.error} />
-                        <Text style={{ color: theme.colors.error, flex: 1 }}>
+
+                        <Text
+                            style={{
+                                color: theme.colors.error,
+                                flex: 1
+                            }}
+                        >
                             {erro}
                         </Text>
                     </View>
@@ -346,7 +405,14 @@ export default function BibliotecaScreen({ navigation }) {
                             >
                                 <Ionicons name="add" size={22} color={theme.colors.text} />
 
-                                <Text style={[styles.novaEstanteTexto, { color: theme.colors.text }]}>
+                                <Text
+                                    style={[
+                                        styles.novaEstanteTexto,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     Adicionar prateleira
                                 </Text>
                             </Pressable>
@@ -371,8 +437,23 @@ export default function BibliotecaScreen({ navigation }) {
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     pointerEvents="box-none"
                 >
-                    <View style={[styles.modalBox, { backgroundColor: theme.colors.background }]}>
-                        <Text variant="titleLarge" style={[styles.modalTitle, { color: theme.colors.text }]}>
+                    <View
+                        style={[
+                            styles.modalBox,
+                            {
+                                backgroundColor: theme.colors.background
+                            }
+                        ]}
+                    >
+                        <Text
+                            variant="titleLarge"
+                            style={[
+                                styles.modalTitle,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Nova prateleira
                         </Text>
 

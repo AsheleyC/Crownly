@@ -1,41 +1,42 @@
 const PerfilModel = require('../models/PerfilModel');
 
-function calcularOfensiva(diasLeitura) {
-    if (!diasLeitura.length) return 0;
+function dataLocal(data = new Date()) {
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const dia = String(data.getDate()).padStart(2, '0');
 
-    const datas = diasLeitura.map(data => {
-        const d = new Date(data);
-        d.setHours(0, 0, 0, 0);
-        return d;
-    });
+    return `${ano}-${mes}-${dia}`;
+}
 
+function adicionarDias(data, quantidade) {
+    const novaData = new Date(data);
+    novaData.setDate(novaData.getDate() + quantidade);
+    return novaData;
+}
+
+function calcularOfensiva(datas) {
+    if (!datas?.length) return 0;
+
+    const conjunto = new Set(datas);
     const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
+    const ontem = adicionarDias(hoje, -1);
 
-    const ontem = new Date(hoje);
-    ontem.setDate(ontem.getDate() - 1);
+    let referencia;
 
-    const primeiraData = datas[0];
-
-    if (
-        primeiraData.getTime() !== hoje.getTime() &&
-        primeiraData.getTime() !== ontem.getTime()
-    ) {
+    if (conjunto.has(dataLocal(hoje))) {
+        referencia = hoje;
+    } else if (conjunto.has(dataLocal(ontem))) {
+        referencia = ontem;
+    } else {
         return 0;
     }
 
-    let ofensiva = 1;
+    let ofensiva = 0;
+    let atual = new Date(referencia);
 
-    for (let i = 1; i < datas.length; i++) {
-        const anterior = datas[i - 1];
-        const atual = datas[i];
-
-        const diferenca = Math.round(
-            (anterior.getTime() - atual.getTime()) / 86400000
-        );
-
-        if (diferenca === 1) ofensiva++;
-        else break;
+    while (conjunto.has(dataLocal(atual))) {
+        ofensiva++;
+        atual = adicionarDias(atual, -1);
     }
 
     return ofensiva;
@@ -56,9 +57,35 @@ async function estatisticas(req, res) {
         console.error(error);
 
         res.status(500).json({
-            mensagem: 'Erro ao buscar estatísticas.'
+            mensagem: 'Erro ao carregar estatísticas.'
         });
     }
 }
 
-module.exports = { estatisticas };
+async function calendario(req, res) {
+    try {
+        const anoAtual = new Date().getFullYear();
+        const ano = Number(req.query.ano) || anoAtual;
+
+        if (ano < 2000 || ano > 2100) {
+            return res.status(400).json({
+                mensagem: 'Ano inválido.'
+            });
+        }
+
+        const dias = await PerfilModel.buscarAtividadeAno(req.usuarioId, ano);
+
+        res.json({
+            ano,
+            dias
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            mensagem: 'Erro ao carregar calendário de leitura.'
+        });
+    }
+}
+
+module.exports = { estatisticas, calendario };

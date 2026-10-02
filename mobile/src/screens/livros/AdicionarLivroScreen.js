@@ -1,7 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+    Image,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Button, IconButton, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import {
+    ActivityIndicator,
+    Button,
+    IconButton,
+    SegmentedButtons,
+    Text,
+    useTheme
+} from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 
@@ -18,8 +34,18 @@ function CapaLivro({ uri, style, theme, iconSize = 30 }) {
 
     if (!uri || erroImagem) {
         return (
-            <View style={[style, styles.coverFallback, { backgroundColor: theme.colors.surfaceVariant }]}>
-                <Ionicons name="book-outline" size={iconSize} color={theme.colors.textSecondary} />
+            <View
+                style={[
+                    style,
+                    styles.coverFallback,
+                    { backgroundColor: theme.colors.surfaceVariant }
+                ]}
+            >
+                <Ionicons
+                    name="book-outline"
+                    size={iconSize}
+                    color={theme.colors.textSecondary}
+                />
             </View>
         );
     }
@@ -37,6 +63,7 @@ function CapaLivro({ uri, style, theme, iconSize = 30 }) {
 export default function AdicionarLivroScreen({ navigation }) {
     const theme = useTheme();
     const { token } = useAuth();
+
     const [permission, requestPermission] = useCameraPermissions();
 
     const [modo, setModo] = useState('catalogo');
@@ -115,11 +142,14 @@ export default function AdicionarLivroScreen({ navigation }) {
             setErro('');
             setPesquisandoCatalogo(true);
 
-            const dados = await api(`/livros/catalogo?q=${encodeURIComponent(buscaCatalogo.trim())}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const dados = await api(
+                `/livros/catalogo?q=${encodeURIComponent(buscaCatalogo.trim())}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             setResultadosCatalogo(dados.resultados || []);
 
@@ -143,7 +173,7 @@ export default function AdicionarLivroScreen({ navigation }) {
     }
 
     async function buscarLivro(isbnRecebido = isbn) {
-        const isbnFormatado = isbnRecebido.replace(/[^0-9Xx]/g, '');
+        const isbnFormatado = String(isbnRecebido).replace(/[^0-9Xx]/g, '');
 
         if (!isbnFormatado) {
             setErro('Informe o ISBN.');
@@ -174,20 +204,26 @@ export default function AdicionarLivroScreen({ navigation }) {
         setErroCamera('');
 
         try {
-            if (!permission?.granted) {
-                const resposta = await requestPermission();
+            let permissaoAtual = permission;
 
-                if (!resposta.granted) {
-                    setErro('É necessário permitir o acesso à câmera para escanear o ISBN.');
-                    return;
-                }
+            if (!permissaoAtual?.granted) {
+                permissaoAtual = await requestPermission();
+            }
+
+            if (!permissaoAtual?.granted) {
+                setErro(
+                    'Você precisa permitir o acesso à câmera para escanear o ISBN.'
+                );
+                return;
             }
 
             setCodigoLido(false);
             setLanterna(false);
             setCameraAberta(true);
         } catch (error) {
-            setErro(`Não foi possível abrir a câmera: ${error.message}`);
+            setErro(
+                `Não foi possível solicitar acesso à câmera: ${error.message}`
+            );
         }
     }
 
@@ -330,22 +366,37 @@ export default function AdicionarLivroScreen({ navigation }) {
                 />
 
                 <View style={styles.resultInfo}>
-                    <Text numberOfLines={2} style={[styles.resultTitle, { color: theme.colors.text }]}>
+                    <Text
+                        numberOfLines={2}
+                        style={[styles.resultTitle, { color: theme.colors.text }]}
+                    >
                         {livro.titulo}
                     </Text>
 
-                    <Text numberOfLines={1} style={{ color: theme.colors.textSecondary }}>
+                    <Text
+                        numberOfLines={1}
+                        style={{ color: theme.colors.textSecondary }}
+                    >
                         {livro.autor || 'Autor não disponível'}
                     </Text>
 
                     {!!livro.total_paginas && (
-                        <Text style={[styles.resultDetail, { color: theme.colors.textSecondary }]}>
+                        <Text
+                            style={[
+                                styles.resultDetail,
+                                { color: theme.colors.textSecondary }
+                            ]}
+                        >
                             {livro.total_paginas} páginas
                         </Text>
                     )}
                 </View>
 
-                <Ionicons name="add-circle-outline" size={27} color={theme.colors.primary} />
+                <Ionicons
+                    name="add-circle-outline"
+                    size={27}
+                    color={theme.colors.primary}
+                />
             </Pressable>
         );
     }
@@ -367,11 +418,20 @@ export default function AdicionarLivroScreen({ navigation }) {
                     iconSize={32}
                 />
 
-                <Text numberOfLines={2} style={[styles.featuredTitle, { color: theme.colors.text }]}>
+                <Text
+                    numberOfLines={2}
+                    style={[styles.featuredTitle, { color: theme.colors.text }]}
+                >
                     {livro.titulo}
                 </Text>
 
-                <Text numberOfLines={1} style={[styles.featuredAuthor, { color: theme.colors.textSecondary }]}>
+                <Text
+                    numberOfLines={1}
+                    style={[
+                        styles.featuredAuthor,
+                        { color: theme.colors.textSecondary }
+                    ]}
+                >
                     {livro.autor || ''}
                 </Text>
             </Pressable>
@@ -383,7 +443,13 @@ export default function AdicionarLivroScreen({ navigation }) {
 
         return (
             <View style={styles.featuredSection}>
-                <Text variant="titleLarge" style={[styles.featuredSectionTitle, { color: theme.colors.text }]}>
+                <Text
+                    variant="titleLarge"
+                    style={[
+                        styles.featuredSectionTitle,
+                        { color: theme.colors.text }
+                    ]}
+                >
                     {tituloSecao}
                 </Text>
 
@@ -400,7 +466,12 @@ export default function AdicionarLivroScreen({ navigation }) {
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                { backgroundColor: theme.colors.background }
+            ]}
+        >
             <KeyboardAvoidingView
                 style={styles.container}
                 behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -412,9 +483,19 @@ export default function AdicionarLivroScreen({ navigation }) {
                     contentContainerStyle={styles.content}
                 >
                     <View style={styles.header}>
-                        <IconButton icon="arrow-left" size={25} onPress={() => navigation.goBack()} />
+                        <IconButton
+                            icon="arrow-left"
+                            size={25}
+                            onPress={() => navigation.goBack()}
+                        />
 
-                        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
+                        <Text
+                            variant="headlineSmall"
+                            style={[
+                                styles.title,
+                                { color: theme.colors.text }
+                            ]}
+                        >
                             Adicionar livro
                         </Text>
 
@@ -425,9 +506,21 @@ export default function AdicionarLivroScreen({ navigation }) {
                         value={modo}
                         onValueChange={setModo}
                         buttons={[
-                            { value: 'catalogo', label: 'Catálogo', icon: 'bookshelf' },
-                            { value: 'isbn', label: 'ISBN', icon: 'barcode' },
-                            { value: 'manual', label: 'Manual', icon: 'pencil' }
+                            {
+                                value: 'catalogo',
+                                label: 'Catálogo',
+                                icon: 'bookshelf'
+                            },
+                            {
+                                value: 'isbn',
+                                label: 'ISBN',
+                                icon: 'barcode'
+                            },
+                            {
+                                value: 'manual',
+                                label: 'Manual',
+                                icon: 'pencil'
+                            }
                         ]}
                         style={styles.segmented}
                     />
@@ -459,55 +552,97 @@ export default function AdicionarLivroScreen({ navigation }) {
 
                             {pesquisandoCatalogo && (
                                 <View style={styles.loading}>
-                                    <ActivityIndicator size="large" color={theme.colors.primary} />
+                                    <ActivityIndicator
+                                        size="large"
+                                        color={theme.colors.primary}
+                                    />
                                 </View>
                             )}
 
-                            {!pesquisandoCatalogo && resultadosCatalogo.length > 0 && (
-                                <View style={styles.results}>
-                                    <View style={styles.resultsHeader}>
-                                        <Text variant="titleLarge" style={{ color: theme.colors.text, fontWeight: '700' }}>
-                                            Resultados
-                                        </Text>
-
-                                        <Pressable onPress={() => {
-                                            setResultadosCatalogo([]);
-                                            setBuscaCatalogo('');
-                                        }}>
-                                            <Text style={{ color: theme.colors.primary }}>
-                                                Limpar
+                            {!pesquisandoCatalogo &&
+                                resultadosCatalogo.length > 0 && (
+                                    <View style={styles.results}>
+                                        <View style={styles.resultsHeader}>
+                                            <Text
+                                                variant="titleLarge"
+                                                style={{
+                                                    color: theme.colors.text,
+                                                    fontWeight: '700'
+                                                }}
+                                            >
+                                                Resultados
                                             </Text>
-                                        </Pressable>
-                                    </View>
 
-                                    {resultadosCatalogo.map(renderCardLivro)}
-                                </View>
-                            )}
-
-                            {!buscaCatalogo.trim() && resultadosCatalogo.length === 0 && (
-                                <>
-                                    {carregandoDestaques ? (
-                                        <View style={styles.loadingFeatured}>
-                                            <ActivityIndicator size="large" color={theme.colors.primary} />
-                                            <Text style={{ color: theme.colors.textSecondary, marginTop: 12 }}>
-                                                Preparando seu catálogo...
-                                            </Text>
+                                            <Pressable
+                                                onPress={() => {
+                                                    setResultadosCatalogo([]);
+                                                    setBuscaCatalogo('');
+                                                }}
+                                            >
+                                                <Text
+                                                    style={{
+                                                        color: theme.colors.primary
+                                                    }}
+                                                >
+                                                    Limpar
+                                                </Text>
+                                            </Pressable>
                                         </View>
-                                    ) : (
-                                        <>
-                                            {renderSecaoDestaque('Romance', destaques.romance)}
-                                            {renderSecaoDestaque('Romantasia', destaques.romantasia)}
-                                            {renderSecaoDestaque('Fantasia', destaques.fantasia)}
-                                        </>
-                                    )}
-                                </>
-                            )}
+
+                                        {resultadosCatalogo.map(renderCardLivro)}
+                                    </View>
+                                )}
+
+                            {!buscaCatalogo.trim() &&
+                                resultadosCatalogo.length === 0 && (
+                                    <>
+                                        {carregandoDestaques ? (
+                                            <View style={styles.loadingFeatured}>
+                                                <ActivityIndicator
+                                                    size="large"
+                                                    color={theme.colors.primary}
+                                                />
+
+                                                <Text
+                                                    style={{
+                                                        color: theme.colors.textSecondary,
+                                                        marginTop: 12
+                                                    }}
+                                                >
+                                                    Preparando seu catálogo...
+                                                </Text>
+                                            </View>
+                                        ) : (
+                                            <>
+                                                {renderSecaoDestaque(
+                                                    'Romance',
+                                                    destaques.romance
+                                                )}
+
+                                                {renderSecaoDestaque(
+                                                    'Romantasia',
+                                                    destaques.romantasia
+                                                )}
+
+                                                {renderSecaoDestaque(
+                                                    'Fantasia',
+                                                    destaques.fantasia
+                                                )}
+                                            </>
+                                        )}
+                                    </>
+                                )}
                         </>
                     )}
 
                     {modo === 'isbn' && (
                         <>
-                            <Text style={[styles.helper, { color: theme.colors.textSecondary }]}>
+                            <Text
+                                style={[
+                                    styles.helper,
+                                    { color: theme.colors.textSecondary }
+                                ]}
+                            >
                                 Digite o ISBN ou escaneie o código de barras da contracapa.
                             </Text>
 
@@ -535,7 +670,13 @@ export default function AdicionarLivroScreen({ navigation }) {
                             <Button
                                 mode="outlined"
                                 onPress={abrirCamera}
-                                icon={() => <Ionicons name="scan-outline" size={21} color={theme.colors.primary} />}
+                                icon={() => (
+                                    <Ionicons
+                                        name="scan-outline"
+                                        size={21}
+                                        color={theme.colors.primary}
+                                    />
+                                )}
                                 style={styles.scanButton}
                                 contentStyle={styles.buttonContent}
                             >
@@ -546,14 +687,74 @@ export default function AdicionarLivroScreen({ navigation }) {
 
                     {modo === 'manual' && (
                         <>
-                            <CrownlyInput label="Título" value={titulo} onChangeText={setTitulo} placeholder="Nome do livro" icon="book-outline" />
-                            <CrownlyInput label="Autor" value={autor} onChangeText={setAutor} placeholder="Nome do autor" icon="person-outline" />
-                            <CrownlyInput label="Número de páginas" value={paginas} onChangeText={setPaginas} placeholder="Ex.: 350" icon="reader-outline" keyboardType="number-pad" />
-                            <CrownlyInput label="ISBN" value={isbn} onChangeText={setIsbn} placeholder="Opcional" icon="barcode-outline" keyboardType="number-pad" />
-                            <CrownlyInput label="Gênero" value={genero} onChangeText={setGenero} placeholder="Ex.: Fantasia" icon="sparkles-outline" />
-                            <CrownlyInput label="Editora" value={editora} onChangeText={setEditora} placeholder="Nome da editora" icon="business-outline" />
-                            <CrownlyInput label="Ano de publicação" value={ano} onChangeText={setAno} placeholder="Ex.: 2026" icon="calendar-outline" keyboardType="number-pad" />
-                            <CrownlyInput label="Descrição" value={descricao} onChangeText={setDescricao} placeholder="Descrição..." icon="document-text-outline" multiline numberOfLines={5} />
+                            <CrownlyInput
+                                label="Título"
+                                value={titulo}
+                                onChangeText={setTitulo}
+                                placeholder="Nome do livro"
+                                icon="book-outline"
+                            />
+
+                            <CrownlyInput
+                                label="Autor"
+                                value={autor}
+                                onChangeText={setAutor}
+                                placeholder="Nome do autor"
+                                icon="person-outline"
+                            />
+
+                            <CrownlyInput
+                                label="Número de páginas"
+                                value={paginas}
+                                onChangeText={setPaginas}
+                                placeholder="Ex.: 350"
+                                icon="reader-outline"
+                                keyboardType="number-pad"
+                            />
+
+                            <CrownlyInput
+                                label="ISBN"
+                                value={isbn}
+                                onChangeText={setIsbn}
+                                placeholder="Opcional"
+                                icon="barcode-outline"
+                                keyboardType="number-pad"
+                            />
+
+                            <CrownlyInput
+                                label="Gênero"
+                                value={genero}
+                                onChangeText={setGenero}
+                                placeholder="Ex.: Fantasia"
+                                icon="sparkles-outline"
+                            />
+
+                            <CrownlyInput
+                                label="Editora"
+                                value={editora}
+                                onChangeText={setEditora}
+                                placeholder="Nome da editora"
+                                icon="business-outline"
+                            />
+
+                            <CrownlyInput
+                                label="Ano de publicação"
+                                value={ano}
+                                onChangeText={setAno}
+                                placeholder="Ex.: 2026"
+                                icon="calendar-outline"
+                                keyboardType="number-pad"
+                            />
+
+                            <CrownlyInput
+                                label="Descrição"
+                                value={descricao}
+                                onChangeText={setDescricao}
+                                placeholder="Descrição..."
+                                icon="document-text-outline"
+                                multiline
+                                numberOfLines={5}
+                            />
 
                             <Button
                                 mode="contained"
@@ -569,9 +770,26 @@ export default function AdicionarLivroScreen({ navigation }) {
                     )}
 
                     {!!erro && (
-                        <View style={[styles.errorBox, { backgroundColor: `${theme.colors.error}12` }]}>
-                            <Ionicons name="alert-circle-outline" size={20} color={theme.colors.error} />
-                            <Text style={[styles.errorText, { color: theme.colors.error }]}>
+                        <View
+                            style={[
+                                styles.errorBox,
+                                {
+                                    backgroundColor: `${theme.colors.error}12`
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name="alert-circle-outline"
+                                size={20}
+                                color={theme.colors.error}
+                            />
+
+                            <Text
+                                style={[
+                                    styles.errorText,
+                                    { color: theme.colors.error }
+                                ]}
+                            >
                                 {erro}
                             </Text>
                         </View>
@@ -592,15 +810,36 @@ export default function AdicionarLivroScreen({ navigation }) {
                     />
 
                     <KeyboardAvoidingView
-                        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                        behavior={
+                            Platform.OS === 'ios'
+                                ? 'padding'
+                                : 'height'
+                        }
                         style={styles.modalKeyboard}
                     >
-                        <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background }]}>
-                            <View style={[styles.sheetHandle, { backgroundColor: theme.colors.outline }]} />
+                        <View
+                            style={[
+                                styles.bottomSheet,
+                                {
+                                    backgroundColor:
+                                        theme.colors.background
+                                }
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.sheetHandle,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.outline
+                                    }
+                                ]}
+                            />
 
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 keyboardShouldPersistTaps="handled"
+                                keyboardDismissMode="on-drag"
                                 contentContainerStyle={styles.sheetContent}
                             >
                                 {livroSelecionado && (
@@ -617,33 +856,52 @@ export default function AdicionarLivroScreen({ navigation }) {
                                                 <Text
                                                     variant="titleLarge"
                                                     numberOfLines={3}
-                                                    style={{ color: theme.colors.text, fontWeight: '700' }}
+                                                    style={{
+                                                        color: theme.colors.text,
+                                                        fontWeight: '700'
+                                                    }}
                                                 >
                                                     {livroSelecionado.titulo}
                                                 </Text>
 
                                                 <Text
                                                     numberOfLines={2}
-                                                    style={{ color: theme.colors.textSecondary, marginTop: 5 }}
+                                                    style={{
+                                                        color:
+                                                            theme.colors.textSecondary,
+                                                        marginTop: 5
+                                                    }}
                                                 >
-                                                    {livroSelecionado.autor || 'Autor não disponível'}
+                                                    {livroSelecionado.autor ||
+                                                        'Autor não disponível'}
                                                 </Text>
 
                                                 {!!livroSelecionado.total_paginas && (
-                                                    <Text style={{ color: theme.colors.textSecondary, marginTop: 8 }}>
-                                                        {livroSelecionado.total_paginas} páginas
-                                                    </Text>
-                                                )}
-
-                                                {!!livroSelecionado.ano_publicacao && (
-                                                    <Text style={{ color: theme.colors.textSecondary, marginTop: 3 }}>
-                                                        {livroSelecionado.ano_publicacao}
+                                                    <Text
+                                                        style={{
+                                                            color:
+                                                                theme.colors.textSecondary,
+                                                            marginTop: 8
+                                                        }}
+                                                    >
+                                                        {
+                                                            livroSelecionado.total_paginas
+                                                        }{' '}
+                                                        páginas
                                                     </Text>
                                                 )}
                                             </View>
                                         </View>
 
-                                        <Text style={[styles.optionLabel, { color: theme.colors.textSecondary }]}>
+                                        <Text
+                                            style={[
+                                                styles.optionLabel,
+                                                {
+                                                    color:
+                                                        theme.colors.textSecondary
+                                                }
+                                            ]}
+                                        >
                                             Status
                                         </Text>
 
@@ -652,26 +910,54 @@ export default function AdicionarLivroScreen({ navigation }) {
                                             showsHorizontalScrollIndicator={false}
                                             contentContainerStyle={styles.chips}
                                         >
-                                            {['quero_ler', 'lendo', 'lido', 'pausado'].map(item => (
+                                            {[
+                                                'quero_ler',
+                                                'lendo',
+                                                'lido',
+                                                'pausado'
+                                            ].map(item => (
                                                 <Pressable
                                                     key={item}
-                                                    onPress={() => setStatus(item)}
+                                                    onPress={() =>
+                                                        setStatus(item)
+                                                    }
                                                     style={[
                                                         styles.chip,
                                                         {
-                                                            backgroundColor: status === item ? theme.colors.primary : theme.colors.surface,
-                                                            borderColor: status === item ? theme.colors.primary : theme.colors.outline
+                                                            backgroundColor:
+                                                                status === item
+                                                                    ? theme.colors.primary
+                                                                    : theme.colors.surface,
+                                                            borderColor:
+                                                                status === item
+                                                                    ? theme.colors.primary
+                                                                    : theme.colors.outline
                                                         }
                                                     ]}
                                                 >
-                                                    <Text style={{ color: status === item ? theme.colors.onPrimary : theme.colors.text }}>
+                                                    <Text
+                                                        style={{
+                                                            color:
+                                                                status === item
+                                                                    ? theme.colors.onPrimary
+                                                                    : theme.colors.text
+                                                        }}
+                                                    >
                                                         {statusNome(item)}
                                                     </Text>
                                                 </Pressable>
                                             ))}
                                         </ScrollView>
 
-                                        <Text style={[styles.optionLabel, { color: theme.colors.textSecondary }]}>
+                                        <Text
+                                            style={[
+                                                styles.optionLabel,
+                                                {
+                                                    color:
+                                                        theme.colors.textSecondary
+                                                }
+                                            ]}
+                                        >
                                             Formato
                                         </Text>
 
@@ -680,19 +966,39 @@ export default function AdicionarLivroScreen({ navigation }) {
                                             showsHorizontalScrollIndicator={false}
                                             contentContainerStyle={styles.chips}
                                         >
-                                            {['fisico', 'kindle', 'ebook', 'audiobook'].map(item => (
+                                            {[
+                                                'fisico',
+                                                'kindle',
+                                                'ebook',
+                                                'audiobook'
+                                            ].map(item => (
                                                 <Pressable
                                                     key={item}
-                                                    onPress={() => setFormato(item)}
+                                                    onPress={() =>
+                                                        setFormato(item)
+                                                    }
                                                     style={[
                                                         styles.chip,
                                                         {
-                                                            backgroundColor: formato === item ? theme.colors.primary : theme.colors.surface,
-                                                            borderColor: formato === item ? theme.colors.primary : theme.colors.outline
+                                                            backgroundColor:
+                                                                formato === item
+                                                                    ? theme.colors.primary
+                                                                    : theme.colors.surface,
+                                                            borderColor:
+                                                                formato === item
+                                                                    ? theme.colors.primary
+                                                                    : theme.colors.outline
                                                         }
                                                     ]}
                                                 >
-                                                    <Text style={{ color: formato === item ? theme.colors.onPrimary : theme.colors.text }}>
+                                                    <Text
+                                                        style={{
+                                                            color:
+                                                                formato === item
+                                                                    ? theme.colors.onPrimary
+                                                                    : theme.colors.text
+                                                        }}
+                                                    >
                                                         {formatoNome(item)}
                                                     </Text>
                                                 </Pressable>
@@ -728,7 +1034,11 @@ export default function AdicionarLivroScreen({ navigation }) {
                 </View>
             </Modal>
 
-            <Modal visible={cameraAberta} animationType="slide" onRequestClose={fecharCamera}>
+            <Modal
+                visible={cameraAberta}
+                animationType="slide"
+                onRequestClose={fecharCamera}
+            >
                 <View style={styles.cameraContainer}>
                     <CameraView
                         style={StyleSheet.absoluteFillObject}
@@ -737,8 +1047,17 @@ export default function AdicionarLivroScreen({ navigation }) {
                         barcodeScannerSettings={{
                             barcodeTypes: ['ean13']
                         }}
-                        onBarcodeScanned={codigoLido ? undefined : lerCodigo}
-                        onMountError={event => setErroCamera(event.message || 'Erro ao abrir a câmera.')}
+                        onBarcodeScanned={
+                            codigoLido
+                                ? undefined
+                                : lerCodigo
+                        }
+                        onMountError={event =>
+                            setErroCamera(
+                                event.message ||
+                                'Erro ao abrir a câmera.'
+                            )
+                        }
                     />
 
                     <SafeAreaView style={styles.cameraOverlay}>
@@ -751,25 +1070,57 @@ export default function AdicionarLivroScreen({ navigation }) {
                                 style={styles.cameraHeaderButton}
                             />
 
-                            <Text variant="titleMedium" style={styles.cameraTitle}>
+                            <Text
+                                variant="titleMedium"
+                                style={styles.cameraTitle}
+                            >
                                 Escanear ISBN
                             </Text>
 
                             <IconButton
-                                icon={lanterna ? 'flashlight' : 'flashlight-off'}
+                                icon={
+                                    lanterna
+                                        ? 'flashlight'
+                                        : 'flashlight-off'
+                                }
                                 size={26}
                                 iconColor="#FFFFFF"
-                                onPress={() => setLanterna(!lanterna)}
+                                onPress={() =>
+                                    setLanterna(!lanterna)
+                                }
                                 style={styles.cameraHeaderButton}
                             />
                         </View>
 
                         <View style={styles.scannerArea}>
                             <View style={styles.scannerFrame}>
-                                <View style={[styles.corner, styles.topLeft]} />
-                                <View style={[styles.corner, styles.topRight]} />
-                                <View style={[styles.corner, styles.bottomLeft]} />
-                                <View style={[styles.corner, styles.bottomRight]} />
+                                <View
+                                    style={[
+                                        styles.corner,
+                                        styles.topLeft
+                                    ]}
+                                />
+
+                                <View
+                                    style={[
+                                        styles.corner,
+                                        styles.topRight
+                                    ]}
+                                />
+
+                                <View
+                                    style={[
+                                        styles.corner,
+                                        styles.bottomLeft
+                                    ]}
+                                />
+
+                                <View
+                                    style={[
+                                        styles.corner,
+                                        styles.bottomRight
+                                    ]}
+                                />
                             </View>
 
                             <Text style={styles.scannerText}>
@@ -778,7 +1129,11 @@ export default function AdicionarLivroScreen({ navigation }) {
 
                             {!!erroCamera && (
                                 <View style={styles.cameraError}>
-                                    <Ionicons name="alert-circle-outline" size={22} color="#FFFFFF" />
+                                    <Ionicons
+                                        name="alert-circle-outline"
+                                        size={22}
+                                        color="#FFFFFF"
+                                    />
 
                                     <Text style={styles.cameraErrorText}>
                                         {erroCamera}
