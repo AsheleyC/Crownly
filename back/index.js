@@ -11,6 +11,7 @@ const livroRoutes = require('./src/routes/livroRoutes');
 const bibliotecaRoutes = require('./src/routes/bibliotecaRoutes');
 const estanteRoutes = require('./src/routes/estanteRoutes');
 const leituraRoutes = require('./src/routes/leituraRoutes');
+const insightRoutes = require('./src/routes/insightRoutes');
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use('/livros', livroRoutes);
 app.use('/biblioteca', bibliotecaRoutes);
 app.use('/estantes', estanteRoutes);
 app.use('/leitura', leituraRoutes);
+app.use('/insights', insightRoutes);
 
 app.get('/', (req, res) => {
     res.json({

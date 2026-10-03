@@ -1,528 +1,214 @@
+const pool = require('../database/connection');
 const LivroModel = require('../models/LivroModel');
+const BookProviderService = require('../services/bookProviderService');
 
-const DESTAQUES = {
-    romance: [
-        'A Hipótese do Amor',
-        'Amor, Teoricamente',
-        'A Razão do Amor',
-        'Eu e Esse Meu Coração',
-        'Melhor do que nos Filmes'
-    ],
+const TEMPO_CACHE_DESTAQUES = 60 * 60 * 1000;
 
-    romantasia: [
-        'Quarta Asa',
-        'Chama de Ferro',
-        'Tempestade de Ônix',
-        'Corte de Espinhos e Rosas',
-        'Corte de Névoa e Fúria'
-    ],
+let cacheDestaques = null;
+let cacheDestaquesCriadoEm = 0;
 
-    fantasia: [
-        'O Príncipe Cruel',
-        'A Maldição do Tigre',
-        'Trono de Vidro',
-        'O Hobbit',
-        'Harry Potter e a Pedra Filosofal'
-    ]
-};
-
-function normalizarIsbn(isbn = '') {
-    return isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
-}
-
-function normalizarTexto(texto = '') {
-    return texto
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .trim()
-        .toLowerCase();
-}
-
-function valorOuNull(valor) {
-    if (valor === undefined || valor === null || valor === '') return null;
-    return valor;
-}
-
-function adicionarChaveGoogle(url) {
-    const chave = process.env.GOOGLE_BOOKS_API_KEY;
-
-    if (!chave) return url;
-
-    return `${url}${url.includes('?') ? '&' : '?'}key=${encodeURIComponent(chave)}`;
-}
-
-async function buscarJson(url) {
-    const resposta = await fetch(url);
-
-    if (!resposta.ok) return null;
-
-    return resposta.json();
-}
-
-function isbnGoogle(info = {}) {
-    const identificadores = info.industryIdentifiers || [];
-
-    const isbn13 = identificadores.find(item => item.type === 'ISBN_13');
-    const isbn10 = identificadores.find(item => item.type === 'ISBN_10');
-
-    return normalizarIsbn(isbn13?.identifier || isbn10?.identifier || '') || null;
-}
-
-function melhorCapaGoogle(imageLinks = {}) {
-    const capa =
-        imageLinks.extraLarge ||
-        imageLinks.large ||
-        imageLinks.medium ||
-        imageLinks.small ||
-        imageLinks.thumbnail ||
-        imageLinks.smallThumbnail ||
-        null;
-
-    return capa ? capa.replace('http://', 'https://') : null;
-}
-
-function transformarGoogle(item) {
-    const info = item.volumeInfo || {};
-
-    return {
-        titulo: valorOuNull(info.title),
-        autor: info.authors?.length ? info.authors.join(', ') : null,
-        capa_url: melhorCapaGoogle(info.imageLinks),
-        total_paginas: valorOuNull(info.pageCount),
-        genero: info.categories?.[0] || null,
-        descricao: valorOuNull(info.description),
-        isbn: isbnGoogle(info),
-        editora: valorOuNull(info.publisher),
-        ano_publicacao: info.publishedDate
-            ? Number(String(info.publishedDate).substring(0, 4)) || null
-            : null,
-        idioma: valorOuNull(info.language),
-        origem: 'google_books',
-        google_books_id: item.id || null
-    };
-}
-
-function escolherIsbnOpenLibrary(lista = []) {
-    const isbn13 = lista.find(valor => {
-        const isbn = normalizarIsbn(valor);
-
-        return isbn.length === 13 &&
-            (isbn.startsWith('978') || isbn.startsWith('979'));
-    });
-
-    return normalizarIsbn(isbn13 || lista[0] || '') || null;
-}
-
-function transformarOpenLibrary(item) {
-    return {
-        titulo: valorOuNull(item.title),
-        autor: item.author_name?.length ? item.author_name.join(', ') : null,
-        capa_url: item.cover_i
-            ? `https://covers.openlibrary.org/b/id/${item.cover_i}-L.jpg?default=false`
-            : null,
-        total_paginas: valorOuNull(item.number_of_pages_median),
-        genero: item.subject?.[0] || null,
-        descricao: null,
-        isbn: escolherIsbnOpenLibrary(item.isbn),
-        editora: item.publisher?.[0] || null,
-        ano_publicacao: valorOuNull(item.first_publish_year),
-        idioma: item.language?.[0] || null,
-        origem: 'open_library',
-        google_books_id: null
-    };
-}
-
-function mesclarLivros(principal, secundario) {
-    if (!principal) return secundario;
-    if (!secundario) return principal;
-
-    return {
-        titulo: principal.titulo || secundario.titulo,
-        autor: principal.autor || secundario.autor,
-        capa_url: principal.capa_url || secundario.capa_url,
-        total_paginas: principal.total_paginas || secundario.total_paginas,
-        genero: principal.genero || secundario.genero,
-        descricao: principal.descricao || secundario.descricao,
-        isbn: principal.isbn || secundario.isbn,
-        editora: principal.editora || secundario.editora,
-        ano_publicacao: principal.ano_publicacao || secundario.ano_publicacao,
-        idioma: principal.idioma || secundario.idioma,
-        origem: principal.origem || secundario.origem,
-        google_books_id: principal.google_books_id || secundario.google_books_id
-    };
-}
-
-function pontuarGoogle(item, tituloDesejado = '') {
-    const info = item.volumeInfo || {};
-    const titulo = normalizarTexto(info.title);
-    const procurado = normalizarTexto(tituloDesejado);
-
-    let pontos = 0;
-
-    if (titulo === procurado) pontos += 100;
-    else if (titulo.includes(procurado) || procurado.includes(titulo)) pontos += 40;
-
-    if (info.language === 'pt') pontos += 25;
-    if (info.authors?.length) pontos += 15;
-    if (info.imageLinks?.thumbnail) pontos += 15;
-    if (info.pageCount) pontos += 5;
-    if (isbnGoogle(info)) pontos += 10;
-
-    return pontos;
-}
-
-async function googlePorIsbn(isbn) {
-    const url = adicionarChaveGoogle(
-        `https://www.googleapis.com/books/v1/volumes?q=isbn:${encodeURIComponent(isbn)}&maxResults=5&printType=books`
-    );
-
-    const dados = await buscarJson(url);
-
-    if (!dados?.items?.length) return null;
-
-    const ordenados = [...dados.items].sort(
-        (a, b) => pontuarGoogle(b) - pontuarGoogle(a)
-    );
-
-    return transformarGoogle(ordenados[0]);
-}
-
-async function openLibraryPorIsbn(isbn) {
-    const dados = await buscarJson(`https://openlibrary.org/isbn/${isbn}.json`);
-
-    if (!dados) return null;
-
-    let autores = [];
-
-    if (dados.authors?.length) {
-        const nomes = await Promise.all(
-            dados.authors.slice(0, 4).map(async autor => {
-                try {
-                    const dadosAutor = await buscarJson(`https://openlibrary.org${autor.key}.json`);
-                    return dadosAutor?.name || null;
-                } catch {
-                    return null;
-                }
-            })
-        );
-
-        autores = nomes.filter(Boolean);
+function texto(valor) {
+    if (typeof valor !== 'string') {
+        return null;
     }
 
-    let descricao = null;
+    const resultado = valor.trim();
 
-    if (typeof dados.description === 'string') descricao = dados.description;
-    else if (dados.description?.value) descricao = dados.description.value;
-
-    const capaId = dados.covers?.[0];
-    const ano = dados.publish_date?.match(/\d{4}/)?.[0];
-
-    return {
-        titulo: dados.title || null,
-        autor: autores.length ? autores.join(', ') : null,
-        capa_url: capaId
-            ? `https://covers.openlibrary.org/b/id/${capaId}-L.jpg?default=false`
-            : null,
-        total_paginas: dados.number_of_pages || null,
-        genero: dados.subjects?.[0] || null,
-        descricao,
-        isbn,
-        editora: dados.publishers?.[0] || null,
-        ano_publicacao: ano ? Number(ano) : null,
-        idioma: null,
-        origem: 'open_library',
-        google_books_id: null
-    };
+    return resultado || null;
 }
 
-async function googlePesquisa(termo, portugues = false) {
-    const parametros = new URLSearchParams({
-        q: termo,
-        maxResults: '20',
-        printType: 'books',
-        orderBy: 'relevance'
-    });
+function numero(valor) {
+    const resultado = Number(valor);
 
-    if (portugues) parametros.set('langRestrict', 'pt');
-
-    const url = adicionarChaveGoogle(
-        `https://www.googleapis.com/books/v1/volumes?${parametros.toString()}`
-    );
-
-    const dados = await buscarJson(url);
-
-    if (!dados?.items?.length) return [];
-
-    return dados.items
-        .map(transformarGoogle)
-        .filter(livro => livro.titulo && (livro.autor || livro.capa_url));
-}
-
-async function openLibraryPesquisa(termo) {
-    const campos = [
-        'key',
-        'title',
-        'author_name',
-        'isbn',
-        'cover_i',
-        'first_publish_year',
-        'publisher',
-        'language',
-        'number_of_pages_median',
-        'subject'
-    ].join(',');
-
-    const url =
-        `https://openlibrary.org/search.json?q=${encodeURIComponent(termo)}` +
-        `&limit=15&fields=${encodeURIComponent(campos)}`;
-
-    const dados = await buscarJson(url);
-
-    if (!dados?.docs?.length) return [];
-
-    return dados.docs
-        .map(transformarOpenLibrary)
-        .filter(livro => livro.titulo && (livro.autor || livro.capa_url));
-}
-
-async function googleTituloExato(titulo) {
-    const query = `intitle:"${titulo}"`;
-
-    const parametrosPt = new URLSearchParams({
-        q: query,
-        maxResults: '10',
-        printType: 'books',
-        orderBy: 'relevance',
-        langRestrict: 'pt'
-    });
-
-    const parametrosGeral = new URLSearchParams({
-        q: query,
-        maxResults: '10',
-        printType: 'books',
-        orderBy: 'relevance'
-    });
-
-    const [pt, geral] = await Promise.all([
-        buscarJson(adicionarChaveGoogle(
-            `https://www.googleapis.com/books/v1/volumes?${parametrosPt.toString()}`
-        )),
-        buscarJson(adicionarChaveGoogle(
-            `https://www.googleapis.com/books/v1/volumes?${parametrosGeral.toString()}`
-        ))
-    ]);
-
-    const itens = [
-        ...(pt?.items || []),
-        ...(geral?.items || [])
-    ];
-
-    if (!itens.length) return null;
-
-    const unicos = [];
-    const ids = new Set();
-
-    for (const item of itens) {
-        if (!item.id || ids.has(item.id)) continue;
-
-        ids.add(item.id);
-        unicos.push(item);
-    }
-
-    unicos.sort(
-        (a, b) => pontuarGoogle(b, titulo) - pontuarGoogle(a, titulo)
-    );
-
-    return transformarGoogle(unicos[0]);
-}
-
-async function openLibraryTituloExato(titulo) {
-    const campos = [
-        'key',
-        'title',
-        'author_name',
-        'isbn',
-        'cover_i',
-        'first_publish_year',
-        'publisher',
-        'language',
-        'number_of_pages_median',
-        'subject'
-    ].join(',');
-
-    const url =
-        `https://openlibrary.org/search.json?title=${encodeURIComponent(titulo)}` +
-        `&limit=8&fields=${encodeURIComponent(campos)}`;
-
-    const dados = await buscarJson(url);
-
-    if (!dados?.docs?.length) return null;
-
-    const exato = dados.docs.find(
-        item => normalizarTexto(item.title) === normalizarTexto(titulo)
-    );
-
-    return transformarOpenLibrary(exato || dados.docs[0]);
-}
-
-function livroCompleto(livro) {
-    return Boolean(livro?.titulo && livro?.autor && livro?.capa_url);
-}
-
-async function enriquecerTitulo(titulo) {
-    const local = await LivroModel.buscarTituloExato(titulo);
-
-    if (livroCompleto(local)) return local;
-
-    const [google, openLibrary] = await Promise.all([
-        googleTituloExato(titulo).catch(() => null),
-        openLibraryTituloExato(titulo).catch(() => null)
-    ]);
-
-    let livro = mesclarLivros(google, openLibrary);
-
-    if (!livro && local) return local;
-    if (!livro) return null;
-
-    if (local?.titulo && !livro.titulo) livro.titulo = local.titulo;
-
-    return LivroModel.salvarNoCatalogo(livro);
-}
-
-async function buscarIsbn(req, res) {
-    try {
-        const isbn = normalizarIsbn(req.params.isbn);
-
-        if (isbn.length !== 10 && isbn.length !== 13) {
-            return res.status(400).json({
-                mensagem: 'Informe um ISBN válido.'
-            });
-        }
-
-        const local = await LivroModel.buscarPorIsbn(isbn);
-
-        if (livroCompleto(local)) {
-            return res.json({
-                fonte: 'crownly',
-                livro: local
-            });
-        }
-
-        const [google, openLibrary] = await Promise.all([
-            googlePorIsbn(isbn).catch(() => null),
-            openLibraryPorIsbn(isbn).catch(() => null)
-        ]);
-
-        let livro = mesclarLivros(google, openLibrary);
-
-        if (!livro && local) livro = local;
-
-        if (!livro) {
-            return res.status(404).json({
-                mensagem: 'Não encontramos esse ISBN. Você pode cadastrar o livro manualmente.'
-            });
-        }
-
-        livro.isbn = isbn;
-
-        const salvo = await LivroModel.salvarNoCatalogo(livro);
-
-        res.json({
-            fonte: google ? 'google_books' : openLibrary ? 'open_library' : 'crownly',
-            livro: salvo
-        });
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            mensagem: 'Erro ao buscar livro pelo ISBN.'
-        });
-    }
+    return Number.isFinite(resultado)
+        ? resultado
+        : null;
 }
 
 async function buscarCatalogo(req, res) {
     try {
         const termo = String(req.query.q || '').trim();
 
+        const limite = Math.min(
+            Math.max(Number(req.query.limit) || 8, 1),
+            12
+        );
+
+        const pagina = Math.max(
+            Number(req.query.page) || 1,
+            1
+        );
+
         if (termo.length < 2) {
             return res.status(400).json({
-                mensagem: 'Digite pelo menos 2 caracteres para pesquisar.'
+                mensagem: 'Informe pelo menos 2 caracteres para pesquisar.'
             });
         }
 
-        const [googlePt, googleGeral, openLibrary] = await Promise.all([
-            googlePesquisa(termo, true).catch(() => []),
-            googlePesquisa(termo, false).catch(() => []),
-            openLibraryPesquisa(termo).catch(() => [])
-        ]);
+        const dados = await BookProviderService.pesquisarPaginado(
+            termo,
+            limite,
+            pagina
+        );
 
-        const externos = [
-            ...googlePt,
-            ...googleGeral,
-            ...openLibrary
-        ];
-
-        const chaves = new Set();
-
-        for (const livro of externos) {
-            const chave =
-                livro.isbn ||
-                livro.google_books_id ||
-                `${normalizarTexto(livro.titulo)}|${normalizarTexto(livro.autor || '')}`;
-
-            if (chaves.has(chave)) continue;
-
-            chaves.add(chave);
-
-            try {
-                await LivroModel.salvarNoCatalogo(livro);
-            } catch (error) {
-                console.error('Erro ao salvar livro externo:', error.message);
-            }
-        }
-
-        const resultados = await LivroModel.buscarCatalogoLocal(termo);
-
-        res.json({
-            resultados
+        return res.json({
+            resultados: dados.resultados,
+            pagina: dados.pagina,
+            total: dados.total,
+            tem_mais: dados.temMais
         });
     } catch (error) {
-        console.error(error);
+        console.error(
+            'Erro ao buscar catálogo:',
+            error
+        );
 
-        res.status(500).json({
-            mensagem: 'Erro ao pesquisar o catálogo.'
+        return res.status(500).json({
+            mensagem: 'Não foi possível pesquisar o catálogo.'
         });
+    }
+}
+
+async function buscarIsbn(req, res) {
+    try {
+        const isbn = String(req.params.isbn || '')
+            .replace(/[^0-9Xx]/g, '');
+
+        if (
+            isbn.length !== 10 &&
+            isbn.length !== 13
+        ) {
+            return res.status(400).json({
+                mensagem: 'ISBN inválido.'
+            });
+        }
+
+        const livro = await BookProviderService.buscarPorIsbn(
+            isbn
+        );
+
+        if (!livro) {
+            return res.status(404).json({
+                mensagem: 'Livro não encontrado.',
+                livro: null
+            });
+        }
+
+        return res.json({
+            livro
+        });
+    } catch (error) {
+        console.error(
+            'Erro ao buscar ISBN:',
+            error
+        );
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível buscar o ISBN.'
+        });
+    }
+}
+
+async function buscarGrupoDestaque(termo, limite = 4) {
+    try {
+        const dados = await BookProviderService.pesquisarPaginado(
+            termo,
+            limite,
+            1
+        );
+
+        return dados.resultados || [];
+    } catch (error) {
+        console.error(
+            `Erro ao buscar destaque "${termo}":`,
+            error.message
+        );
+
+        return [];
     }
 }
 
 async function destaques(req, res) {
     try {
-        const carregarCategoria = async titulos => {
-            const livros = await Promise.all(
-                titulos.map(titulo =>
-                    enriquecerTitulo(titulo).catch(() => null)
-                )
-            );
+        const agora = Date.now();
 
-            return livros.filter(Boolean);
-        };
+        if (
+            cacheDestaques &&
+            agora - cacheDestaquesCriadoEm < TEMPO_CACHE_DESTAQUES
+        ) {
+            return res.json(cacheDestaques);
+        }
 
-        const [romance, romantasia, fantasia] = await Promise.all([
-            carregarCategoria(DESTAQUES.romance),
-            carregarCategoria(DESTAQUES.romantasia),
-            carregarCategoria(DESTAQUES.fantasia)
-        ]);
-
-        res.json({
+        const [
             romance,
             romantasia,
             fantasia
+        ] = await Promise.all([
+            buscarGrupoDestaque('Ali Hazelwood', 4),
+            buscarGrupoDestaque('Rebecca Yarros', 4),
+            buscarGrupoDestaque('J. K. Rowling', 4)
+        ]);
+
+        cacheDestaques = {
+            romance,
+            romantasia,
+            fantasia
+        };
+
+        cacheDestaquesCriadoEm = Date.now();
+
+        return res.json(
+            cacheDestaques
+        );
+    } catch (error) {
+        console.error(
+            'Erro ao buscar destaques:',
+            error
+        );
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível carregar os destaques.'
+        });
+    }
+}
+
+async function detalhes(req, res) {
+    try {
+        const livroId = Number(req.params.id);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        const livro = await LivroModel.buscarPorId(
+            livroId
+        );
+
+        if (!livro) {
+            return res.status(404).json({
+                mensagem: 'Livro não encontrado.'
+            });
+        }
+
+        const biblioteca = await LivroModel.buscarNaBiblioteca(
+            req.usuarioId,
+            livroId
+        );
+
+        return res.json({
+            livro,
+            biblioteca
         });
     } catch (error) {
-        console.error(error);
+        console.error(
+            'Erro ao carregar detalhes:',
+            error
+        );
 
-        res.status(500).json({
-            mensagem: 'Erro ao carregar destaques do catálogo.'
+        return res.status(500).json({
+            mensagem: 'Não foi possível carregar o livro.'
         });
     }
 }
@@ -531,6 +217,8 @@ async function adicionar(req, res) {
     try {
         const {
             livro_id,
+            provider,
+            provider_id,
             titulo,
             autor,
             capa_url,
@@ -538,81 +226,277 @@ async function adicionar(req, res) {
             genero,
             descricao,
             isbn,
+            isbn_10,
+            isbn_13,
             editora,
             ano_publicacao,
             idioma,
-            origem,
-            google_books_id,
-            status,
-            pagina_atual,
-            capitulo_atual,
-            formato
+            status = 'quero_ler',
+            formato = 'fisico',
+            pagina_atual = 0
         } = req.body;
 
         let livro = null;
 
         if (livro_id) {
-            livro = await LivroModel.buscarPorId(livro_id);
+            livro = await LivroModel.buscarPorId(
+                Number(livro_id)
+            );
 
             if (!livro) {
                 return res.status(404).json({
-                    mensagem: 'Livro não encontrado no catálogo.'
+                    mensagem: 'Livro não encontrado.'
                 });
             }
-        } else {
-            if (!titulo?.trim()) {
+        } else if (
+            provider &&
+            provider_id
+        ) {
+            const dadosExternos = await BookProviderService.buscarSelecionado(
+                provider,
+                provider_id
+            );
+
+            if (!dadosExternos) {
+                return res.status(404).json({
+                    mensagem: 'Não foi possível localizar a edição selecionada.'
+                });
+            }
+
+            if (!dadosExternos.titulo) {
                 return res.status(400).json({
-                    mensagem: 'Informe o título do livro.'
+                    mensagem: 'O livro encontrado não possui título válido.'
                 });
             }
 
-            livro = await LivroModel.salvarNoCatalogo({
-                titulo: titulo.trim(),
-                autor: autor?.trim() || null,
-                capa_url: capa_url || null,
-                total_paginas: total_paginas ? Number(total_paginas) : null,
-                genero: genero?.trim() || null,
-                descricao: descricao?.trim() || null,
-                isbn: isbn ? normalizarIsbn(isbn) : null,
-                editora: editora?.trim() || null,
-                ano_publicacao: ano_publicacao ? Number(ano_publicacao) : null,
-                idioma: idioma?.trim() || null,
-                origem: origem || 'manual',
-                google_books_id: google_books_id || null
-            });
+            if (!dadosExternos.autor) {
+                return res.status(400).json({
+                    mensagem: 'O livro encontrado não possui autor válido.'
+                });
+            }
+
+            if (!dadosExternos.capa_url) {
+                return res.status(400).json({
+                    mensagem: 'Não encontramos uma capa válida para essa edição.'
+                });
+            }
+
+            livro = await LivroModel.salvarLivro(
+                dadosExternos
+            );
+        } else {
+            const tituloManual = texto(titulo);
+            const autorManual = texto(autor);
+            const capaManual = texto(capa_url);
+
+            if (!tituloManual) {
+                return res.status(400).json({
+                    mensagem: 'Informe o título.'
+                });
+            }
+
+            if (!autorManual) {
+                return res.status(400).json({
+                    mensagem: 'Informe o autor.'
+                });
+            }
+
+            let externo = null;
+
+            const isbnBusca =
+                texto(isbn_13) ||
+                texto(isbn) ||
+                texto(isbn_10);
+
+            if (isbnBusca) {
+                externo = await BookProviderService.buscarPorIsbn(
+                    isbnBusca
+                ).catch(() => null);
+            }
+
+            if (!externo) {
+                externo = await BookProviderService.buscarPorTituloAutor(
+                    tituloManual,
+                    autorManual
+                ).catch(() => null);
+            }
+
+            const dadosManual = {
+                provider: externo?.provider || 'manual',
+                provider_id: externo?.provider_id || null,
+                titulo: tituloManual,
+                titulo_original: externo?.titulo_original || null,
+                autor: autorManual,
+                capa_url: capaManual || externo?.capa_url || null,
+                total_paginas: numero(total_paginas) || externo?.total_paginas || null,
+                genero: texto(genero) || externo?.genero || null,
+                descricao: texto(descricao) || externo?.descricao || null,
+                isbn: texto(isbn) || externo?.isbn || null,
+                isbn_10: texto(isbn_10) || externo?.isbn_10 || null,
+                isbn_13: texto(isbn_13) || externo?.isbn_13 || null,
+                editora: texto(editora) || externo?.editora || null,
+                ano_publicacao: numero(ano_publicacao) || externo?.ano_publicacao || null,
+                idioma: texto(idioma) || externo?.idioma || null,
+                google_books_id: null,
+                open_library_work_id: externo?.open_library_work_id || null,
+                open_library_edition_id: externo?.open_library_edition_id || null,
+                capa_fonte: capaManual
+                    ? 'manual'
+                    : externo?.capa_fonte || null,
+                dados_fonte: externo
+                    ? 'manual+open_library'
+                    : 'manual'
+            };
+
+            if (!dadosManual.capa_url) {
+                return res.status(400).json({
+                    mensagem: 'Informe uma capa para o livro.'
+                });
+            }
+
+            livro = await LivroModel.salvarLivro(
+                dadosManual
+            );
         }
 
-        const existe = await LivroModel.buscarNaBiblioteca(req.usuarioId, livro.id);
+        const existente = await LivroModel.buscarNaBiblioteca(
+            req.usuarioId,
+            livro.id
+        );
 
-        if (existe) {
+        if (existente) {
             return res.status(409).json({
-                mensagem: 'Este livro já está na sua biblioteca.'
+                mensagem: 'Esse livro já está na sua biblioteca.',
+                livro,
+                biblioteca: existente
             });
         }
 
-        await LivroModel.adicionarNaBiblioteca(req.usuarioId, livro.id, {
-            status,
-            pagina_atual: Number(pagina_atual) || 0,
-            capitulo_atual: Number(capitulo_atual) || 0,
-            formato
-        });
+        const bibliotecaId = await LivroModel.adicionarNaBiblioteca(
+            req.usuarioId,
+            livro.id,
+            {
+                status,
+                formato,
+                pagina_atual
+            }
+        );
 
-        res.status(201).json({
+        return res.status(201).json({
             mensagem: 'Livro adicionado à biblioteca.',
+            livro,
+            biblioteca_id: bibliotecaId
+        });
+    } catch (error) {
+        console.error(
+            'Erro ao adicionar livro:',
+            error
+        );
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível adicionar o livro.'
+        });
+    }
+}
+
+async function sincronizarLivro(req, res) {
+    try {
+        const livroId = Number(req.params.id);
+
+        const livroAtual = await LivroModel.buscarPorId(
+            livroId
+        );
+
+        if (!livroAtual) {
+            return res.status(404).json({
+                mensagem: 'Livro não encontrado.'
+            });
+        }
+
+        if (!livroAtual.open_library_edition_id) {
+            return res.status(400).json({
+                mensagem: 'Esse livro não possui uma edição da Open Library vinculada.'
+            });
+        }
+
+        const atualizado = await BookProviderService.buscarSelecionado(
+            'open_library',
+            livroAtual.open_library_edition_id
+        );
+
+        if (!atualizado) {
+            return res.status(404).json({
+                mensagem: 'Não foi possível atualizar os dados desse livro.'
+            });
+        }
+
+        const livro = await LivroModel.salvarLivro(
+            atualizado
+        );
+
+        return res.json({
+            mensagem: 'Livro atualizado.',
             livro
         });
     } catch (error) {
-        console.error(error);
+        console.error(
+            'Erro ao sincronizar livro:',
+            error
+        );
 
-        res.status(500).json({
-            mensagem: 'Erro ao adicionar livro.'
+        return res.status(500).json({
+            mensagem: 'Não foi possível sincronizar o livro.'
+        });
+    }
+}
+
+async function removerDaBiblioteca(req, res) {
+    try {
+        const livroId = Number(req.params.id);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        const [resultado] = await pool.query(
+            `DELETE FROM biblioteca
+       WHERE usuario_id = ?
+       AND livro_id = ?`,
+            [
+                req.usuarioId,
+                livroId
+            ]
+        );
+
+        if (!resultado.affectedRows) {
+            return res.status(404).json({
+                mensagem: 'Livro não encontrado na sua biblioteca.'
+            });
+        }
+
+        return res.json({
+            mensagem: 'Livro removido da biblioteca.'
+        });
+    } catch (error) {
+        console.error(
+            'Erro ao remover livro:',
+            error
+        );
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível remover o livro.'
         });
     }
 }
 
 module.exports = {
-    buscarIsbn,
     buscarCatalogo,
+    buscarIsbn,
     destaques,
-    adicionar
+    detalhes,
+    adicionar,
+    sincronizarLivro,
+    removerDaBiblioteca
 };

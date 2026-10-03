@@ -1,113 +1,266 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-
 import { useAuth } from '../../contexts/AuthContext';
+import { useAppTheme } from '../../contexts/ThemeContext';
 import CrownlyInput from '../../components/CrownlyInput';
 
 export default function LoginScreen({ navigation }) {
     const theme = useTheme();
     const { login } = useAuth();
+    const { isDark, toggleTheme } = useAppTheme();
 
-    const [loginUsuario, setLoginUsuario] = useState('');
+    const [identificador, setIdentificador] = useState('');
     const [senha, setSenha] = useState('');
-    const [erro, setErro] = useState('');
     const [carregando, setCarregando] = useState(false);
 
+    const [dialog, setDialog] = useState({
+        visible: false,
+        titulo: '',
+        mensagem: ''
+    });
+
+    function mostrarDialog(titulo, mensagem) {
+        setDialog({
+            visible: true,
+            titulo,
+            mensagem
+        });
+    }
+
+    function fecharDialog() {
+        setDialog({
+            visible: false,
+            titulo: '',
+            mensagem: ''
+        });
+    }
+
     async function entrar() {
-        if (!loginUsuario.trim() || !senha) {
-            setErro('Preencha seu usuário ou e-mail e sua senha.');
+        if (carregando) {
             return;
         }
 
         try {
-            setErro('');
             setCarregando(true);
-            await login(loginUsuario, senha);
+
+            await login(
+                identificador.trim(),
+                senha
+            );
         } catch (error) {
-            setErro(error.message);
+            mostrarDialog(
+                'Não foi possível entrar',
+                error?.message || 'Ocorreu um erro ao realizar o login.'
+            );
         } finally {
             setCarregando(false);
         }
     }
 
     return (
-        <KeyboardAvoidingView
-            style={[styles.container, { backgroundColor: theme.colors.background }]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
         >
-            <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.content}
+            <KeyboardAvoidingView
+                style={styles.keyboard}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
-                <View style={[styles.iconContainer, { backgroundColor: theme.colors.surfaceVariant }]}>
-                    <MaterialCommunityIcons name="crown-outline" size={42} color={theme.colors.primary} />
-                </View>
-
-                <Text variant="headlineLarge" style={[styles.logo, { color: theme.colors.text }]}>
-                    Crownly
-                </Text>
-
-                <Text variant="titleMedium" style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-                    Entre no seu reino de leitura
-                </Text>
-
-                <View style={styles.form}>
-                    <CrownlyInput
-                        label="E-mail ou usuário"
-                        value={loginUsuario}
-                        onChangeText={setLoginUsuario}
-                        placeholder="seu@email.com ou @usuário"
-                        icon="person-outline"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
-
-                    <CrownlyInput
-                        label="Senha"
-                        value={senha}
-                        onChangeText={setSenha}
-                        placeholder="Digite sua senha"
-                        icon="lock-closed-outline"
-                        secureTextEntry
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
-
-                    {!!erro && (
-                        <View style={[styles.errorBox, { backgroundColor: `${theme.colors.error}12` }]}>
-                            <Ionicons name="alert-circle-outline" size={20} color={theme.colors.error} />
-                            <Text style={[styles.errorText, { color: theme.colors.error }]}>
-                                {erro}
-                            </Text>
-                        </View>
-                    )}
-
-                    <Button
-                        mode="contained"
-                        onPress={entrar}
-                        loading={carregando}
-                        disabled={carregando}
-                        style={styles.loginButton}
-                        contentStyle={styles.buttonContent}
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
+                    showsVerticalScrollIndicator={false}
+                >
+                    <Pressable
+                        onPress={toggleTheme}
+                        style={({ pressed }) => [
+                            styles.themeButton,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.outline,
+                                opacity: pressed ? 0.7 : 1
+                            }
+                        ]}
                     >
-                        Entrar
-                    </Button>
+                        <Ionicons
+                            name={isDark ? 'sunny-outline' : 'moon-outline'}
+                            size={21}
+                            color={theme.colors.textSecondary}
+                        />
+                    </Pressable>
 
-                    <View style={styles.registerArea}>
-                        <Text style={{ color: theme.colors.textSecondary }}>
-                            Ainda não tem uma conta?
+                    <View style={styles.content}>
+                        <View
+                            style={[
+                                styles.logoBox,
+                                {
+                                    backgroundColor: theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <MaterialCommunityIcons
+                                name="crown-outline"
+                                size={34}
+                                color={theme.colors.primary}
+                            />
+                        </View>
+
+                        <Text
+                            style={[
+                                styles.title,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
+                            Crownly
                         </Text>
 
-                        <Button compact onPress={() => navigation.navigate('Cadastro')}>
-                            Criar conta
-                        </Button>
+                        <Text
+                            style={[
+                                styles.subtitle,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Entre no seu reino de leitura
+                        </Text>
+
+                        <View style={styles.form}>
+                            <CrownlyInput
+                                label="E-mail ou usuário"
+                                value={identificador}
+                                onChangeText={setIdentificador}
+                                placeholder="Digite seu e-mail ou usuário"
+                                icon="person-outline"
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                returnKeyType="next"
+                            />
+
+                            <CrownlyInput
+                                label="Senha"
+                                value={senha}
+                                onChangeText={setSenha}
+                                placeholder="Digite sua senha"
+                                icon="lock-closed-outline"
+                                password
+                                autoCapitalize="none"
+                                autoCorrect={false}
+                                returnKeyType="done"
+                                onSubmitEditing={entrar}
+                            />
+
+                            <Pressable
+                                onPress={entrar}
+                                disabled={carregando}
+                                style={({ pressed }) => [
+                                    styles.loginButton,
+                                    {
+                                        backgroundColor: theme.colors.primary,
+                                        opacity: carregando ? 0.65 : pressed ? 0.82 : 1
+                                    }
+                                ]}
+                            >
+                                {carregando ? (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color={theme.colors.onPrimary}
+                                    />
+                                ) : (
+                                    <Text
+                                        style={[
+                                            styles.loginButtonText,
+                                            {
+                                                color: theme.colors.onPrimary
+                                            }
+                                        ]}
+                                    >
+                                        Entrar
+                                    </Text>
+                                )}
+                            </Pressable>
+
+                            <View style={styles.registerRow}>
+                                <Text
+                                    style={[
+                                        styles.registerText,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    Ainda não tem uma conta?
+                                </Text>
+
+                                <Pressable
+                                    onPress={() => navigation.navigate('Cadastro')}
+                                    hitSlop={8}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.registerLink,
+                                            {
+                                                color: theme.colors.primary
+                                            }
+                                        ]}
+                                    >
+                                        Criar conta
+                                    </Text>
+                                </Pressable>
+                            </View>
+                        </View>
                     </View>
-                </View>
-            </ScrollView>
-        </KeyboardAvoidingView>
+                </ScrollView>
+            </KeyboardAvoidingView>
+
+            <Portal>
+                <Dialog
+                    visible={dialog.visible}
+                    onDismiss={fecharDialog}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
+                        {dialog.titulo}
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            variant="bodyMedium"
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
+                            {dialog.mensagem}
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            onPress={fecharDialog}
+                            textColor={theme.colors.primary}
+                        >
+                            OK
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+            </Portal>
+        </SafeAreaView>
     );
 }
 
@@ -116,63 +269,86 @@ const styles = StyleSheet.create({
         flex: 1
     },
 
-    content: {
-        flexGrow: 1,
-        justifyContent: 'center',
-        paddingHorizontal: 28,
-        paddingVertical: 45
-    },
-
-    iconContainer: {
-        width: 82,
-        height: 82,
-        borderRadius: 28,
-        alignSelf: 'center',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 18
-    },
-
-    logo: {
-        textAlign: 'center',
-        fontWeight: 'bold'
-    },
-
-    subtitle: {
-        textAlign: 'center',
-        marginTop: 8
-    },
-
-    form: {
-        marginTop: 30
-    },
-
-    errorBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 9,
-        padding: 14,
-        borderRadius: 16,
-        marginTop: 18
-    },
-
-    errorText: {
+    keyboard: {
         flex: 1
     },
 
+    scrollContent: {
+        flexGrow: 1,
+        paddingHorizontal: 24,
+        paddingTop: 18,
+        paddingBottom: 35
+    },
+
+    themeButton: {
+        width: 44,
+        height: 44,
+        alignSelf: 'flex-end',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderRadius: 22
+    },
+
+    content: {
+        flex: 1,
+        justifyContent: 'center',
+        paddingBottom: 55
+    },
+
+    logoBox: {
+        width: 72,
+        height: 72,
+        alignSelf: 'center',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 24
+    },
+
+    title: {
+        marginTop: 17,
+        fontSize: 27,
+        fontWeight: '700',
+        textAlign: 'center'
+    },
+
+    subtitle: {
+        marginTop: 5,
+        fontSize: 13,
+        textAlign: 'center'
+    },
+
+    form: {
+        marginTop: 40
+    },
+
     loginButton: {
-        marginTop: 24,
-        borderRadius: 18
+        height: 54,
+        marginTop: 5,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 17
     },
 
-    buttonContent: {
-        minHeight: 54
+    loginButtonText: {
+        fontSize: 14,
+        fontWeight: '700'
     },
 
-    registerArea: {
+    registerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 18
+        gap: 5,
+        marginTop: 24
+    },
+
+    registerText: {
+        fontSize: 12
+    },
+
+    registerLink: {
+        fontSize: 12,
+        fontWeight: '700'
     }
 });

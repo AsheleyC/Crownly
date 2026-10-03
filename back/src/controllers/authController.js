@@ -1,102 +1,162 @@
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-
 const UsuarioModel = require('../models/UsuarioModel');
 
-function gerarToken(usuarioId) {
-    return jwt.sign(
-        { id: usuarioId },
-        process.env.JWT_SECRET,
-        { expiresIn: '7d' }
-    );
+function usuarioSeguro(usuario) {
+    return {
+        id: usuario.id,
+        nome: usuario.nome,
+        username: usuario.username,
+        email: usuario.email,
+        foto_url: usuario.foto_url || null,
+        tema: usuario.tema || null
+    };
 }
 
-async function cadastrar(req, res) {
+async function cadastro(req, res) {
     try {
-        const { nome, username, email, senha } = req.body;
+        const nome = String(req.body.nome || '').trim();
+        const username = String(req.body.username || '').trim();
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const senha = String(req.body.senha || '');
 
-        if (!nome || !username || !email || !senha) {
+        if (!nome) {
             return res.status(400).json({
-                mensagem: 'Preencha todos os campos.'
+                status: false,
+                mensagem: 'Informe seu nome.'
+            });
+        }
+
+        if (!username) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe um nome de usuário.'
+            });
+        }
+
+        if (!email) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe seu e-mail.'
+            });
+        }
+
+        const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+        if (!emailValido) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe um e-mail válido.'
+            });
+        }
+
+        if (!senha) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe uma senha.'
             });
         }
 
         if (senha.length < 6) {
             return res.status(400).json({
+                status: false,
                 mensagem: 'A senha deve ter pelo menos 6 caracteres.'
             });
         }
 
-        const emailFormatado = email.trim().toLowerCase();
-        const usernameFormatado = username.trim().toLowerCase();
+        const usuarioEmail = await UsuarioModel.buscarPorEmailOuUsername(email);
 
-        const existente = await UsuarioModel.buscarPorEmailOuUsername(
-            emailFormatado,
-            usernameFormatado
-        );
-
-        if (existente) {
-            if (existente.email === emailFormatado) {
-                return res.status(409).json({
-                    mensagem: 'Este e-mail já está cadastrado.'
-                });
-            }
-
+        if (usuarioEmail) {
             return res.status(409).json({
-                mensagem: 'Este nome de usuário já está em uso.'
+                status: false,
+                mensagem: 'Já existe uma conta cadastrada com esse e-mail.'
             });
         }
 
-        const senhaHash = await bcrypt.hash(senha, 10);
+        const usuarioUsername = await UsuarioModel.buscarPorEmailOuUsername(username);
 
-        const usuarioId = await UsuarioModel.criar(
-            nome.trim(),
-            usernameFormatado,
-            emailFormatado,
-            senhaHash
-        );
+        if (usuarioUsername) {
+            return res.status(409).json({
+                status: false,
+                mensagem: 'Esse nome de usuário já está em uso.'
+            });
+        }
 
-        const token = gerarToken(usuarioId);
+        const senha_hash = await bcrypt.hash(senha, 10);
 
-        res.status(201).json({
-            mensagem: 'Conta criada com sucesso.',
-            token,
-            usuario: {
-                id: usuarioId,
-                nome: nome.trim(),
-                username: usernameFormatado,
-                email: emailFormatado
-            }
+        const novoUsuario = await UsuarioModel.criar({
+            nome,
+            username,
+            email,
+            senha_hash
         });
 
-    } catch (error) {
-        console.error(error);
+        const usuario = await UsuarioModel.buscarPorId(novoUsuario.id || novoUsuario);
 
-        res.status(500).json({
-            mensagem: 'Erro ao criar conta.'
+        const token = jwt.sign(
+            {
+                id: usuario.id
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: '7d'
+            }
+        );
+
+        return res.status(201).json({
+            status: true,
+            mensagem: 'Conta criada com sucesso.',
+            token,
+            usuario: usuarioSeguro(usuario)
+        });
+    } catch (error) {
+        console.error('Erro no cadastro:', error);
+
+        return res.status(500).json({
+            status: false,
+            mensagem: 'Não foi possível criar sua conta. Tente novamente.'
         });
     }
 }
 
 async function login(req, res) {
     try {
-        const { login, senha } = req.body;
+        const identificador = String(
+            req.body.identificador ||
+            req.body.emailOuUsername ||
+            req.body.email ||
+            req.body.username ||
+            ''
+        ).trim();
 
-        if (!login || !senha) {
+        const senha = String(req.body.senha || '');
+
+        if (!identificador && !senha) {
             return res.status(400).json({
+                status: false,
                 mensagem: 'Informe seu e-mail ou usuário e sua senha.'
             });
         }
 
-        const loginFormatado = login.trim().toLowerCase();
+        if (!identificador) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe seu e-mail ou nome de usuário.'
+            });
+        }
 
-        const usuario = await UsuarioModel.buscarPorEmailOuUsername(
-            loginFormatado,
-            loginFormatado
-        );
+        if (!senha) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Informe sua senha.'
+            });
+        }
+
+        const usuario = await UsuarioModel.buscarPorEmailOuUsername(identificador);
 
         if (!usuario) {
             return res.status(401).json({
+                status: false,
                 mensagem: 'E-mail, usuário ou senha incorretos.'
             });
         }
@@ -108,57 +168,62 @@ async function login(req, res) {
 
         if (!senhaCorreta) {
             return res.status(401).json({
+                status: false,
                 mensagem: 'E-mail, usuário ou senha incorretos.'
             });
         }
 
-        const token = gerarToken(usuario.id);
+        const token = jwt.sign(
+            {
+                id: usuario.id
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: '7d'
+            }
+        );
 
-        res.json({
+        return res.status(200).json({
+            status: true,
             mensagem: 'Login realizado com sucesso.',
             token,
-            usuario: {
-                id: usuario.id,
-                nome: usuario.nome,
-                username: usuario.username,
-                email: usuario.email,
-                foto_url: usuario.foto_url,
-                tema: usuario.tema
-            }
+            usuario: usuarioSeguro(usuario)
         });
-
     } catch (error) {
-        console.error(error);
+        console.error('Erro no login:', error);
 
-        res.status(500).json({
-            mensagem: 'Erro ao realizar login.'
+        return res.status(500).json({
+            status: false,
+            mensagem: 'Não foi possível entrar na sua conta. Tente novamente.'
         });
     }
 }
 
-async function perfil(req, res) {
+async function me(req, res) {
     try {
-        const usuario = await UsuarioModel.buscarPorId(req.usuarioId);
+        const usuario = await UsuarioModel.buscarPorId(
+            req.usuarioId
+        );
 
         if (!usuario) {
             return res.status(404).json({
+                status: false,
                 mensagem: 'Usuário não encontrado.'
             });
         }
 
-        res.json(usuario);
-
+        return res.json({
+            status: true,
+            usuario: usuarioSeguro(usuario)
+        });
     } catch (error) {
-        console.error(error);
+        console.error('Erro ao buscar usuário:', error);
 
-        res.status(500).json({
-            mensagem: 'Erro ao buscar usuário.'
+        return res.status(500).json({
+            status: false,
+            mensagem: 'Não foi possível carregar sua conta.'
         });
     }
 }
 
-module.exports = {
-    cadastrar,
-    login,
-    perfil
-};
+module.exports = { cadastro, login, me };

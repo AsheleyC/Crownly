@@ -1,15 +1,8 @@
-import React, {
-    createContext,
-    useContext,
-    useEffect,
-    useState,
-} from 'react';
-
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import { api } from '../services/api';
 
-const AuthContext = createContext();
+const AuthContext = createContext({});
 
 export function AuthProvider({ children }) {
     const [usuario, setUsuario] = useState(null);
@@ -25,58 +18,95 @@ export function AuthProvider({ children }) {
             const tokenSalvo = await AsyncStorage.getItem('@crownly:token');
 
             if (!tokenSalvo) {
+                setUsuario(null);
+                setToken(null);
                 return;
             }
 
-            const usuarioAtual = await api('/auth/me', {
+            const dados = await api('/auth/me', {
                 headers: {
-                    Authorization: `Bearer ${tokenSalvo}`,
-                },
+                    Authorization: `Bearer ${tokenSalvo}`
+                }
             });
 
             setToken(tokenSalvo);
-            setUsuario(usuarioAtual);
+            setUsuario(dados.usuario);
         } catch {
             await AsyncStorage.removeItem('@crownly:token');
+            await AsyncStorage.removeItem('@crownly:usuario');
+
+            setToken(null);
+            setUsuario(null);
         } finally {
             setCarregando(false);
         }
     }
 
-    async function login(login, senha) {
-        const data = await api('/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({
-                login,
-                senha,
-            }),
-        });
+    async function salvarSessao(dados) {
+        await AsyncStorage.setItem(
+            '@crownly:token',
+            dados.token
+        );
 
-        await AsyncStorage.setItem('@crownly:token', data.token);
+        await AsyncStorage.setItem(
+            '@crownly:usuario',
+            JSON.stringify(dados.usuario)
+        );
 
-        setToken(data.token);
-        setUsuario(data.usuario);
+        setToken(dados.token);
+        setUsuario(dados.usuario);
     }
 
-    async function cadastrar(nome, username, email, senha) {
-        const data = await api('/auth/cadastro', {
+    async function login(identificador, senha) {
+        const dados = await api('/auth/login', {
             method: 'POST',
             body: JSON.stringify({
-                nome,
-                username,
-                email,
-                senha,
-            }),
+                identificador,
+                senha
+            })
         });
 
-        await AsyncStorage.setItem('@crownly:token', data.token);
+        if (!dados?.token || !dados?.usuario) {
+            throw new Error(
+                dados?.mensagem ||
+                'Não foi possível entrar na sua conta.'
+            );
+        }
 
-        setToken(data.token);
-        setUsuario(data.usuario);
+        await salvarSessao(
+            dados
+        );
+
+        return dados;
+    }
+
+    async function cadastrar(nomeOuDados, username, email, senha) {
+        const dadosCadastro = typeof nomeOuDados === 'object'
+            ? nomeOuDados
+            : {
+                nome: nomeOuDados,
+                username,
+                email,
+                senha
+            };
+
+        const dados = await api('/auth/cadastro', {
+            method: 'POST',
+            body: JSON.stringify(dadosCadastro)
+        });
+
+        if (dados?.token && dados?.usuario) {
+            await salvarSessao(
+                dados
+            );
+        }
+
+        return dados;
     }
 
     async function logout() {
         await AsyncStorage.removeItem('@crownly:token');
+        await AsyncStorage.removeItem('@crownly:usuario');
 
         setToken(null);
         setUsuario(null);
@@ -90,7 +120,7 @@ export function AuthProvider({ children }) {
                 carregando,
                 login,
                 cadastrar,
-                logout,
+                logout
             }}
         >
             {children}

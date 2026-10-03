@@ -1,20 +1,9 @@
 import React, { useCallback, useState } from 'react';
-import {
-    Alert,
-    Image,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    View
-} from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import CrownlyInput from '../components/CrownlyInput';
@@ -46,6 +35,9 @@ export default function ArrumarEstanteScreen({ navigation }) {
     const [modalNovaEstante, setModalNovaEstante] = useState(false);
     const [nomeNovaEstante, setNomeNovaEstante] = useState('');
 
+    const [estanteExcluir, setEstanteExcluir] = useState(null);
+    const [excluindo, setExcluindo] = useState(false);
+
     useFocusEffect(
         useCallback(() => {
             carregar();
@@ -53,6 +45,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
     );
 
     async function carregar() {
+        if (!token) return;
+
         try {
             setErro('');
             setCarregando(true);
@@ -65,7 +59,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
             setEstantes(dados);
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível carregar as prateleiras.');
         } finally {
             setCarregando(false);
         }
@@ -75,6 +69,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
         if (!novoNome.trim() || !estanteRenomeando) return;
 
         try {
+            setErro('');
+
             await api(`/estantes/${estanteRenomeando.id}`, {
                 method: 'PATCH',
                 headers: {
@@ -87,9 +83,10 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
             setEstanteRenomeando(null);
             setNovoNome('');
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível renomear a prateleira.');
         }
     }
 
@@ -97,6 +94,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
         if (!nomeNovaEstante.trim()) return;
 
         try {
+            setErro('');
+
             await api('/estantes', {
                 method: 'POST',
                 headers: {
@@ -109,42 +108,39 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
             setModalNovaEstante(false);
             setNomeNovaEstante('');
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível criar a prateleira.');
         }
     }
 
     function confirmarExcluir(estante) {
-        Alert.alert(
-            'Excluir prateleira',
-            `Excluir "${estante.nome}"? Os livros continuarão na sua biblioteca.`,
-            [
-                {
-                    text: 'Cancelar',
-                    style: 'cancel'
-                },
-                {
-                    text: 'Excluir',
-                    style: 'destructive',
-                    onPress: () => excluirEstante(estante.id)
-                }
-            ]
-        );
+        setEstanteExcluir(estante);
     }
 
-    async function excluirEstante(id) {
+    async function excluirEstante() {
+        if (!estanteExcluir || excluindo) return;
+
         try {
-            await api(`/estantes/${id}`, {
+            setErro('');
+            setExcluindo(true);
+
+            await api(`/estantes/${estanteExcluir.id}`, {
                 method: 'DELETE',
                 headers: {
                     Authorization: `Bearer ${token}`
                 }
             });
 
+            setEstanteExcluir(null);
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setEstanteExcluir(null);
+            setErro(error?.message || 'Não foi possível excluir a prateleira.');
+        } finally {
+            setExcluindo(false);
         }
     }
 
@@ -163,6 +159,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
         setEstantes(novas);
 
         try {
+            setErro('');
+
             await api('/estantes/reordenar', {
                 method: 'PATCH',
                 headers: {
@@ -173,7 +171,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 })
             });
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível reordenar as prateleiras.');
             await carregar();
         }
     }
@@ -183,10 +181,17 @@ export default function ArrumarEstanteScreen({ navigation }) {
         setEstanteLivro(estante);
     }
 
+    function fecharLivro() {
+        setLivroSelecionado(null);
+        setEstanteLivro(null);
+    }
+
     async function mudarVisualizacao(visualizacao) {
         if (!livroSelecionado || !estanteLivro) return;
 
         try {
+            setErro('');
+
             await api(
                 `/estantes/${estanteLivro.id}/livros/${livroSelecionado.livro_id}`,
                 {
@@ -200,11 +205,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 }
             );
 
-            setLivroSelecionado(null);
-            setEstanteLivro(null);
+            fecharLivro();
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível alterar a visualização do livro.');
         }
     }
 
@@ -212,6 +217,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
         if (!livroSelecionado) return;
 
         try {
+            setErro('');
+
             await api(`/estantes/${estanteDestino.id}/livros`, {
                 method: 'POST',
                 headers: {
@@ -223,11 +230,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 })
             });
 
-            setLivroSelecionado(null);
-            setEstanteLivro(null);
+            fecharLivro();
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível mover o livro.');
         }
     }
 
@@ -235,6 +242,8 @@ export default function ArrumarEstanteScreen({ navigation }) {
         if (!livroSelecionado || !estanteLivro) return;
 
         try {
+            setErro('');
+
             await api(
                 `/estantes/${estanteLivro.id}/livros/${livroSelecionado.livro_id}`,
                 {
@@ -245,11 +254,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 }
             );
 
-            setLivroSelecionado(null);
-            setEstanteLivro(null);
+            fecharLivro();
+
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível tirar o livro da prateleira.');
         }
     }
 
@@ -263,7 +272,13 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 <Pressable
                     key={livro.livro_id}
                     onPress={() => abrirLivro(livro, estante)}
-                    style={[styles.deitado, { backgroundColor: corLivro(livro) }]}
+                    style={({ pressed }) => [
+                        styles.deitado,
+                        {
+                            backgroundColor: corLivro(livro),
+                            opacity: pressed ? 0.75 : 1
+                        }
+                    ]}
                 >
                     <Text numberOfLines={1} style={styles.deitadoTexto}>
                         {livro.titulo}
@@ -277,7 +292,13 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 <Pressable
                     key={livro.livro_id}
                     onPress={() => abrirLivro(livro, estante)}
-                    style={[styles.lombada, { backgroundColor: corLivro(livro) }]}
+                    style={({ pressed }) => [
+                        styles.lombada,
+                        {
+                            backgroundColor: corLivro(livro),
+                            opacity: pressed ? 0.75 : 1
+                        }
+                    ]}
                 >
                     <Text numberOfLines={2} style={styles.lombadaTexto}>
                         {livro.titulo}
@@ -290,17 +311,37 @@ export default function ArrumarEstanteScreen({ navigation }) {
             <Pressable
                 key={livro.livro_id}
                 onPress={() => abrirLivro(livro, estante)}
+                style={({ pressed }) => ({
+                    opacity: pressed ? 0.75 : 1
+                })}
             >
                 {livro.capa_url ? (
                     <Image
-                        source={{ uri: livro.capa_url }}
+                        source={{
+                            uri: livro.capa_url
+                        }}
                         style={styles.capa}
                     />
                 ) : (
-                    <View style={[styles.capa, styles.semCapa, { backgroundColor: corLivro(livro) }]}>
-                        <Ionicons name="book-outline" size={24} color="#FFFFFF" />
+                    <View
+                        style={[
+                            styles.capa,
+                            styles.semCapa,
+                            {
+                                backgroundColor: corLivro(livro)
+                            }
+                        ]}
+                    >
+                        <Ionicons
+                            name="book-outline"
+                            size={24}
+                            color="#FFFFFF"
+                        />
 
-                        <Text numberOfLines={4} style={styles.semCapaTexto}>
+                        <Text
+                            numberOfLines={4}
+                            style={styles.semCapaTexto}
+                        >
                             {livro.titulo}
                         </Text>
                     </View>
@@ -318,52 +359,115 @@ export default function ArrumarEstanteScreen({ navigation }) {
                             setEstanteRenomeando(estante);
                             setNovoNome(estante.nome);
                         }}
-                        style={[styles.nomeBox, { backgroundColor: theme.colors.surface }]}
+                        style={({ pressed }) => [
+                            styles.nomeBox,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
+                            }
+                        ]}
                     >
-                        <Text style={[styles.nome, { color: theme.colors.text }]}>
+                        <Text
+                            numberOfLines={1}
+                            style={[
+                                styles.nome,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             {estante.nome}
                         </Text>
 
-                        <Ionicons name="pencil" size={17} color={theme.colors.text} />
+                        <Ionicons
+                            name="pencil-outline"
+                            size={17}
+                            color={theme.colors.textSecondary}
+                        />
                     </Pressable>
 
-                    <View style={[styles.controles, { backgroundColor: theme.colors.surface }]}>
+                    <View
+                        style={[
+                            styles.controles,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.outline
+                            }
+                        ]}
+                    >
                         <Pressable
                             disabled={index === 0}
                             onPress={() => moverEstante(index, -1)}
-                            style={styles.controle}
+                            style={({ pressed }) => [
+                                styles.controle,
+                                {
+                                    opacity: index === 0
+                                        ? 0.3
+                                        : pressed
+                                            ? 0.55
+                                            : 1
+                                }
+                            ]}
                         >
                             <Ionicons
                                 name="chevron-up"
-                                size={25}
-                                color={index === 0 ? theme.colors.outline : theme.colors.text}
+                                size={23}
+                                color={theme.colors.text}
                             />
                         </Pressable>
+
+                        <View
+                            style={[
+                                styles.controleDivisor,
+                                {
+                                    backgroundColor: theme.colors.outline
+                                }
+                            ]}
+                        />
 
                         <Pressable
                             disabled={index === estantes.length - 1}
                             onPress={() => moverEstante(index, 1)}
-                            style={styles.controle}
+                            style={({ pressed }) => [
+                                styles.controle,
+                                {
+                                    opacity: index === estantes.length - 1
+                                        ? 0.3
+                                        : pressed
+                                            ? 0.55
+                                            : 1
+                                }
+                            ]}
                         >
                             <Ionicons
                                 name="chevron-down"
-                                size={25}
-                                color={
-                                    index === estantes.length - 1
-                                        ? theme.colors.outline
-                                        : theme.colors.text
-                                }
+                                size={23}
+                                color={theme.colors.text}
                             />
                         </Pressable>
 
+                        <View
+                            style={[
+                                styles.controleDivisor,
+                                {
+                                    backgroundColor: theme.colors.outline
+                                }
+                            ]}
+                        />
+
                         <Pressable
                             onPress={() => confirmarExcluir(estante)}
-                            style={styles.controle}
+                            style={({ pressed }) => [
+                                styles.controle,
+                                {
+                                    opacity: pressed ? 0.5 : 1
+                                }
+                            ]}
                         >
                             <Ionicons
                                 name="trash-outline"
-                                size={23}
-                                color={theme.colors.text}
+                                size={21}
+                                color={theme.colors.error}
                             />
                         </Pressable>
                     </View>
@@ -383,9 +487,19 @@ export default function ArrumarEstanteScreen({ navigation }) {
                                 estanteNome: estante.nome
                             })
                         }
-                        style={[styles.plus, { backgroundColor: theme.colors.surface }]}
+                        style={({ pressed }) => [
+                            styles.plus,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.65 : 1
+                            }
+                        ]}
                     >
-                        <Ionicons name="add" size={26} color={theme.colors.text} />
+                        <Ionicons
+                            name="add"
+                            size={26}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
                 </ScrollView>
 
@@ -402,43 +516,86 @@ export default function ArrumarEstanteScreen({ navigation }) {
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
+        >
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.content}
+            >
                 <View style={styles.header}>
                     <Pressable
                         onPress={() => navigation.goBack()}
-                        style={[styles.back, { backgroundColor: theme.colors.surface }]}
+                        style={({ pressed }) => [
+                            styles.back,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
+                            }
+                        ]}
                     >
-                        <Ionicons name="chevron-back" size={29} color={theme.colors.text} />
+                        <Ionicons
+                            name="chevron-back"
+                            size={29}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
 
-                    <View style={[styles.titleBox, { backgroundColor: theme.colors.surface }]}>
-                        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
+                    <View
+                        style={[
+                            styles.titleBox,
+                            {
+                                backgroundColor: theme.colors.surface
+                            }
+                        ]}
+                    >
+                        <Text
+                            variant="headlineSmall"
+                            style={[
+                                styles.title,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Arrumar estante
                         </Text>
                     </View>
 
                     <Pressable
                         onPress={() => navigation.goBack()}
-                        style={[styles.salvar, { backgroundColor: theme.colors.surface }]}
+                        style={({ pressed }) => [
+                            styles.salvar,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
+                            }
+                        ]}
                     >
-                        <Text style={{ color: theme.colors.primary, fontWeight: '700' }}>
+                        <Text
+                            style={{
+                                color: theme.colors.primary,
+                                fontWeight: '700'
+                            }}
+                        >
                             Salvar
                         </Text>
                     </Pressable>
                 </View>
 
-                {!!erro && (
-                    <View style={[styles.erro, { backgroundColor: `${theme.colors.error}12` }]}>
-                        <Text style={{ color: theme.colors.error }}>
-                            {erro}
-                        </Text>
-                    </View>
-                )}
-
                 {carregando ? (
                     <View style={styles.loading}>
-                        <ActivityIndicator size="large" color={theme.colors.primary} />
+                        <ActivityIndicator
+                            size="large"
+                            color={theme.colors.primary}
+                        />
                     </View>
                 ) : (
                     <>
@@ -446,17 +603,29 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
                         <Pressable
                             onPress={() => setModalNovaEstante(true)}
-                            style={[
+                            style={({ pressed }) => [
                                 styles.adicionarPrateleira,
                                 {
                                     backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
+                                    borderColor: theme.colors.outline,
+                                    opacity: pressed ? 0.7 : 1
                                 }
                             ]}
                         >
-                            <Ionicons name="add" size={22} color={theme.colors.text} />
+                            <Ionicons
+                                name="add"
+                                size={22}
+                                color={theme.colors.text}
+                            />
 
-                            <Text style={[styles.adicionarPrateleiraTexto, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.adicionarPrateleiraTexto,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Adicionar prateleira
                             </Text>
                         </Pressable>
@@ -468,21 +637,51 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 transparent
                 visible={Boolean(livroSelecionado)}
                 animationType="slide"
-                onRequestClose={() => setLivroSelecionado(null)}
+                onRequestClose={fecharLivro}
             >
                 <Pressable
                     style={styles.overlay}
-                    onPress={() => setLivroSelecionado(null)}
+                    onPress={fecharLivro}
                 />
 
-                <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background }]}>
-                    <View style={[styles.handle, { backgroundColor: theme.colors.outline }]} />
+                <View
+                    style={[
+                        styles.bottomSheet,
+                        {
+                            backgroundColor: theme.colors.background
+                        }
+                    ]}
+                >
+                    <View
+                        style={[
+                            styles.handle,
+                            {
+                                backgroundColor: theme.colors.outline
+                            }
+                        ]}
+                    />
 
-                    <Text variant="headlineSmall" style={[styles.opcoesTitulo, { color: theme.colors.text }]}>
+                    <Text
+                        variant="headlineSmall"
+                        style={[
+                            styles.opcoesTitulo,
+                            {
+                                color: theme.colors.text
+                            }
+                        ]}
+                    >
                         Opções do livro
                     </Text>
 
-                    <Text numberOfLines={2} style={[styles.livroTitulo, { color: theme.colors.textSecondary }]}>
+                    <Text
+                        numberOfLines={2}
+                        style={[
+                            styles.livroTitulo,
+                            {
+                                color: theme.colors.textSecondary
+                            }
+                        ]}
+                    >
                         {livroSelecionado?.titulo}
                     </Text>
 
@@ -490,8 +689,20 @@ export default function ArrumarEstanteScreen({ navigation }) {
                         onPress={() => mudarVisualizacao('capa')}
                         style={styles.opcao}
                     >
-                        <Ionicons name="image-outline" size={22} color={theme.colors.text} />
-                        <Text style={[styles.opcaoTexto, { color: theme.colors.text }]}>
+                        <Ionicons
+                            name="image-outline"
+                            size={22}
+                            color={theme.colors.text}
+                        />
+
+                        <Text
+                            style={[
+                                styles.opcaoTexto,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Mostrar capa
                         </Text>
                     </Pressable>
@@ -500,8 +711,20 @@ export default function ArrumarEstanteScreen({ navigation }) {
                         onPress={() => mudarVisualizacao('lombada')}
                         style={styles.opcao}
                     >
-                        <Ionicons name="book-outline" size={22} color={theme.colors.text} />
-                        <Text style={[styles.opcaoTexto, { color: theme.colors.text }]}>
+                        <Ionicons
+                            name="book-outline"
+                            size={22}
+                            color={theme.colors.text}
+                        />
+
+                        <Text
+                            style={[
+                                styles.opcaoTexto,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Mostrar lombada
                         </Text>
                     </Pressable>
@@ -510,13 +733,32 @@ export default function ArrumarEstanteScreen({ navigation }) {
                         onPress={() => mudarVisualizacao('deitado')}
                         style={styles.opcao}
                     >
-                        <Ionicons name="remove-outline" size={25} color={theme.colors.text} />
-                        <Text style={[styles.opcaoTexto, { color: theme.colors.text }]}>
+                        <Ionicons
+                            name="remove-outline"
+                            size={25}
+                            color={theme.colors.text}
+                        />
+
+                        <Text
+                            style={[
+                                styles.opcaoTexto,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Pôr de lado
                         </Text>
                     </Pressable>
 
-                    <Text style={[styles.moverTitulo, { color: theme.colors.textSecondary }]}>
+                    <Text
+                        style={[
+                            styles.moverTitulo,
+                            {
+                                color: theme.colors.textSecondary
+                            }
+                        ]}
+                    >
                         Mover para
                     </Text>
 
@@ -528,11 +770,22 @@ export default function ArrumarEstanteScreen({ navigation }) {
                                 onPress={() => moverLivro(estante)}
                                 style={styles.moverLinha}
                             >
-                                <Text style={[styles.moverNome, { color: theme.colors.text }]}>
+                                <Text
+                                    style={[
+                                        styles.moverNome,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     {estante.nome}
                                 </Text>
 
-                                <Text style={{ color: theme.colors.textSecondary }}>
+                                <Text
+                                    style={{
+                                        color: theme.colors.textSecondary
+                                    }}
+                                >
                                     {estante.livros.length} livros
                                 </Text>
                             </Pressable>
@@ -564,8 +817,23 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     pointerEvents="box-none"
                 >
-                    <View style={[styles.modalBox, { backgroundColor: theme.colors.background }]}>
-                        <Text variant="titleLarge" style={{ color: theme.colors.text, fontWeight: '700' }}>
+                    <View
+                        style={[
+                            styles.modalBox,
+                            {
+                                backgroundColor: theme.colors.background
+                            }
+                        ]}
+                    >
+                        <Text
+                            variant="titleLarge"
+                            style={[
+                                styles.modalTitle,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Renomear prateleira
                         </Text>
 
@@ -576,7 +844,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
                             icon="pencil-outline"
                         />
 
-                        <Button mode="contained" onPress={renomear} style={styles.modalButton}>
+                        <Button
+                            mode="contained"
+                            onPress={renomear}
+                            style={styles.modalButton}
+                        >
                             Salvar
                         </Button>
                     </View>
@@ -599,8 +871,23 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     pointerEvents="box-none"
                 >
-                    <View style={[styles.modalBox, { backgroundColor: theme.colors.background }]}>
-                        <Text variant="titleLarge" style={{ color: theme.colors.text, fontWeight: '700' }}>
+                    <View
+                        style={[
+                            styles.modalBox,
+                            {
+                                backgroundColor: theme.colors.background
+                            }
+                        ]}
+                    >
+                        <Text
+                            variant="titleLarge"
+                            style={[
+                                styles.modalTitle,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Nova prateleira
                         </Text>
 
@@ -621,6 +908,94 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+
+            <Portal>
+                <Dialog
+                    visible={Boolean(estanteExcluir)}
+                    onDismiss={() => {
+                        if (!excluindo) {
+                            setEstanteExcluir(null);
+                        }
+                    }}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
+                        Excluir prateleira?
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            variant="bodyMedium"
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
+                            A prateleira "{estanteExcluir?.nome}" será excluída. Os livros continuarão na sua biblioteca.
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            disabled={excluindo}
+                            onPress={() => setEstanteExcluir(null)}
+                            textColor={theme.colors.textSecondary}
+                        >
+                            Cancelar
+                        </Button>
+
+                        <Button
+                            loading={excluindo}
+                            disabled={excluindo}
+                            onPress={excluirEstante}
+                            textColor={theme.colors.error}
+                        >
+                            Excluir
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+
+                <Dialog
+                    visible={Boolean(erro)}
+                    onDismiss={() => setErro('')}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
+                        Não foi possível concluir
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            variant="bodyMedium"
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
+                            {erro}
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            onPress={() => setErro('')}
+                            textColor={theme.colors.primary}
+                        >
+                            OK
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+            </Portal>
         </SafeAreaView>
     );
 }
@@ -675,12 +1050,15 @@ const styles = StyleSheet.create({
 
     estanteHeader: {
         flexDirection: 'row',
+        alignItems: 'center',
         justifyContent: 'space-between',
+        gap: 8,
         paddingHorizontal: 22,
         marginBottom: 10
     },
 
     nomeBox: {
+        maxWidth: '55%',
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
@@ -690,20 +1068,33 @@ const styles = StyleSheet.create({
     },
 
     nome: {
+        flexShrink: 1,
         fontSize: 16,
         fontWeight: '700'
     },
 
     controles: {
         flexDirection: 'row',
+        alignItems: 'center',
+        overflow: 'hidden',
+        borderWidth: 1,
         borderRadius: 17
     },
 
     controle: {
-        width: 42,
+        width: 40,
         height: 42,
         justifyContent: 'center',
         alignItems: 'center'
+    },
+
+    controleExcluir: {
+        width: 43
+    },
+
+    controleDivisor: {
+        width: StyleSheet.hairlineWidth,
+        height: 22
     },
 
     livros: {
@@ -747,7 +1138,11 @@ const styles = StyleSheet.create({
         fontSize: 10,
         textAlign: 'center',
         fontWeight: '700',
-        transform: [{ rotate: '-90deg' }]
+        transform: [
+            {
+                rotate: '-90deg'
+            }
+        ]
     },
 
     deitado: {
@@ -900,16 +1295,14 @@ const styles = StyleSheet.create({
         padding: 22
     },
 
+    modalTitle: {
+        color: '#000000',
+        fontWeight: '700'
+    },
+
     modalButton: {
         marginTop: 22,
         borderRadius: 18
-    },
-
-    erro: {
-        marginHorizontal: 22,
-        marginTop: 20,
-        padding: 14,
-        borderRadius: 16
     },
 
     loading: {

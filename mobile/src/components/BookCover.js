@@ -1,83 +1,101 @@
-import React, {
-    useEffect,
-    useMemo,
-    useState
-} from 'react';
-
-import {
-    Image,
-    View
-} from 'react-native';
-
-import { Text, useTheme } from 'react-native-paper';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from 'react-native-paper';
 
-export default function BookCover({
-    uri,
-    isbn,
-    titulo,
-    style,
-    iconSize = 30
-}) {
+function urlValida(url) {
+    if (!url || typeof url !== 'string') {
+        return false;
+    }
+
+    const valor = url.trim();
+
+    if (
+        !valor.startsWith('https://') &&
+        !valor.startsWith('http://')
+    ) {
+        return false;
+    }
+
+    if (
+        valor.includes(
+            'covers.openlibrary.org/b/title/'
+        )
+    ) {
+        return false;
+    }
+
+    return true;
+}
+
+function normalizarFontes(uri) {
+    const valores = Array.isArray(uri)
+        ? uri
+        : uri
+            ? [uri]
+            : [];
+
+    return Array.from(
+        new Set(
+            valores
+                .filter(urlValida)
+                .map(url => url.trim())
+        )
+    );
+}
+
+export default function BookCover({ uri, style, iconSize = 30 }) {
     const theme = useTheme();
 
+    const fontes = useMemo(() => {
+        return normalizarFontes(
+            uri
+        );
+    }, [uri]);
+
     const [indice, setIndice] = useState(0);
-
-    const candidatos = useMemo(() => {
-        const urls = [];
-
-        if (uri) {
-            let url = uri.replace(
-                'http://',
-                'https://'
-            );
-
-            if (
-                url.includes(
-                    'covers.openlibrary.org'
-                ) &&
-                !url.includes('default=false')
-            ) {
-                url += url.includes('?')
-                    ? '&default=false'
-                    : '?default=false';
-            }
-
-            urls.push(url);
-        }
-
-        const isbnLimpo = String(
-            isbn || ''
-        ).replace(/[^0-9Xx]/g, '');
-
-        if (
-            isbnLimpo.length === 10 ||
-            isbnLimpo.length === 13
-        ) {
-            urls.push(
-                `https://covers.openlibrary.org/b/isbn/${isbnLimpo}-L.jpg?default=false`
-            );
-        }
-
-        return [...new Set(urls)];
-    }, [uri, isbn]);
+    const [falhou, setFalhou] = useState(false);
 
     useEffect(() => {
         setIndice(0);
-    }, [uri, isbn]);
+        setFalhou(false);
+    }, [uri]);
 
-    if (indice >= candidatos.length) {
+    const fonteAtual =
+        fontes[indice] ||
+        null;
+
+    function tratarErro() {
+        const proximoIndice =
+            indice + 1;
+
+        if (
+            proximoIndice <
+            fontes.length
+        ) {
+            setIndice(
+                proximoIndice
+            );
+
+            return;
+        }
+
+        setFalhou(true);
+    }
+
+    if (
+        !fonteAtual ||
+        falhou
+    ) {
         return (
             <View
                 style={[
-                    style,
+                    styles.container,
+                    styles.placeholder,
                     {
-                        backgroundColor:
-                            theme.colors.surfaceVariant,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        padding: 8
-                    }
+                        backgroundColor: theme.colors.surfaceVariant
+                    },
+                    style
                 ]}
             >
                 <Ionicons
@@ -85,34 +103,46 @@ export default function BookCover({
                     size={iconSize}
                     color={theme.colors.textSecondary}
                 />
-
-                {!!titulo && (
-                    <Text
-                        numberOfLines={4}
-                        style={{
-                            color: theme.colors.textSecondary,
-                            textAlign: 'center',
-                            fontSize: 10,
-                            marginTop: 7
-                        }}
-                    >
-                        {titulo}
-                    </Text>
-                )}
             </View>
         );
     }
 
     return (
-        <Image
-            source={{
-                uri: candidatos[indice]
-            }}
-            style={style}
-            resizeMode="cover"
-            onError={() =>
-                setIndice(atual => atual + 1)
-            }
-        />
+        <View
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.surfaceVariant
+                },
+                style
+            ]}
+        >
+            <Image
+                key={fonteAtual}
+                source={{
+                    uri: fonteAtual
+                }}
+                style={styles.image}
+                resizeMode="cover"
+                fadeDuration={120}
+                onError={tratarErro}
+            />
+        </View>
     );
 }
+
+const styles = StyleSheet.create({
+    container: {
+        overflow: 'hidden'
+    },
+
+    image: {
+        width: '100%',
+        height: '100%'
+    },
+
+    placeholder: {
+        alignItems: 'center',
+        justifyContent: 'center'
+    }
+});

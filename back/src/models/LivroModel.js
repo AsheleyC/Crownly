@@ -1,209 +1,206 @@
 const pool = require('../database/connection');
 
-async function buscarPorIsbn(isbn) {
-    const [livros] = await pool.query(
-        'SELECT * FROM livros WHERE isbn = ? LIMIT 1',
-        [isbn]
-    );
-
-    return livros[0];
-}
-
-async function buscarPorGoogleBooksId(googleBooksId) {
-    if (!googleBooksId) return null;
-
-    const [livros] = await pool.query(
-        'SELECT * FROM livros WHERE google_books_id = ? LIMIT 1',
-        [googleBooksId]
-    );
-
-    return livros[0];
-}
-
 async function buscarPorId(id) {
-    const [livros] = await pool.query(
-        'SELECT * FROM livros WHERE id = ? LIMIT 1',
-        [id]
-    );
-
-    return livros[0];
+    const [resultado] = await pool.query('SELECT * FROM livros WHERE id = ? LIMIT 1', [id]);
+    return resultado[0] || null;
 }
 
-async function buscarPorTituloEAutor(titulo, autor) {
+async function buscarPorGoogleBooksId(id) {
+    if (!id) return null;
+
+    const [resultado] = await pool.query('SELECT * FROM livros WHERE google_books_id = ? LIMIT 1', [id]);
+    return resultado[0] || null;
+}
+
+async function buscarPorOpenLibraryEditionId(id) {
+    if (!id) return null;
+
+    const [resultado] = await pool.query('SELECT * FROM livros WHERE open_library_edition_id = ? LIMIT 1', [id]);
+    return resultado[0] || null;
+}
+
+async function buscarPorIsbn(isbn) {
+    if (!isbn) return null;
+
+    const [resultado] = await pool.query(
+        `SELECT *
+     FROM livros
+     WHERE isbn = ?
+     OR isbn_10 = ?
+     OR isbn_13 = ?
+     LIMIT 1`,
+        [isbn, isbn, isbn]
+    );
+
+    return resultado[0] || null;
+}
+
+async function buscarPorTituloAutor(titulo, autor) {
     if (!titulo || !autor) return null;
 
-    const [livros] = await pool.query(
+    const [resultado] = await pool.query(
         `SELECT *
      FROM livros
-     WHERE LOWER(TRIM(titulo)) = LOWER(TRIM(?))
+     WHERE (
+       LOWER(TRIM(titulo)) = LOWER(TRIM(?))
+       OR LOWER(TRIM(titulo_original)) = LOWER(TRIM(?))
+     )
      AND LOWER(TRIM(autor)) = LOWER(TRIM(?))
      LIMIT 1`,
-        [titulo, autor]
+        [titulo, titulo, autor]
     );
 
-    return livros[0];
+    return resultado[0] || null;
 }
 
-async function buscarPlaceholderPorTitulo(titulo) {
-    const [livros] = await pool.query(
-        `SELECT *
-     FROM livros
-     WHERE LOWER(TRIM(titulo)) = LOWER(TRIM(?))
-     AND isbn IS NULL
-     AND google_books_id IS NULL
-     AND (autor IS NULL OR TRIM(autor) = '')
-     LIMIT 1`,
-        [titulo]
-    );
+async function encontrarExistente(dados) {
+    let livro = null;
 
-    return livros[0];
-}
+    if (dados.open_library_edition_id) {
+        livro = await buscarPorOpenLibraryEditionId(dados.open_library_edition_id);
+        if (livro) return livro;
+    }
 
-async function buscarTituloExato(titulo) {
-    const [livros] = await pool.query(
-        `SELECT *
-     FROM livros
-     WHERE LOWER(TRIM(titulo)) = LOWER(TRIM(?))
-     ORDER BY
-       (capa_url IS NOT NULL AND TRIM(capa_url) <> '') DESC,
-       (autor IS NOT NULL AND TRIM(autor) <> '') DESC
-     LIMIT 1`,
-        [titulo]
-    );
+    if (dados.google_books_id) {
+        livro = await buscarPorGoogleBooksId(dados.google_books_id);
+        if (livro) return livro;
+    }
 
-    return livros[0];
-}
+    if (dados.isbn_13) {
+        livro = await buscarPorIsbn(dados.isbn_13);
+        if (livro) return livro;
+    }
 
-async function buscarCatalogoLocal(termo) {
-    const busca = `%${termo}%`;
+    if (dados.isbn_10) {
+        livro = await buscarPorIsbn(dados.isbn_10);
+        if (livro) return livro;
+    }
 
-    const [livros] = await pool.query(
-        `SELECT *
-     FROM livros
-     WHERE (titulo LIKE ? OR autor LIKE ?)
-     AND autor IS NOT NULL
-     AND TRIM(autor) <> ''
-     AND capa_url IS NOT NULL
-     AND TRIM(capa_url) <> ''
-     ORDER BY
-       CASE WHEN titulo LIKE ? THEN 0 ELSE 1 END,
-       titulo
-     LIMIT 30`,
-        [busca, busca, `${termo}%`]
-    );
+    if (dados.titulo && dados.autor) {
+        livro = await buscarPorTituloAutor(dados.titulo, dados.autor);
+    }
 
-    return livros;
+    return livro;
 }
 
 async function criar(dados) {
     const [resultado] = await pool.query(
-        `INSERT INTO livros
-    (
+        `INSERT INTO livros (
       titulo,
+      titulo_original,
       autor,
       capa_url,
       total_paginas,
-      total_capitulos,
       genero,
       descricao,
       isbn,
+      isbn_10,
+      isbn_13,
       editora,
       ano_publicacao,
       idioma,
       origem,
-      google_books_id
+      google_books_id,
+      open_library_work_id,
+      open_library_edition_id,
+      capa_fonte,
+      capa_status,
+      dados_fonte,
+      dados_atualizados_em
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
             dados.titulo,
-            dados.autor || null,
-            dados.capa_url || null,
+            dados.titulo_original || null,
+            dados.autor,
+            dados.capa_url,
             dados.total_paginas || null,
-            dados.total_capitulos || null,
             dados.genero || null,
             dados.descricao || null,
-            dados.isbn || null,
+            dados.isbn || dados.isbn_13 || dados.isbn_10 || null,
+            dados.isbn_10 || null,
+            dados.isbn_13 || null,
             dados.editora || null,
             dados.ano_publicacao || null,
             dados.idioma || null,
-            dados.origem || 'manual',
-            dados.google_books_id || null
+            dados.provider || dados.origem || 'manual',
+            dados.google_books_id || null,
+            dados.open_library_work_id || null,
+            dados.open_library_edition_id || null,
+            dados.capa_fonte || null,
+            dados.capa_url ? 'encontrada' : 'pendente',
+            dados.dados_fonte || dados.provider || 'manual'
         ]
     );
 
-    return resultado.insertId;
+    return buscarPorId(resultado.insertId);
 }
 
 async function atualizar(id, dados) {
     await pool.query(
-        `UPDATE livros SET
-      titulo = COALESCE(?, titulo),
-      autor = COALESCE(?, autor),
-      capa_url = COALESCE(?, capa_url),
-      total_paginas = COALESCE(?, total_paginas),
-      genero = COALESCE(?, genero),
-      descricao = COALESCE(?, descricao),
-      isbn = COALESCE(?, isbn),
-      editora = COALESCE(?, editora),
-      ano_publicacao = COALESCE(?, ano_publicacao),
-      idioma = COALESCE(?, idioma),
-      google_books_id = COALESCE(?, google_books_id),
-      origem = COALESCE(?, origem)
+        `UPDATE livros
+     SET titulo = COALESCE(NULLIF(?, ''), titulo),
+         titulo_original = COALESCE(NULLIF(?, ''), titulo_original),
+         autor = COALESCE(NULLIF(?, ''), autor),
+         capa_url = COALESCE(NULLIF(?, ''), capa_url),
+         total_paginas = COALESCE(?, total_paginas),
+         genero = COALESCE(NULLIF(?, ''), genero),
+         descricao = COALESCE(NULLIF(?, ''), descricao),
+         isbn = COALESCE(NULLIF(?, ''), isbn),
+         isbn_10 = COALESCE(NULLIF(?, ''), isbn_10),
+         isbn_13 = COALESCE(NULLIF(?, ''), isbn_13),
+         editora = COALESCE(NULLIF(?, ''), editora),
+         ano_publicacao = COALESCE(?, ano_publicacao),
+         idioma = COALESCE(NULLIF(?, ''), idioma),
+         google_books_id = COALESCE(NULLIF(?, ''), google_books_id),
+         open_library_work_id = COALESCE(NULLIF(?, ''), open_library_work_id),
+         open_library_edition_id = COALESCE(NULLIF(?, ''), open_library_edition_id),
+         capa_fonte = COALESCE(NULLIF(?, ''), capa_fonte),
+         capa_status = CASE WHEN ? IS NOT NULL AND ? <> '' THEN 'encontrada' ELSE capa_status END,
+         dados_fonte = COALESCE(NULLIF(?, ''), dados_fonte),
+         dados_atualizados_em = NOW()
      WHERE id = ?`,
         [
-            dados.titulo || null,
-            dados.autor || null,
-            dados.capa_url || null,
+            dados.titulo,
+            dados.titulo_original,
+            dados.autor,
+            dados.capa_url,
             dados.total_paginas || null,
-            dados.genero || null,
-            dados.descricao || null,
-            dados.isbn || null,
-            dados.editora || null,
+            dados.genero,
+            dados.descricao,
+            dados.isbn || dados.isbn_13 || dados.isbn_10 || null,
+            dados.isbn_10,
+            dados.isbn_13,
+            dados.editora,
             dados.ano_publicacao || null,
-            dados.idioma || null,
-            dados.google_books_id || null,
-            dados.origem || null,
+            dados.idioma,
+            dados.google_books_id,
+            dados.open_library_work_id,
+            dados.open_library_edition_id,
+            dados.capa_fonte,
+            dados.capa_url,
+            dados.capa_url,
+            dados.dados_fonte,
             id
         ]
     );
+
+    return buscarPorId(id);
 }
 
-async function salvarNoCatalogo(dados) {
-    let livro = null;
+async function salvarLivro(dados) {
+    const existente = await encontrarExistente(dados);
 
-    if (dados.isbn) {
-        livro = await buscarPorIsbn(dados.isbn);
+    if (existente) {
+        return atualizar(existente.id, dados);
     }
 
-    if (!livro && dados.google_books_id) {
-        livro = await buscarPorGoogleBooksId(dados.google_books_id);
-    }
-
-    if (!livro && dados.titulo && dados.autor) {
-        livro = await buscarPorTituloEAutor(
-            dados.titulo,
-            dados.autor
-        );
-    }
-
-    if (!livro && dados.titulo) {
-        livro = await buscarPlaceholderPorTitulo(
-            dados.titulo
-        );
-    }
-
-    if (livro) {
-        await atualizar(livro.id, dados);
-        return buscarPorId(livro.id);
-    }
-
-    const id = await criar(dados);
-    return buscarPorId(id);
+    return criar(dados);
 }
 
 async function buscarNaBiblioteca(usuarioId, livroId) {
     const [resultado] = await pool.query(
-        `SELECT id
+        `SELECT *
      FROM biblioteca
      WHERE usuario_id = ?
      AND livro_id = ?
@@ -211,49 +208,30 @@ async function buscarNaBiblioteca(usuarioId, livroId) {
         [usuarioId, livroId]
     );
 
-    return resultado[0];
+    return resultado[0] || null;
 }
 
-async function adicionarNaBiblioteca(usuarioId, livroId, dados) {
+async function adicionarNaBiblioteca(usuarioId, livroId, dados = {}) {
+    const status = dados.status || 'quero_ler';
+    const paginaAtual = Math.max(Number(dados.pagina_atual) || 0, 0);
+    const dataInicio = status === 'lendo' ? new Date() : null;
+    const dataFim = status === 'lido' ? new Date() : null;
+
     const [resultado] = await pool.query(
-        `INSERT INTO biblioteca
-    (
+        `INSERT INTO biblioteca (
       usuario_id,
       livro_id,
       status,
       pagina_atual,
-      capitulo_atual,
       formato,
       data_inicio,
       data_fim
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-            usuarioId,
-            livroId,
-            dados.status || 'quero_ler',
-            dados.pagina_atual || 0,
-            dados.capitulo_atual || 0,
-            dados.formato || null,
-            dados.data_inicio || null,
-            dados.data_fim || null
-        ]
+    VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [usuarioId, livroId, status, paginaAtual, dados.formato || null, dataInicio, dataFim]
     );
 
     return resultado.insertId;
 }
 
-module.exports = {
-    buscarPorIsbn,
-    buscarPorGoogleBooksId,
-    buscarPorId,
-    buscarPorTituloEAutor,
-    buscarPlaceholderPorTitulo,
-    buscarTituloExato,
-    buscarCatalogoLocal,
-    criar,
-    atualizar,
-    salvarNoCatalogo,
-    buscarNaBiblioteca,
-    adicionarNaBiblioteca
-};
+module.exports = { buscarPorId, buscarPorGoogleBooksId, buscarPorOpenLibraryEditionId, buscarPorIsbn, buscarPorTituloAutor, criar, atualizar, salvarLivro, buscarNaBiblioteca, adicionarNaBiblioteca };

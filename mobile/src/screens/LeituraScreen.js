@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Button, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import BookCover from '../components/BookCover';
@@ -48,12 +47,20 @@ export default function LeituraScreen({ navigation, route }) {
             const inicio = new Date(sessaoAtiva.iniciado_em).getTime();
             const agora = Date.now();
 
-            setSegundosSessao(Math.max(Math.floor((agora - inicio) / 1000), 0));
+            setSegundosSessao(
+                Math.max(
+                    Math.floor((agora - inicio) / 1000),
+                    0
+                )
+            );
         }
 
         atualizarCronometro();
 
-        const intervalo = setInterval(atualizarCronometro, 1000);
+        const intervalo = setInterval(
+            atualizarCronometro,
+            1000
+        );
 
         return () => clearInterval(intervalo);
     }, [sessaoAtiva]);
@@ -65,13 +72,23 @@ export default function LeituraScreen({ navigation, route }) {
 
         const segunda = new Date(hoje);
 
-        segunda.setDate(hoje.getDate() + distanciaSegunda);
-        segunda.setHours(0, 0, 0, 0);
+        segunda.setDate(
+            hoje.getDate() + distanciaSegunda
+        );
+
+        segunda.setHours(
+            0,
+            0,
+            0,
+            0
+        );
 
         return Array.from({ length: 7 }, (_, index) => {
             const data = new Date(segunda);
 
-            data.setDate(segunda.getDate() + index);
+            data.setDate(
+                segunda.getDate() + index
+            );
 
             return {
                 nome: nomesDias[index],
@@ -81,7 +98,9 @@ export default function LeituraScreen({ navigation, route }) {
     }, []);
 
     async function carregar() {
-        if (!token) return;
+        if (!token) {
+            return;
+        }
 
         try {
             setErro('');
@@ -102,7 +121,9 @@ export default function LeituraScreen({ navigation, route }) {
             setSessaoAtiva(dados.sessaoAtiva || null);
 
             if (dados.sessaoAtiva) {
-                const livroSessao = livrosRecebidos.find(livro => livro.livro_id === dados.sessaoAtiva.livro_id);
+                const livroSessao = livrosRecebidos.find(
+                    livro => livro.livro_id === dados.sessaoAtiva.livro_id
+                );
 
                 setLivroSelecionado(
                     livroSessao || {
@@ -120,21 +141,33 @@ export default function LeituraScreen({ navigation, route }) {
             }
 
             if (route?.params?.livroId) {
-                const recebido = livrosRecebidos.find(livro => livro.livro_id === Number(route.params.livroId));
+                const recebido = livrosRecebidos.find(
+                    livro => livro.livro_id === Number(route.params.livroId)
+                );
 
-                setLivroSelecionado(recebido || livrosRecebidos[0] || null);
+                setLivroSelecionado(
+                    recebido ||
+                    livrosRecebidos[0] ||
+                    null
+                );
+
                 return;
             }
 
             setLivroSelecionado(atual => {
                 if (atual) {
-                    return livrosRecebidos.find(livro => livro.livro_id === atual.livro_id) || livrosRecebidos[0] || null;
+                    return livrosRecebidos.find(
+                        livro => livro.livro_id === atual.livro_id
+                    ) || livrosRecebidos[0] || null;
                 }
 
                 return livrosRecebidos[0] || null;
             });
         } catch (error) {
-            setErro(error.message);
+            setErro(
+                error?.message ||
+                'Não foi possível carregar a área de leitura.'
+            );
         } finally {
             setCarregando(false);
         }
@@ -153,17 +186,36 @@ export default function LeituraScreen({ navigation, route }) {
     }
 
     function leuNesseDia(data) {
-        return diasAtivosSemana.includes(chaveData(data));
+        return diasAtivosSemana.includes(
+            chaveData(data)
+        );
     }
 
     function calcularProgressoLivro(livro) {
-        if (!livro?.total_paginas || Number(livro.total_paginas) <= 0) return 0;
+        if (
+            !livro?.total_paginas ||
+            Number(livro.total_paginas) <= 0
+        ) {
+            return 0;
+        }
 
-        return Math.min(Math.round((Number(livro.pagina_atual || 0) / Number(livro.total_paginas)) * 100), 100);
+        return Math.min(
+            Math.round(
+                (
+                    Number(livro.pagina_atual || 0) /
+                    Number(livro.total_paginas)
+                ) * 100
+            ),
+            100
+        );
     }
 
     function formatarCronometro(segundos) {
-        const total = Math.max(Number(segundos) || 0, 0);
+        const total = Math.max(
+            Number(segundos) || 0,
+            0
+        );
+
         const horas = Math.floor(total / 3600);
         const minutos = Math.floor((total % 3600) / 60);
         const segundosRestantes = total % 60;
@@ -180,14 +232,19 @@ export default function LeituraScreen({ navigation, route }) {
         const horas = Math.floor(total / 3600);
         const minutos = Math.floor((total % 3600) / 60);
 
-        if (horas > 0) return `${horas}h ${String(minutos).padStart(2, '0')}min`;
+        if (horas > 0) {
+            return `${horas}h ${String(minutos).padStart(2, '0')}min`;
+        }
 
         return `${minutos} min`;
     }
 
     async function iniciarSessao() {
         if (!livroSelecionado) {
-            setErro('Escolha um livro para começar.');
+            setErro(
+                'Escolha um livro para começar.'
+            );
+
             return;
         }
 
@@ -208,21 +265,35 @@ export default function LeituraScreen({ navigation, route }) {
             setSessaoAtiva(dados.sessao);
             setSegundosSessao(0);
         } catch (error) {
-            setErro(error.message);
+            setErro(
+                error?.message ||
+                'Não foi possível iniciar a leitura.'
+            );
         } finally {
             setIniciando(false);
         }
     }
 
     function abrirFinalizacao() {
-        if (!sessaoAtiva) return;
+        if (!sessaoAtiva) {
+            return;
+        }
 
-        setPaginaFinal(String(livroSelecionado?.pagina_atual || sessaoAtiva.pagina_inicial || 0));
+        setPaginaFinal(
+            String(
+                livroSelecionado?.pagina_atual ||
+                sessaoAtiva.pagina_inicial ||
+                0
+            )
+        );
+
         setModalFinalizar(true);
     }
 
     async function finalizarSessao() {
-        if (!sessaoAtiva) return;
+        if (!sessaoAtiva) {
+            return;
+        }
 
         try {
             setErro('');
@@ -245,20 +316,41 @@ export default function LeituraScreen({ navigation, route }) {
 
             await carregar();
         } catch (error) {
-            setErro(error.message);
+            setErro(
+                error?.message ||
+                'Não foi possível finalizar a leitura.'
+            );
         } finally {
             setFinalizando(false);
         }
     }
 
-    const tempoTotalHoje = tempoHojeSegundos + segundosSessao;
-    const metaSegundos = Math.max(metaMinutos * 60, 1);
-    const progressoMeta = Math.min((tempoTotalHoje / metaSegundos) * 100, 100);
-    const progressoLivro = calcularProgressoLivro(livroSelecionado);
+    const tempoTotalHoje =
+        tempoHojeSegundos +
+        segundosSessao;
+
+    const metaSegundos = Math.max(
+        metaMinutos * 60,
+        1
+    );
+
+    const progressoMeta = Math.min(
+        (tempoTotalHoje / metaSegundos) * 100,
+        100
+    );
+
+    const progressoLivro = calcularProgressoLivro(
+        livroSelecionado
+    );
 
     function renderLivro(livro) {
-        const selecionado = livroSelecionado?.livro_id === livro.livro_id;
-        const bloqueado = Boolean(sessaoAtiva) && !selecionado;
+        const selecionado =
+            livroSelecionado?.livro_id ===
+            livro.livro_id;
+
+        const bloqueado =
+            Boolean(sessaoAtiva) &&
+            !selecionado;
 
         return (
             <Pressable
@@ -268,13 +360,30 @@ export default function LeituraScreen({ navigation, route }) {
                 style={({ pressed }) => [
                     styles.bookItem,
                     {
-                        opacity: bloqueado ? 0.32 : pressed ? 0.72 : 1,
-                        transform: [{ scale: selecionado ? 1.05 : 0.92 }]
+                        opacity: bloqueado
+                            ? 0.32
+                            : pressed
+                                ? 0.72
+                                : 1,
+                        transform: [
+                            {
+                                scale: selecionado
+                                    ? 1.05
+                                    : 0.92
+                            }
+                        ]
                     }
                 ]}
             >
                 {selecionado && (
-                    <Text style={[styles.selectedPercent, { color: theme.colors.primary }]}>
+                    <Text
+                        style={[
+                            styles.selectedPercent,
+                            {
+                                color: theme.colors.primary
+                            }
+                        ]}
+                    >
                         {calcularProgressoLivro(livro)}%
                     </Text>
                 )}
@@ -287,7 +396,13 @@ export default function LeituraScreen({ navigation, route }) {
                         }
                     ]}
                 >
-                    <BookCover uri={livro.capa_url} isbn={livro.isbn} titulo={livro.titulo} style={styles.bookCover} iconSize={30} />
+                    <BookCover
+                        uri={livro.capa_url}
+                        isbn={livro.isbn}
+                        titulo={livro.titulo}
+                        style={styles.bookCover}
+                        iconSize={30}
+                    />
                 </View>
             </Pressable>
         );
@@ -295,18 +410,38 @@ export default function LeituraScreen({ navigation, route }) {
 
     if (carregando) {
         return (
-            <SafeAreaView style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
+            <SafeAreaView
+                style={[
+                    styles.loadingScreen,
+                    {
+                        backgroundColor: theme.colors.background
+                    }
+                ]}
+            >
+                <ActivityIndicator
+                    size="large"
+                    color={theme.colors.primary}
+                />
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
+        >
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.content}
+            >
                 <View style={styles.header}>
                     <Pressable
-                        onPress={() => navigation.navigate('CalendarioLeitura')}
+                        onPress={() => navigation.navigate('Insights')}
                         style={({ pressed }) => [
                             styles.headerButton,
                             {
@@ -315,13 +450,28 @@ export default function LeituraScreen({ navigation, route }) {
                             }
                         ]}
                     >
-                        <Ionicons name="stats-chart-outline" size={24} color={theme.colors.text} />
+                        <Ionicons
+                            name="stats-chart-outline"
+                            size={24}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
 
                     <View style={styles.logoCenter}>
-                        <MaterialCommunityIcons name="crown-outline" size={32} color={theme.colors.secondary} />
+                        <MaterialCommunityIcons
+                            name="crown-outline"
+                            size={32}
+                            color={theme.colors.secondary}
+                        />
 
-                        <Text style={[styles.logoText, { color: theme.colors.text }]}>
+                        <Text
+                            style={[
+                                styles.logoText,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Crownly
                         </Text>
                     </View>
@@ -336,19 +486,36 @@ export default function LeituraScreen({ navigation, route }) {
                             }
                         ]}
                     >
-                        <Ionicons name="calendar-outline" size={24} color={theme.colors.text} />
+                        <Ionicons
+                            name="calendar-outline"
+                            size={24}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
                 </View>
 
-                <Pressable onPress={() => navigation.navigate('CalendarioLeitura')} style={styles.weekArea}>
+                <Pressable
+                    onPress={() => navigation.navigate('CalendarioLeitura')}
+                    style={styles.weekArea}
+                >
                     <View style={styles.week}>
                         {semana.map(item => {
                             const ativo = leuNesseDia(item.data);
                             const hoje = ehHoje(item.data);
 
                             return (
-                                <View key={chaveData(item.data)} style={styles.day}>
-                                    <Text style={[styles.dayName, { color: theme.colors.textSecondary }]}>
+                                <View
+                                    key={chaveData(item.data)}
+                                    style={styles.day}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.dayName,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
                                         {item.nome}
                                     </Text>
 
@@ -356,9 +523,17 @@ export default function LeituraScreen({ navigation, route }) {
                                         style={[
                                             styles.dayCircle,
                                             {
-                                                backgroundColor: ativo ? theme.colors.primary : theme.colors.surface,
-                                                borderColor: hoje ? theme.colors.secondary : ativo ? theme.colors.primary : theme.colors.outline,
-                                                borderWidth: hoje ? 2.5 : 1
+                                                backgroundColor: ativo
+                                                    ? theme.colors.primary
+                                                    : theme.colors.surface,
+                                                borderColor: hoje
+                                                    ? theme.colors.secondary
+                                                    : ativo
+                                                        ? theme.colors.primary
+                                                        : theme.colors.outline,
+                                                borderWidth: hoje
+                                                    ? 2.5
+                                                    : 1
                                             }
                                         ]}
                                     >
@@ -366,7 +541,9 @@ export default function LeituraScreen({ navigation, route }) {
                                             style={[
                                                 styles.dayNumber,
                                                 {
-                                                    color: ativo ? theme.colors.onPrimary : theme.colors.text
+                                                    color: ativo
+                                                        ? theme.colors.onPrimary
+                                                        : theme.colors.text
                                                 }
                                             ]}
                                         >
@@ -378,7 +555,9 @@ export default function LeituraScreen({ navigation, route }) {
                                         style={[
                                             styles.dayDot,
                                             {
-                                                backgroundColor: ativo ? theme.colors.secondary : 'transparent'
+                                                backgroundColor: ativo
+                                                    ? theme.colors.secondary
+                                                    : 'transparent'
                                             }
                                         ]}
                                     />
@@ -389,21 +568,58 @@ export default function LeituraScreen({ navigation, route }) {
                 </Pressable>
 
                 <View style={styles.todayArea}>
-                    <View style={[styles.arcOuter, { borderColor: theme.colors.surfaceVariant }]}>
+                    <View
+                        style={[
+                            styles.arcOuter,
+                            {
+                                borderColor: theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
                         <View style={styles.todayInside}>
-                            <Text style={[styles.todayTitle, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.todayTitle,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Leitura de hoje
                             </Text>
 
-                            <Text style={[styles.todayTime, { color: theme.colors.text }]}>
-                                {sessaoAtiva ? formatarCronometro(segundosSessao) : formatarTempoHoje(tempoHojeSegundos)}
+                            <Text
+                                style={[
+                                    styles.todayTime,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
+                                {sessaoAtiva
+                                    ? formatarCronometro(segundosSessao)
+                                    : formatarTempoHoje(tempoHojeSegundos)}
                             </Text>
 
-                            <Text style={[styles.goalText, { color: theme.colors.textSecondary }]}>
+                            <Text
+                                style={[
+                                    styles.goalText,
+                                    {
+                                        color: theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
                                 da sua meta de {metaMinutos} minutos
                             </Text>
 
-                            <View style={[styles.progressTrack, { backgroundColor: theme.colors.surfaceVariant }]}>
+                            <View
+                                style={[
+                                    styles.progressTrack,
+                                    {
+                                        backgroundColor: theme.colors.surfaceVariant
+                                    }
+                                ]}
+                            >
                                 <View
                                     style={[
                                         styles.progressFill,
@@ -415,7 +631,14 @@ export default function LeituraScreen({ navigation, route }) {
                                 />
                             </View>
 
-                            <Text style={[styles.goalPercent, { color: theme.colors.primary }]}>
+                            <Text
+                                style={[
+                                    styles.goalPercent,
+                                    {
+                                        color: theme.colors.primary
+                                    }
+                                ]}
+                            >
                                 {Math.round(progressoMeta)}%
                             </Text>
                         </View>
@@ -423,15 +646,44 @@ export default function LeituraScreen({ navigation, route }) {
                 </View>
 
                 <View style={styles.continueHeader}>
-                    <Text variant="headlineSmall" style={[styles.continueTitle, { color: theme.colors.text }]}>
+                    <Text
+                        variant="headlineSmall"
+                        style={[
+                            styles.continueTitle,
+                            {
+                                color: theme.colors.text
+                            }
+                        ]}
+                    >
                         Continue lendo
                     </Text>
 
                     {sessaoAtiva && (
-                        <View style={[styles.sessionBadge, { backgroundColor: theme.colors.surfaceVariant }]}>
-                            <View style={[styles.sessionDot, { backgroundColor: theme.colors.primary }]} />
+                        <View
+                            style={[
+                                styles.sessionBadge,
+                                {
+                                    backgroundColor: theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.sessionDot,
+                                    {
+                                        backgroundColor: theme.colors.primary
+                                    }
+                                ]}
+                            />
 
-                            <Text style={[styles.sessionBadgeText, { color: theme.colors.primary }]}>
+                            <Text
+                                style={[
+                                    styles.sessionBadgeText,
+                                    {
+                                        color: theme.colors.primary
+                                    }
+                                ]}
+                            >
                                 Sessão ativa
                             </Text>
                         </View>
@@ -440,44 +692,136 @@ export default function LeituraScreen({ navigation, route }) {
 
                 {livros.length > 0 ? (
                     <>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.booksRow}>
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.booksRow}
+                        >
                             {livros.map(renderLivro)}
                         </ScrollView>
 
                         <View style={styles.shelf}>
-                            <View style={[styles.shelfTop, { backgroundColor: theme.dark ? '#51382A' : '#9A6A47' }]} />
+                            <View
+                                style={[
+                                    styles.shelfTop,
+                                    {
+                                        backgroundColor: theme.dark
+                                            ? '#51382A'
+                                            : '#9A6A47'
+                                    }
+                                ]}
+                            />
 
                             <View style={styles.shelfSupports}>
-                                <View style={[styles.shelfSupport, { borderTopColor: theme.dark ? '#51382A' : '#9A6A47' }]} />
-                                <View style={[styles.shelfSupport, { borderTopColor: theme.dark ? '#51382A' : '#9A6A47' }]} />
+                                <View
+                                    style={[
+                                        styles.shelfSupport,
+                                        {
+                                            borderTopColor: theme.dark
+                                                ? '#51382A'
+                                                : '#9A6A47'
+                                        }
+                                    ]}
+                                />
+
+                                <View
+                                    style={[
+                                        styles.shelfSupport,
+                                        {
+                                            borderTopColor: theme.dark
+                                                ? '#51382A'
+                                                : '#9A6A47'
+                                        }
+                                    ]}
+                                />
                             </View>
                         </View>
 
                         {livroSelecionado && (
                             <View style={styles.selectedBookInfo}>
-                                <Pressable onPress={() => navigation.navigate('DetalhesLivro', { livroId: livroSelecionado.livro_id })}>
-                                    <Text numberOfLines={1} style={[styles.selectedTitle, { color: theme.colors.text }]}>
+                                <Pressable
+                                    onPress={() =>
+                                        navigation.navigate(
+                                            'DetalhesLivro',
+                                            {
+                                                livroId:
+                                                    livroSelecionado.livro_id
+                                            }
+                                        )
+                                    }
+                                >
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[
+                                            styles.selectedTitle,
+                                            {
+                                                color: theme.colors.text
+                                            }
+                                        ]}
+                                    >
                                         {livroSelecionado.titulo}
                                     </Text>
                                 </Pressable>
 
-                                <Text numberOfLines={1} style={[styles.selectedAuthor, { color: theme.colors.textSecondary }]}>
-                                    {livroSelecionado.autor || 'Autor não informado'}
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.selectedAuthor,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    {livroSelecionado.autor ||
+                                        'Autor não informado'}
                                 </Text>
 
                                 <View style={styles.pageProgressRow}>
-                                    <Text style={[styles.pageProgress, { color: theme.colors.textSecondary }]}>
+                                    <Text
+                                        style={[
+                                            styles.pageProgress,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
                                         Página {livroSelecionado.pagina_atual || 0}
-                                        {livroSelecionado.total_paginas ? ` de ${livroSelecionado.total_paginas}` : ''}
+                                        {livroSelecionado.total_paginas
+                                            ? ` de ${livroSelecionado.total_paginas}`
+                                            : ''}
                                     </Text>
 
-                                    <Text style={[styles.pageProgressPercent, { color: theme.colors.primary }]}>
+                                    <Text
+                                        style={[
+                                            styles.pageProgressPercent,
+                                            {
+                                                color: theme.colors.primary
+                                            }
+                                        ]}
+                                    >
                                         {progressoLivro}%
                                     </Text>
                                 </View>
 
-                                <View style={[styles.bookTrack, { backgroundColor: theme.colors.surfaceVariant }]}>
-                                    <View style={[styles.bookTrackFill, { width: `${progressoLivro}%`, backgroundColor: theme.colors.primary }]} />
+                                <View
+                                    style={[
+                                        styles.bookTrack,
+                                        {
+                                            backgroundColor:
+                                                theme.colors.surfaceVariant
+                                        }
+                                    ]}
+                                >
+                                    <View
+                                        style={[
+                                            styles.bookTrackFill,
+                                            {
+                                                width: `${progressoLivro}%`,
+                                                backgroundColor:
+                                                    theme.colors.primary
+                                            }
+                                        ]}
+                                    />
                                 </View>
 
                                 {sessaoAtiva ? (
@@ -486,14 +830,29 @@ export default function LeituraScreen({ navigation, route }) {
                                         style={({ pressed }) => [
                                             styles.mainButton,
                                             {
-                                                backgroundColor: theme.colors.secondary,
-                                                opacity: pressed ? 0.8 : 1
+                                                backgroundColor:
+                                                    theme.colors.secondary,
+                                                opacity: pressed
+                                                    ? 0.8
+                                                    : 1
                                             }
                                         ]}
                                     >
-                                        <Ionicons name="stop" size={20} color={theme.colors.onSecondary} />
+                                        <Ionicons
+                                            name="stop"
+                                            size={20}
+                                            color={theme.colors.onSecondary}
+                                        />
 
-                                        <Text style={[styles.mainButtonText, { color: theme.colors.onSecondary }]}>
+                                        <Text
+                                            style={[
+                                                styles.mainButtonText,
+                                                {
+                                                    color:
+                                                        theme.colors.onSecondary
+                                                }
+                                            ]}
+                                        >
                                             Finalizar leitura
                                         </Text>
                                     </Pressable>
@@ -504,18 +863,38 @@ export default function LeituraScreen({ navigation, route }) {
                                         style={({ pressed }) => [
                                             styles.mainButton,
                                             {
-                                                backgroundColor: theme.colors.primary,
-                                                opacity: iniciando ? 0.5 : pressed ? 0.8 : 1
+                                                backgroundColor:
+                                                    theme.colors.primary,
+                                                opacity: iniciando
+                                                    ? 0.5
+                                                    : pressed
+                                                        ? 0.8
+                                                        : 1
                                             }
                                         ]}
                                     >
                                         {iniciando ? (
-                                            <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+                                            <ActivityIndicator
+                                                size="small"
+                                                color={theme.colors.onPrimary}
+                                            />
                                         ) : (
-                                            <Ionicons name="play" size={19} color={theme.colors.onPrimary} />
+                                            <Ionicons
+                                                name="play"
+                                                size={19}
+                                                color={theme.colors.onPrimary}
+                                            />
                                         )}
 
-                                        <Text style={[styles.mainButtonText, { color: theme.colors.onPrimary }]}>
+                                        <Text
+                                            style={[
+                                                styles.mainButtonText,
+                                                {
+                                                    color:
+                                                        theme.colors.onPrimary
+                                                }
+                                            ]}
+                                        >
                                             Começar leitura
                                         </Text>
                                     </Pressable>
@@ -524,64 +903,163 @@ export default function LeituraScreen({ navigation, route }) {
                         )}
                     </>
                 ) : (
-                    <View style={[styles.empty, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
-                        <View style={[styles.emptyIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                            <Ionicons name="book-outline" size={34} color={theme.colors.primary} />
+                    <View
+                        style={[
+                            styles.empty,
+                            {
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.outline
+                            }
+                        ]}
+                    >
+                        <View
+                            style={[
+                                styles.emptyIcon,
+                                {
+                                    backgroundColor:
+                                        theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name="book-outline"
+                                size={34}
+                                color={theme.colors.primary}
+                            />
                         </View>
 
-                        <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
+                        <Text
+                            style={[
+                                styles.emptyTitle,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
                             Nenhum livro em andamento
                         </Text>
 
-                        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                        <Text
+                            style={[
+                                styles.emptyText,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
                             Adicione um livro à sua biblioteca e marque o status como “Lendo”.
                         </Text>
 
-                        <Button mode="contained" onPress={() => navigation.navigate('AdicionarLivro')} style={styles.emptyButton}>
+                        <Button
+                            mode="contained"
+                            onPress={() => navigation.navigate('AdicionarLivro')}
+                            style={styles.emptyButton}
+                        >
                             Adicionar livro
                         </Button>
                     </View>
                 )}
-
-                {!!erro && (
-                    <View style={[styles.errorBox, { backgroundColor: `${theme.colors.error}12` }]}>
-                        <Ionicons name="alert-circle-outline" size={20} color={theme.colors.error} />
-                        <Text style={[styles.errorText, { color: theme.colors.error }]}>{erro}</Text>
-                    </View>
-                )}
             </ScrollView>
 
-            <Modal transparent visible={modalFinalizar} animationType="slide" onRequestClose={() => setModalFinalizar(false)}>
+            <Modal
+                transparent
+                visible={modalFinalizar}
+                animationType="slide"
+                onRequestClose={() => setModalFinalizar(false)}
+            >
                 <View style={styles.modalRoot}>
-                    <Pressable style={styles.modalOverlay} onPress={() => setModalFinalizar(false)} />
+                    <Pressable
+                        style={styles.modalOverlay}
+                        onPress={() => setModalFinalizar(false)}
+                    />
 
-                    <KeyboardAvoidingView style={styles.modalKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-                        <View style={[styles.bottomSheet, { backgroundColor: theme.colors.background }]}>
-                            <View style={[styles.handle, { backgroundColor: theme.colors.outline }]} />
+                    <KeyboardAvoidingView
+                        style={styles.modalKeyboard}
+                        behavior={
+                            Platform.OS === 'ios'
+                                ? 'padding'
+                                : 'height'
+                        }
+                    >
+                        <View
+                            style={[
+                                styles.bottomSheet,
+                                {
+                                    backgroundColor:
+                                        theme.colors.background
+                                }
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.handle,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.outline
+                                    }
+                                ]}
+                            />
 
-                            <Text variant="headlineSmall" style={[styles.modalTitle, { color: theme.colors.text }]}>
+                            <Text
+                                variant="headlineSmall"
+                                style={[
+                                    styles.modalTitle,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Como foi sua leitura?
                             </Text>
 
-                            <Text style={[styles.modalBook, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.modalBook,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
                                 {livroSelecionado?.titulo}
                             </Text>
 
-                            <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
-                                Você começou na página {sessaoAtiva?.pagina_inicial || livroSelecionado?.pagina_atual || 0}. Em qual página parou?
+                            <Text
+                                style={[
+                                    styles.modalDescription,
+                                    {
+                                        color: theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Você começou na página{' '}
+                                {sessaoAtiva?.pagina_inicial ||
+                                    livroSelecionado?.pagina_atual ||
+                                    0}
+                                . Em qual página parou?
                             </Text>
 
                             <CrownlyInput
                                 label="Página atual"
                                 value={paginaFinal}
                                 onChangeText={setPaginaFinal}
-                                placeholder={String(sessaoAtiva?.pagina_inicial || 0)}
+                                placeholder={String(
+                                    sessaoAtiva?.pagina_inicial ||
+                                    0
+                                )}
                                 icon="bookmark-outline"
                                 keyboardType="number-pad"
                             />
 
                             {!!livroSelecionado?.total_paginas && (
-                                <Text style={[styles.totalPages, { color: theme.colors.textSecondary }]}>
+                                <Text
+                                    style={[
+                                        styles.totalPages,
+                                        {
+                                            color:
+                                                theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
                                     Total: {livroSelecionado.total_paginas} páginas
                                 </Text>
                             )}
@@ -600,6 +1078,44 @@ export default function LeituraScreen({ navigation, route }) {
                     </KeyboardAvoidingView>
                 </View>
             </Modal>
+
+            <Portal>
+                <Dialog
+                    visible={Boolean(erro)}
+                    onDismiss={() => setErro('')}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
+                        Aviso
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            variant="bodyMedium"
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
+                            {erro}
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            onPress={() => setErro('')}
+                            textColor={theme.colors.primary}
+                        >
+                            OK
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+            </Portal>
         </SafeAreaView>
     );
 }
@@ -933,20 +1449,6 @@ const styles = StyleSheet.create({
     emptyButton: {
         marginTop: 20,
         borderRadius: 17
-    },
-
-    errorBox: {
-        marginHorizontal: 22,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 9,
-        padding: 14,
-        borderRadius: 16,
-        marginTop: 25
-    },
-
-    errorText: {
-        flex: 1
     },
 
     modalRoot: {

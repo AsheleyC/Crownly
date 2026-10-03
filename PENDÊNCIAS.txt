@@ -1,7 +1,250 @@
-PENDÊNCIAS:
+Biblioteca e prateleiras
+- Criar uma tela “Todos os meus livros”, mostrando tudo que o usuário possui salvo, independentemente das estantes.
+- Um livro adicionado à biblioteca não deve ir automaticamente para uma prateleira.
+- A pessoa escolhe depois se quer colocá-lo em alguma estante.
+- Corrigir “Tirar da prateleira”, que atualmente não está removendo corretamente.
+- Continuar permitindo mover livros entre prateleiras.
+- Renomear, reordenar, criar e excluir prateleiras.
+- Excluir prateleira sem excluir os livros.
+- Criar opção para remover o livro da biblioteca inteira, com Dialog.
+- Tocar no livro → Detalhes.
+- Lápis → Arrumar estante.
+- Filtros para biblioteca: status, gênero, autor, formato etc.
 
-- Na parte de ler, quero que seja parecido com o do ziguur
-- Permitir que aplicativo crie um Widgets
-- Nas partes de escrever com input, fazer o input subir e descer com o teclado, para não tampar minha visão. - Login e cadastro
-- Adicionar mais conquistas
-- A câmera do escanear ibsn não está funcionando
+Capas e lombadas personalizadas
+- Em cada livro, permitir que o usuário escolha outra capa.
+- Se o livro já possuir uma capa oficial, a capa personalizada fica somente para aquele usuário.
+- Se o livro não possuir nenhuma capa, poder salvar a capa enviada como capa global para os demais usuários.
+- Permitir também imagem personalizada da lombada.
+- Usar a lombada quando o livro estiver:
+  - em pé de lado;
+  - deitado.
+- Manter capa frontal quando estiver “de frente”.
+- Provavelmente precisaremos separar no banco algo como capa_url global e capa_personalizada por usuário.
+
+Catálogo
+- Resolver definitivamente a API/fonte de livros.
+- Priorizar resultados em português do Brasil.
+- Mostrar a edição brasileira quando existir.
+- Corrigir capas erradas.
+- Evitar fotos/imagens incorretas como capa.
+- Pesquisar qualquer livro, não apenas os aliases que cadastramos.
+- Melhorar diversidade dos livros da tela inicial.
+- Corrigir gêneros/categorias.
+- Evitar duplicações.
+- Melhorar bastante a velocidade.
+- Fazer a busca/carregamento acontecer somente enquanto a tela estiver ativa, cancelando requisições quando sair dela.
+- Cachear resultados para não buscar tudo novamente ao voltar.
+- Paginação/lazy loading para não carregar dezenas de livros de uma vez.
+
+Scanner de ISBN
+- Corrigir a câmera, que atualmente não está funcionando.
+- Ler EAN-13.
+- Pegar o ISBN corretamente.
+- Buscar a edição correspondente.
+- Mostrar resultado antes de adicionar.
+- Exibir Dialog caso o ISBN não exista ou a câmera não tenha permissão.
+
+Fluxo de adicionar livro
+- Catálogo → escolher edição → salvar na biblioteca.
+- ISBN → encontrar edição → salvar na biblioteca.
+- Manual → salvar na biblioteca.
+- Prateleira passa a ser opcional.
+- Escolher status e formato.
+- Impedir duplicação do mesmo livro para o mesmo usuário.
+- Se já estiver salvo, mostrar isso em Dialog.
+- Depois de salvar, oferecer algo como:
+  - “Adicionar a uma prateleira”
+  - “Agora não”.
+
+Detalhes do livro
+- Capa.
+- Título e autor.
+- Descrição.
+- ISBN.
+- Editora.
+- Ano.
+- Gênero.
+- Número de páginas.
+- Status.
+- Formato.
+- Progresso.
+- Prateleira atual, se houver.
+- Editar livro.
+- Trocar capa/lombada.
+- Mover para prateleira.
+- Tirar da prateleira.
+- Começar/continuar leitura.
+- Excluir da biblioteca.
+
+Tela de Leitura
+- Deixar ainda mais próxima da experiência do Ziggur, mas mantendo identidade visual do Crownly.
+- Cronômetro.
+- Livro atual.
+- Página atual.
+- Progresso.
+- Meta diária.
+- Histórico recente.
+- Continuar leitura rapidamente.
+- Cronômetro continuar corretamente se o app for minimizado.
+- Evitar duas sessões simultâneas.
+- Finalizar sessão e atualizar automaticamente o progresso do livro.
+- Ao alcançar a última página, oferecer marcar como “Lido”.
+
+Metas de leitura
+- Atualmente usamos uma meta fixa; mudar isso.
+- Cada usuário escolhe sua própria meta diária.
+- Ex.: 10, 20, 30, 40, 60 minutos ou valor personalizado.
+- Salvar no banco por usuário.
+- Permitir editar nas Configurações ou na própria tela de Leitura.
+- Usar essa meta no círculo/progresso diário.
+- Futuramente também podemos ter:
+  - páginas por dia;
+  - livros por mês;
+  - livros por ano.
+
+Insights
+- Semana / Mês / Ano.
+- Gráfico de páginas.
+- Tempo lendo.
+- Sessões.
+- Dias ativos.
+- Consistência.
+- Livro mais lido.
+- Melhor dia.
+- Média por sessão.
+- Páginas por hora.
+- Livros concluídos.
+- Conferir se todos os números realmente batem com sessoes_leitura.
+- Melhorar os gráficos conforme tivermos dados reais.
+
+Calendário e streak
+- Definir exatamente o que conta como um dia de leitura.
+- Streak atual.
+- Maior streak.
+- Dias ativos no calendário.
+- Estatísticas por dia.
+- Tocar em um dia e conseguir ver o que foi lido naquele dia.
+- Manter calendário separado de Insights, como corrigimos.
+
+Conquistas
+- Adicionar muito mais conquistas.
+- Exemplos:
+  - primeira sessão;
+  - primeiro livro concluído;
+  - 7 dias seguidos;
+  - 30 dias seguidos;
+  - 100 páginas;
+  - 1.000 páginas;
+  - 10 horas lendo;
+  - 50 horas lendo;
+  - 5 livros concluídos;
+  - 10 livros;
+  - 25 livros;
+  - leitura de madrugada;
+  - leitura em vários dias da semana;
+  - bater a meta diária várias vezes.
+- Criar tela para visualizar conquistas bloqueadas/desbloqueadas.
+- Registrar data em que conquistou.
+
+Anotações / Insights de leitura
+- Salvar trechos.
+- Página do trecho.
+- Pensamentos/anotações.
+- Favoritos.
+- Editar.
+- Excluir.
+- Vincular ao livro.
+- Talvez criar uma tela tipo “Meu caderno de leitura”.
+
+Inputs e teclado
+- Revisar todos os formulários.
+- Principalmente Login e Cadastro.
+- O campo selecionado deve subir quando o teclado abrir.
+- Ao fechar o teclado, volta suavemente.
+- Usar corretamente KeyboardAvoidingView, ScrollView e softwareKeyboardLayoutMode: "resize".
+- Aplicar também em:
+  - cadastro manual;
+  - editar livro;
+  - criar/renomear prateleira;
+  - perfil;
+  - metas;
+  - anotações.
+- Nada pode ficar escondido atrás do teclado.
+
+Login, cadastro e avisos
+- Validações feitas pelo backend.
+- Backend devolve { status, mensagem }.
+- Mobile apenas apresenta o resultado.
+- Erros e confirmações com Portal + Dialog.
+- Nada de retângulo vermelho/amarelo vazio.
+- Cadastro também deve seguir o mesmo padrão do login.
+- Revisar usuário/e-mail já existente, senha, campos vazios etc.
+
+Home
+- Transformar em dashboard.
+- Livro atual.
+- Continuar lendo.
+- Meta de hoje.
+- Streak.
+- Páginas lidas.
+- Tempo lido.
+- Quero ler.
+- Atalhos úteis.
+- Evitar repetir exatamente o conteúdo de Insights e Leitura.
+
+Widgets do celular
+- Permitir que o Crownly tenha widgets na tela inicial do Android/iOS.
+- Ideias:
+  - livro atual + progresso;
+  - “Continuar lendo”;
+  - streak;
+  - meta diária;
+  - tempo lido hoje;
+  - capa do livro atual.
+- Essa parte eu deixaria mais para o final, porque Expo/React Native exige trabalho nativo específico para widgets e é melhor fazer depois que os dados principais estiverem estabilizados.
+
+Perfil e configurações
+- Conta.
+- Aparência.
+- Tema claro/escuro persistente.
+- Meta diária.
+- Talvez editar nome, username e e-mail.
+- Avatar.
+- Logout por Dialog.
+- Futuramente configurações de notificações/widgets.
+
+Backend e banco
+- Alterar a lógica atual em que sincronizarLivrosSemEstante() força livros sem prateleira para uma estante — isso agora não serve mais para o comportamento que você quer.
+- Biblioteca deve existir independentemente de estante_livros.
+- estante_livros passa a representar apenas os livros que o usuário decidiu colocar numa prateleira.
+- Preparar campos/tabelas para capa personalizada por usuário.
+- Preparar lombadas personalizadas.
+- Meta diária por usuário.
+- Conquistas.
+- Validar sempre que o recurso pertence ao usuário.
+- Respostas padronizadas em JSON.
+- Revisar exclusões e relacionamentos.
+
+Hospedagem
+- Migrar banco local para Supabase/PostgreSQL.
+- Hospedar backend.
+- Remover IP local do aplicativo.
+- Usar URL pública da API.
+- Testar em redes diferentes.
+- Variáveis de ambiente separadas para desenvolvimento/produção.
+
+Finalização
+- Revisar tema escuro.
+- Revisar todas as telas pequenas.
+- Corrigir textos cortados.
+- Loading states.
+- Empty states.
+- Dialogs.
+- Navegação.
+- Performance.
+- Warnings.
+- Testar Android real.
+- Gerar build.
+- Ícone/splash.
+- Segurança e troca das credenciais antes de publicar.

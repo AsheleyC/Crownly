@@ -1,14 +1,15 @@
-import React from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, Text, useTheme } from 'react-native-paper';
+import { Avatar, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
-
 import { useAuth } from '../contexts/AuthContext';
 
 export default function ConfiguracoesContaScreen({ navigation }) {
     const theme = useTheme();
     const { usuario, logout } = useAuth();
+
+    const [dialogLogout, setDialogLogout] = useState(false);
 
     function iniciais() {
         if (!usuario?.nome) return 'C';
@@ -22,27 +23,22 @@ export default function ConfiguracoesContaScreen({ navigation }) {
             .toUpperCase();
     }
 
-    function confirmarLogout() {
-        Alert.alert(
-            'Sair da conta',
-            'Deseja realmente sair da sua conta?',
-            [
-                {
-                    text: 'Cancelar',
-                    style: 'cancel'
-                },
-                {
-                    text: 'Sair',
-                    style: 'destructive',
-                    onPress: logout
-                }
-            ]
-        );
+    async function sair() {
+        setDialogLogout(false);
+        await logout();
     }
 
-    function Linha({ icon, label, valor }) {
+    function Linha({ icon, label, valor, ultima = false }) {
         return (
-            <View style={[styles.dataRow, { borderBottomColor: theme.colors.outline }]}>
+            <View
+                style={[
+                    styles.dataRow,
+                    !ultima && {
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: theme.colors.outline
+                    }
+                ]}
+            >
                 <View style={[styles.dataIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
                     <Ionicons name={icon} size={20} color={theme.colors.primary} />
                 </View>
@@ -52,7 +48,7 @@ export default function ConfiguracoesContaScreen({ navigation }) {
                         {label}
                     </Text>
 
-                    <Text style={[styles.dataValue, { color: theme.colors.text }]}>
+                    <Text numberOfLines={1} style={[styles.dataValue, { color: theme.colors.text }]}>
                         {valor || 'Não informado'}
                     </Text>
                 </View>
@@ -61,8 +57,18 @@ export default function ConfiguracoesContaScreen({ navigation }) {
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
+        >
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.content}
+            >
                 <View style={styles.header}>
                     <Pressable
                         onPress={() => navigation.goBack()}
@@ -97,50 +103,119 @@ export default function ConfiguracoesContaScreen({ navigation }) {
                     )}
 
                     <Text variant="titleLarge" style={[styles.profileName, { color: theme.colors.text }]}>
-                        {usuario?.nome}
+                        {usuario?.nome || 'Usuário'}
                     </Text>
 
-                    <Text style={{ color: theme.colors.textSecondary }}>
-                        @{usuario?.username}
-                    </Text>
+                    {!!usuario?.username && (
+                        <Text style={[styles.profileUsername, { color: theme.colors.textSecondary }]}>
+                            @{usuario.username}
+                        </Text>
+                    )}
                 </View>
 
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
                     DADOS DA CONTA
                 </Text>
 
-                <View style={[styles.dataCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                <View
+                    style={[
+                        styles.dataCard,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
                     <Linha icon="person-outline" label="Nome" valor={usuario?.nome} />
-                    <Linha icon="at-outline" label="Usuário" valor={`@${usuario?.username || ''}`} />
-                    <Linha icon="mail-outline" label="E-mail" valor={usuario?.email} />
+                    <Linha icon="at-outline" label="Usuário" valor={usuario?.username ? `@${usuario.username}` : null} />
+                    <Linha icon="mail-outline" label="E-mail" valor={usuario?.email} ultima />
                 </View>
 
-                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
+                <Text style={[styles.sectionLabel, styles.sessionLabel, { color: theme.colors.textSecondary }]}>
                     SESSÃO
                 </Text>
 
                 <Pressable
-                    onPress={confirmarLogout}
+                    onPress={() => setDialogLogout(true)}
                     style={({ pressed }) => [
                         styles.logoutButton,
                         {
                             backgroundColor: theme.colors.surface,
                             borderColor: theme.colors.outline,
-                            opacity: pressed ? 0.7 : 1
+                            opacity: pressed ? 0.72 : 1
                         }
                     ]}
                 >
-                    <View style={[styles.logoutIcon, { backgroundColor: `${theme.colors.error}12` }]}>
-                        <Ionicons name="log-out-outline" size={22} color={theme.colors.error} />
+                    <View
+                        style={[
+                            styles.logoutIcon,
+                            {
+                                backgroundColor: `${theme.colors.error}10`,
+                                borderColor: `${theme.colors.error}24`
+                            }
+                        ]}
+                    >
+                        <Ionicons name="log-out-outline" size={20} color={theme.colors.error} />
                     </View>
 
-                    <Text style={[styles.logoutText, { color: theme.colors.error }]}>
-                        Sair da conta
-                    </Text>
+                    <View style={styles.logoutTextArea}>
+                        <Text style={[styles.logoutTitle, { color: theme.colors.error }]}>
+                            Sair da conta
+                        </Text>
 
-                    <Ionicons name="chevron-forward" size={21} color={theme.colors.textSecondary} />
+                        <Text style={[styles.logoutDescription, { color: theme.colors.textSecondary }]}>
+                            Encerrar a sessão neste dispositivo
+                        </Text>
+                    </View>
+
+                    <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
                 </Pressable>
             </ScrollView>
+
+            <Portal>
+                <Dialog
+                    visible={dialogLogout}
+                    onDismiss={() => setDialogLogout(false)}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
+                        Sair da conta
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            variant="bodyMedium"
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
+                            Deseja realmente sair da sua conta?
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            onPress={() => setDialogLogout(false)}
+                            textColor={theme.colors.textSecondary}
+                        >
+                            Cancelar
+                        </Button>
+
+                        <Button
+                            onPress={sair}
+                            textColor={theme.colors.error}
+                        >
+                            Sair
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+            </Portal>
         </SafeAreaView>
     );
 }
@@ -189,12 +264,21 @@ const styles = StyleSheet.create({
         marginTop: 14
     },
 
+    profileUsername: {
+        marginTop: 3,
+        fontSize: 13
+    },
+
     sectionLabel: {
         fontSize: 12,
         fontWeight: '700',
         marginLeft: 5,
         marginTop: 18,
         marginBottom: 10
+    },
+
+    sessionLabel: {
+        marginTop: 26
     },
 
     dataCard: {
@@ -207,8 +291,7 @@ const styles = StyleSheet.create({
         minHeight: 74,
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 15,
-        borderBottomWidth: StyleSheet.hairlineWidth
+        paddingHorizontal: 15
     },
 
     dataIcon: {
@@ -220,6 +303,7 @@ const styles = StyleSheet.create({
     },
 
     dataText: {
+        flex: 1,
         marginLeft: 13
     },
 
@@ -234,26 +318,36 @@ const styles = StyleSheet.create({
     },
 
     logoutButton: {
-        minHeight: 70,
+        minHeight: 76,
         borderWidth: 1,
         borderRadius: 22,
         paddingHorizontal: 14,
+        paddingVertical: 12,
         flexDirection: 'row',
         alignItems: 'center'
     },
 
     logoutIcon: {
-        width: 44,
-        height: 44,
-        borderRadius: 15,
+        width: 42,
+        height: 42,
+        borderWidth: 1,
+        borderRadius: 21,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    logoutText: {
+    logoutTextArea: {
         flex: 1,
-        fontSize: 15,
-        fontWeight: '700',
         marginLeft: 13
+    },
+
+    logoutTitle: {
+        fontSize: 15,
+        fontWeight: '700'
+    },
+
+    logoutDescription: {
+        fontSize: 11,
+        marginTop: 3
     }
 });

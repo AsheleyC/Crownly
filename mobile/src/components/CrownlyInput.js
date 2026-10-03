@@ -1,59 +1,60 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 
-export default function CrownlyInput({
-    label,
-    value,
-    onChangeText,
-    placeholder,
-    icon,
-    keyboardType = 'default',
-    secureTextEntry = false,
-    multiline = false,
-    numberOfLines = 1,
-    autoCapitalize = 'sentences',
-    maxLength,
-    autoCorrect = true,
-    onSubmitEditing,
-    returnKeyType,
-    style
-}) {
+export default function CrownlyInput({ label, icon, password = false, secureTextEntry = false, value, onChangeText, placeholder, multiline = false, numberOfLines, style, inputStyle, ...props }) {
     const theme = useTheme();
-    const [focused, setFocused] = useState(false);
+
+    const [focado, setFocado] = useState(false);
     const [mostrarSenha, setMostrarSenha] = useState(false);
 
-    useEffect(() => {
-        if (!secureTextEntry) setMostrarSenha(false);
-    }, [secureTextEntry]);
-
-    const senhaOculta = secureTextEntry && !mostrarSenha;
+    const esconderTexto = password
+        ? !mostrarSenha
+        : secureTextEntry;
 
     return (
         <View style={[styles.wrapper, style]}>
-            {label && (
-                <Text style={[styles.label, { color: focused ? theme.colors.primary : theme.colors.textSecondary }]}>
+            {!!label && (
+                <Text
+                    style={[
+                        styles.label,
+                        {
+                            color: focado
+                                ? theme.colors.primary
+                                : theme.colors.textSecondary
+                        }
+                    ]}
+                >
                     {label}
                 </Text>
             )}
 
             <View
                 style={[
-                    styles.inputContainer,
+                    styles.container,
                     multiline && styles.multilineContainer,
                     {
                         backgroundColor: theme.colors.surface,
-                        borderColor: focused ? theme.colors.primary : theme.colors.outline
+                        borderColor: focado
+                            ? theme.colors.primary
+                            : theme.colors.outline
                     }
                 ]}
             >
-                {icon && (
+                {!!icon && (
                     <Ionicons
                         name={icon}
                         size={21}
-                        color={focused ? theme.colors.primary : theme.colors.textSecondary}
-                        style={multiline ? styles.multilineIcon : styles.icon}
+                        color={
+                            focado
+                                ? theme.colors.primary
+                                : theme.colors.textSecondary
+                        }
+                        style={[
+                            styles.leftIcon,
+                            multiline && styles.multilineIcon
+                        ]}
                     />
                 )}
 
@@ -62,31 +63,45 @@ export default function CrownlyInput({
                     onChangeText={onChangeText}
                     placeholder={placeholder}
                     placeholderTextColor={theme.colors.textSecondary}
-                    keyboardType={keyboardType}
-                    secureTextEntry={senhaOculta}
+                    secureTextEntry={esconderTexto}
                     multiline={multiline}
                     numberOfLines={numberOfLines}
-                    autoCapitalize={autoCapitalize}
-                    autoCorrect={autoCorrect}
-                    maxLength={maxLength}
-                    selectionColor={theme.colors.primary}
-                    onFocus={() => setFocused(true)}
-                    onBlur={() => setFocused(false)}
-                    onSubmitEditing={onSubmitEditing}
-                    returnKeyType={returnKeyType}
                     textAlignVertical={multiline ? 'top' : 'center'}
+                    onFocus={event => {
+                        setFocado(true);
+
+                        if (props.onFocus) {
+                            props.onFocus(event);
+                        }
+                    }}
+                    onBlur={event => {
+                        setFocado(false);
+
+                        if (props.onBlur) {
+                            props.onBlur(event);
+                        }
+                    }}
                     style={[
                         styles.input,
+                        {
+                            color: theme.colors.text
+                        },
                         multiline && styles.multilineInput,
-                        { color: theme.colors.text }
+                        password && styles.passwordInput,
+                        inputStyle
                     ]}
+                    {...props}
                 />
 
-                {secureTextEntry && (
-                    <Pressable onPress={() => setMostrarSenha(!mostrarSenha)} hitSlop={10}>
+                {password && (
+                    <Pressable
+                        onPress={() => setMostrarSenha(valor => !valor)}
+                        hitSlop={10}
+                        style={styles.eyeButton}
+                    >
                         <Ionicons
                             name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'}
-                            size={22}
+                            size={21}
                             color={theme.colors.textSecondary}
                         />
                     </Pressable>
@@ -98,48 +113,61 @@ export default function CrownlyInput({
 
 const styles = StyleSheet.create({
     wrapper: {
-        marginTop: 16
+        width: '100%',
+        marginBottom: 14
     },
 
     label: {
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: '600',
-        marginLeft: 5,
+        marginLeft: 7,
         marginBottom: 7
     },
 
-    inputContainer: {
+    container: {
         minHeight: 56,
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1.5,
         borderRadius: 18,
-        paddingHorizontal: 16
+        paddingHorizontal: 15
     },
 
     multilineContainer: {
-        minHeight: 125,
-        alignItems: 'flex-start',
-        paddingTop: 16
+        minHeight: 135,
+        alignItems: 'flex-start'
     },
 
-    icon: {
+    leftIcon: {
         marginRight: 11
     },
 
     multilineIcon: {
-        marginRight: 11,
-        marginTop: 3
+        marginTop: 17
     },
 
     input: {
         flex: 1,
-        fontSize: 16,
-        paddingVertical: 0
+        minHeight: 52,
+        paddingVertical: 0,
+        fontSize: 15
     },
 
     multilineInput: {
-        minHeight: 90,
-        paddingTop: 0
+        minHeight: 125,
+        paddingTop: 16,
+        paddingBottom: 16
+    },
+
+    passwordInput: {
+        paddingRight: 8
+    },
+
+    eyeButton: {
+        width: 38,
+        height: 38,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 5
     }
 });
