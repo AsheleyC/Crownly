@@ -79,7 +79,7 @@ function organizarCategoria(livros = []) {
     for (const livro of livros) {
         if (!livro?.provider_id || !livro?.titulo) continue;
 
-        const chave = livro.open_library_work_id || livro.provider_id;
+        const chave = livro.isbn_13 || livro.google_books_id || livro.open_library_work_id || livro.provider_id;
 
         if (ids.has(chave)) continue;
 
@@ -93,8 +93,8 @@ function organizarCategoria(livros = []) {
 
         if (ehIsbnBrasileiro(a.isbn_13 || a.isbn)) pontosA += 5000;
         if (ehIsbnBrasileiro(b.isbn_13 || b.isbn)) pontosB += 5000;
-        if (a.idioma === 'pt') pontosA += 1000;
-        if (b.idioma === 'pt') pontosB += 1000;
+        if (String(a.idioma || '').startsWith('pt')) pontosA += 1000;
+        if (String(b.idioma || '').startsWith('pt')) pontosB += 1000;
         if (a.capa_url) pontosA += 300;
         if (b.capa_url) pontosB += 300;
         if (a.autor) pontosA += 100;
@@ -137,6 +137,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     const sheetTranslateY = useRef(new Animated.Value(SHEET_COLLAPSED_OFFSET)).current;
     const sheetPosicao = useRef(SHEET_COLLAPSED_OFFSET);
     const sheetInicioArraste = useRef(SHEET_COLLAPSED_OFFSET);
+    const sheetExpandidoRef = useRef(false);
+    const sheetScrollY = useRef(0);
 
     const [sheetExpandido, setSheetExpandido] = useState(false);
     const [modo, setModo] = useState('catalogo');
@@ -180,59 +182,72 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     function moverSheet(expandir) {
         const destino = expandir ? 0 : SHEET_COLLAPSED_OFFSET;
 
+        sheetTranslateY.stopAnimation();
         sheetPosicao.current = destino;
+        sheetExpandidoRef.current = expandir;
         setSheetExpandido(expandir);
 
         Animated.spring(sheetTranslateY, {
             toValue: destino,
             useNativeDriver: true,
-            damping: 22,
-            stiffness: 220,
-            mass: 0.85
+            damping: 24,
+            stiffness: 240,
+            mass: 0.82
         }).start();
     }
 
     const sheetPanResponder = useRef(
         PanResponder.create({
             onStartShouldSetPanResponder: () => false,
+            onStartShouldSetPanResponderCapture: () => false,
 
             onMoveShouldSetPanResponder: (_, gesto) => {
-                return Math.abs(gesto.dy) > 4 && Math.abs(gesto.dy) > Math.abs(gesto.dx);
+                const vertical = Math.abs(gesto.dy) > 5 && Math.abs(gesto.dy) > Math.abs(gesto.dx);
+
+                if (!vertical) return false;
+                if (!sheetExpandidoRef.current) return true;
+
+                return gesto.dy > 0 && sheetScrollY.current <= 1;
+            },
+
+            onMoveShouldSetPanResponderCapture: (_, gesto) => {
+                const vertical = Math.abs(gesto.dy) > 5 && Math.abs(gesto.dy) > Math.abs(gesto.dx);
+
+                if (!vertical) return false;
+                if (!sheetExpandidoRef.current) return true;
+
+                return gesto.dy > 0 && sheetScrollY.current <= 1;
             },
 
             onPanResponderGrant: () => {
+                sheetTranslateY.stopAnimation();
+
                 sheetInicioArraste.current = sheetPosicao.current;
             },
 
             onPanResponderMove: (_, gesto) => {
-                const novaPosicao = Math.max(
-                    0,
-                    Math.min(
-                        SHEET_COLLAPSED_OFFSET,
-                        sheetInicioArraste.current + gesto.dy
-                    )
-                );
+                const novaPosicao = Math.max(0, Math.min(SHEET_COLLAPSED_OFFSET, sheetInicioArraste.current + gesto.dy));
 
                 sheetPosicao.current = novaPosicao;
                 sheetTranslateY.setValue(novaPosicao);
             },
 
             onPanResponderRelease: (_, gesto) => {
-                if (gesto.vy < -0.35) {
+                if (gesto.vy < -0.28) {
                     moverSheet(true);
                     return;
                 }
 
-                if (gesto.vy > 0.35) {
+                if (gesto.vy > 0.28) {
                     moverSheet(false);
                     return;
                 }
 
-                moverSheet(sheetPosicao.current < SHEET_COLLAPSED_OFFSET / 2);
+                moverSheet(sheetPosicao.current < SHEET_COLLAPSED_OFFSET * 0.55);
             },
 
             onPanResponderTerminate: () => {
-                moverSheet(sheetPosicao.current < SHEET_COLLAPSED_OFFSET / 2);
+                moverSheet(sheetPosicao.current < SHEET_COLLAPSED_OFFSET * 0.55);
             },
 
             onPanResponderTerminationRequest: () => false
@@ -240,23 +255,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     ).current;
 
     function abrirDialogo(titulo, mensagem, voltar = false) {
-        setDialogo({
-            visivel: true,
-            titulo,
-            mensagem,
-            voltar
-        });
+        setDialogo({ visivel: true, titulo, mensagem, voltar });
     }
 
     function fecharDialogo() {
         const voltar = dialogo.voltar;
 
-        setDialogo({
-            visivel: false,
-            titulo: '',
-            mensagem: '',
-            voltar: false
-        });
+        setDialogo({ visivel: false, titulo: '', mensagem: '', voltar: false });
 
         if (voltar) navigation.goBack();
     }
@@ -269,20 +274,11 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         setModalLivro(false);
 
         if (mensagemNormalizada.includes('ja esta na sua biblioteca')) {
-            abrirDialogo(
-                'Livro já adicionado',
-                tituloLivro
-                    ? `“${tituloLivro}” já está na sua biblioteca.`
-                    : 'Esse livro já está na sua biblioteca.'
-            );
-
+            abrirDialogo('Livro já adicionado', tituloLivro ? `“${tituloLivro}” já está na sua biblioteca.` : 'Esse livro já está na sua biblioteca.');
             return;
         }
 
-        abrirDialogo(
-            'Não foi possível adicionar',
-            mensagem
-        );
+        abrirDialogo('Não foi possível adicionar', mensagem);
     }
 
     function obterCategoria(id) {
@@ -344,18 +340,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             cacheCategorias.current.set(id, cache);
             aplicarDadosCategoria(id, cache);
         } catch (error) {
-            if (numeroRequisicao === requisicaoAtual.current) {
-                setErro(
-                    mensagemDoErro(
-                        error,
-                        'Não foi possível carregar essa categoria.'
-                    )
-                );
-            }
+            if (numeroRequisicao === requisicaoAtual.current) setErro(mensagemDoErro(error, 'Não foi possível carregar essa categoria.'));
         } finally {
-            if (numeroRequisicao === requisicaoAtual.current) {
-                setCarregando(false);
-            }
+            if (numeroRequisicao === requisicaoAtual.current) setCarregando(false);
         }
     }
 
@@ -372,11 +359,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setTipoLista('categoria');
             setTermoPesquisado('');
 
-            if (cache) {
-                aplicarDadosCategoria(categoriaAtual, cache);
-            } else {
-                carregarCategoria(categoriaAtual);
-            }
+            if (cache) aplicarDadosCategoria(categoriaAtual, cache);
+            else carregarCategoria(categoriaAtual);
         }
     }
 
@@ -416,41 +400,21 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setPagina(1);
             setTemMais(Boolean(dados.tem_mais));
 
-            if (!encontrados.length) {
-                setErro(`Nenhum livro encontrado para "${termo}".`);
-            }
+            if (!encontrados.length) setErro(`Nenhum livro encontrado para "${termo}".`);
         } catch (error) {
-            if (numeroRequisicao === requisicaoAtual.current) {
-                setErro(
-                    mensagemDoErro(
-                        error,
-                        'Não foi possível pesquisar o catálogo.'
-                    )
-                );
-            }
+            if (numeroRequisicao === requisicaoAtual.current) setErro(mensagemDoErro(error, 'Não foi possível pesquisar o catálogo.'));
         } finally {
-            if (numeroRequisicao === requisicaoAtual.current) {
-                setCarregando(false);
-            }
+            if (numeroRequisicao === requisicaoAtual.current) setCarregando(false);
         }
     }
 
     async function carregarMaisResultados() {
-        if (
-            carregando ||
-            carregandoMais ||
-            !temMais ||
-            !podeCarregarMais.current
-        ) {
-            return;
-        }
+        if (carregando || carregandoMais || !temMais || !podeCarregarMais.current) return;
 
         podeCarregarMais.current = false;
 
         const proximaPagina = pagina + 1;
-        const query = tipoLista === 'categoria'
-            ? obterCategoria(categoriaAtual).query
-            : termoPesquisado;
+        const query = tipoLista === 'categoria' ? obterCategoria(categoriaAtual).query : termoPesquisado;
 
         if (!query) return;
 
@@ -465,38 +429,22 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
             let novos = dados.resultados || [];
 
-            if (tipoLista === 'categoria') {
-                novos = organizarCategoria(novos);
-            }
+            if (tipoLista === 'categoria') novos = organizarCategoria(novos);
 
             setResultados(atuais => {
                 const mapa = new Map();
 
-                for (const livro of atuais) {
-                    mapa.set(
-                        `${livro.provider}-${livro.provider_id}`,
-                        livro
-                    );
-                }
-
-                for (const livro of novos) {
-                    mapa.set(
-                        `${livro.provider}-${livro.provider_id}`,
-                        livro
-                    );
-                }
+                for (const livro of atuais) mapa.set(`${livro.provider}-${livro.provider_id}`, livro);
+                for (const livro of novos) mapa.set(`${livro.provider}-${livro.provider_id}`, livro);
 
                 const lista = Array.from(mapa.values());
 
                 if (tipoLista === 'categoria') {
-                    cacheCategorias.current.set(
-                        categoriaAtual,
-                        {
-                            resultados: lista,
-                            pagina: proximaPagina,
-                            temMais: Boolean(dados.tem_mais)
-                        }
-                    );
+                    cacheCategorias.current.set(categoriaAtual, {
+                        resultados: lista,
+                        pagina: proximaPagina,
+                        temMais: Boolean(dados.tem_mais)
+                    });
                 }
 
                 return lista;
@@ -505,12 +453,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setPagina(proximaPagina);
             setTemMais(Boolean(dados.tem_mais));
         } catch (error) {
-            setErro(
-                mensagemDoErro(
-                    error,
-                    'Não foi possível carregar mais livros.'
-                )
-            );
+            setErro(mensagemDoErro(error, 'Não foi possível carregar mais livros.'));
         } finally {
             setCarregandoMais(false);
         }
@@ -520,10 +463,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         const valor = String(isbnRecebido || '').replace(/[^0-9Xx]/g, '');
 
         if (valor.length !== 10 && valor.length !== 13) {
-            setErro(
-                'Digite um ISBN válido com 10 ou 13 caracteres.'
-            );
-
+            setErro('Digite um ISBN válido com 10 ou 13 caracteres.');
             return;
         }
 
@@ -538,21 +478,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             });
 
             if (!dados.livro) {
-                setErro(
-                    'Nenhum livro foi encontrado com esse ISBN.'
-                );
-
+                setErro('Nenhum livro foi encontrado com esse ISBN.');
                 return;
             }
 
             abrirLivro(dados.livro);
         } catch (error) {
-            setErro(
-                mensagemDoErro(
-                    error,
-                    'Não foi possível pesquisar esse ISBN.'
-                )
-            );
+            setErro(mensagemDoErro(error, 'Não foi possível pesquisar esse ISBN.'));
         } finally {
             setCarregando(false);
         }
@@ -565,11 +497,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         setFormato('fisico');
         setPaginaAtual('0');
 
+        sheetTranslateY.stopAnimation();
         sheetPosicao.current = SHEET_COLLAPSED_OFFSET;
         sheetInicioArraste.current = SHEET_COLLAPSED_OFFSET;
+        sheetExpandidoRef.current = false;
+        sheetScrollY.current = 0;
         sheetTranslateY.setValue(SHEET_COLLAPSED_OFFSET);
         setSheetExpandido(false);
-
         setModalLivro(true);
     }
 
@@ -578,8 +512,11 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         setLivroSelecionado(null);
         setErro('');
 
+        sheetTranslateY.stopAnimation();
         sheetPosicao.current = SHEET_COLLAPSED_OFFSET;
         sheetInicioArraste.current = SHEET_COLLAPSED_OFFSET;
+        sheetExpandidoRef.current = false;
+        sheetScrollY.current = 0;
         sheetTranslateY.setValue(SHEET_COLLAPSED_OFFSET);
         setSheetExpandido(false);
     }
@@ -601,17 +538,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     async function adicionarLivroApi() {
         if (!livroSelecionado) return;
 
-        if (
-            !livroSelecionado.provider ||
-            !livroSelecionado.provider_id
-        ) {
+        if (!livroSelecionado.provider || !livroSelecionado.provider_id) {
             setModalLivro(false);
-
-            abrirDialogo(
-                'Não foi possível adicionar',
-                'Não foi possível identificar essa edição do livro.'
-            );
-
+            abrirDialogo('Não foi possível adicionar', 'Não foi possível identificar essa edição do livro.');
             return;
         }
 
@@ -633,11 +562,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 })
             });
 
-            if (estanteId && dados.livro?.id) {
-                await adicionarNaEstante(
-                    dados.livro.id
-                );
-            }
+            if (estanteId && dados.livro?.id) await adicionarNaEstante(dados.livro.id);
 
             setModalLivro(false);
 
@@ -649,10 +574,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 true
             );
         } catch (error) {
-            tratarErroAdicao(
-                error,
-                livroSelecionado?.titulo
-            );
+            tratarErroAdicao(error, livroSelecionado?.titulo);
         } finally {
             setAdicionando(false);
         }
@@ -663,18 +585,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         const autor = autorManual.trim();
 
         if (!titulo) {
-            setErro(
-                'Digite o título do livro.'
-            );
-
+            setErro('Digite o título do livro.');
             return;
         }
 
         if (!autor) {
-            setErro(
-                'Digite o nome do autor.'
-            );
-
+            setErro('Digite o nome do autor.');
             return;
         }
 
@@ -703,11 +619,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 })
             });
 
-            if (estanteId && dados.livro?.id) {
-                await adicionarNaEstante(
-                    dados.livro.id
-                );
-            }
+            if (estanteId && dados.livro?.id) await adicionarNaEstante(dados.livro.id);
 
             abrirDialogo(
                 'Livro adicionado',
@@ -717,10 +629,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 true
             );
         } catch (error) {
-            tratarErroAdicao(
-                error,
-                titulo
-            );
+            tratarErroAdicao(error, titulo);
         } finally {
             setAdicionando(false);
         }
@@ -732,24 +641,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
             let permissaoAtual = permission;
 
-            if (!permissaoAtual?.granted) {
-                permissaoAtual = await requestPermission();
-            }
+            if (!permissaoAtual?.granted) permissaoAtual = await requestPermission();
 
             if (!permissaoAtual?.granted) {
-                setErro(
-                    'Permita o acesso à câmera para escanear o ISBN.'
-                );
-
+                setErro('Permita o acesso à câmera para escanear o ISBN.');
                 return;
             }
 
             setEscaneando(false);
             setCameraAberta(true);
         } catch {
-            setErro(
-                'Não foi possível abrir a câmera.'
-            );
+            setErro('Não foi possível abrir a câmera.');
         }
     }
 
@@ -758,15 +660,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
         const valor = String(data || '').replace(/\D/g, '');
 
-        if (
-            valor.length !== 13 ||
-            (
-                !valor.startsWith('978') &&
-                !valor.startsWith('979')
-            )
-        ) {
-            return;
-        }
+        if (valor.length !== 13 || (!valor.startsWith('978') && !valor.startsWith('979'))) return;
 
         setEscaneando(true);
         setCameraAberta(false);
@@ -788,45 +682,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         return (
             <>
                 <View style={styles.header}>
-                    <Pressable
-                        onPress={() => navigation.goBack()}
-                        style={[
-                            styles.headerButton,
-                            {
-                                backgroundColor: theme.colors.surface
-                            }
-                        ]}
-                    >
-                        <Ionicons
-                            name="chevron-back"
-                            size={28}
-                            color={theme.colors.text}
-                        />
+                    <Pressable onPress={() => navigation.goBack()} style={[styles.headerButton, { backgroundColor: theme.colors.surface }]}>
+                        <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
                     </Pressable>
 
                     <View style={styles.headerText}>
-                        <Text
-                            variant="headlineSmall"
-                            style={[
-                                styles.title,
-                                {
-                                    color: theme.colors.text
-                                }
-                            ]}
-                        >
+                        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
                             Adicionar livro
                         </Text>
 
                         {!!estanteNome && (
-                            <Text
-                                numberOfLines={1}
-                                style={[
-                                    styles.shelfName,
-                                    {
-                                        color: theme.colors.textSecondary
-                                    }
-                                ]}
-                            >
+                            <Text numberOfLines={1} style={[styles.shelfName, { color: theme.colors.textSecondary }]}>
                                 Para {estanteNome}
                             </Text>
                         )}
@@ -839,21 +705,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     value={modo}
                     onValueChange={trocarModo}
                     buttons={[
-                        {
-                            value: 'catalogo',
-                            label: 'Catálogo',
-                            icon: 'magnify'
-                        },
-                        {
-                            value: 'isbn',
-                            label: 'ISBN',
-                            icon: 'barcode-scan'
-                        },
-                        {
-                            value: 'manual',
-                            label: 'Manual',
-                            icon: 'pencil-outline'
-                        }
+                        { value: 'catalogo', label: 'Catálogo', icon: 'magnify' },
+                        { value: 'isbn', label: 'ISBN', icon: 'barcode-scan' },
+                        { value: 'manual', label: 'Manual', icon: 'pencil-outline' }
                     ]}
                     style={styles.segmented}
                 />
@@ -863,47 +717,23 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function renderCategorias() {
         return (
-            <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.categoriesContent}
-            >
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.categoriesContent}>
                 {CATEGORIAS.map(categoria => {
-                    const ativa =
-                        tipoLista === 'categoria' &&
-                        categoriaAtual === categoria.id;
+                    const ativa = tipoLista === 'categoria' && categoriaAtual === categoria.id;
 
                     return (
                         <Pressable
                             key={categoria.id}
-                            onPress={() =>
-                                carregarCategoria(
-                                    categoria.id
-                                )
-                            }
+                            onPress={() => carregarCategoria(categoria.id)}
                             style={[
                                 styles.categoryChip,
                                 {
-                                    backgroundColor: ativa
-                                        ? theme.colors.primary
-                                        : theme.colors.surfaceVariant,
-                                    borderColor: ativa
-                                        ? theme.colors.primary
-                                        : theme.colors.outline
+                                    backgroundColor: ativa ? theme.colors.primary : theme.colors.surfaceVariant,
+                                    borderColor: ativa ? theme.colors.primary : theme.colors.outline
                                 }
                             ]}
                         >
-                            <Text
-                                style={[
-                                    styles.categoryText,
-                                    {
-                                        color: ativa
-                                            ? theme.colors.onPrimary
-                                            : theme.colors.text
-                                    }
-                                ]}
-                            >
+                            <Text style={[styles.categoryText, { color: ativa ? theme.colors.onPrimary : theme.colors.text }]}>
                                 {categoria.nome}
                             </Text>
                         </Pressable>
@@ -915,44 +745,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function renderLivroGrade({ item }) {
         return (
-            <Pressable
-                onPress={() => abrirLivro(item)}
-                style={({ pressed }) => [
-                    styles.gridBook,
-                    {
-                        opacity: pressed
-                            ? 0.72
-                            : 1
-                    }
-                ]}
-            >
-                <BookCover
-                    uri={item.capa_url}
-                    style={styles.gridCover}
-                    iconSize={28}
-                />
+            <Pressable onPress={() => abrirLivro(item)} style={({ pressed }) => [styles.gridBook, { opacity: pressed ? 0.72 : 1 }]}>
+                <BookCover uri={item.capa_url} style={styles.gridCover} iconSize={28} />
 
-                <Text
-                    numberOfLines={2}
-                    style={[
-                        styles.gridTitle,
-                        {
-                            color: theme.colors.text
-                        }
-                    ]}
-                >
+                <Text numberOfLines={2} style={[styles.gridTitle, { color: theme.colors.text }]}>
                     {item.titulo}
                 </Text>
 
-                <Text
-                    numberOfLines={1}
-                    style={[
-                        styles.gridAuthor,
-                        {
-                            color: theme.colors.textSecondary
-                        }
-                    ]}
-                >
+                <Text numberOfLines={1} style={[styles.gridAuthor, { color: theme.colors.textSecondary }]}>
                     {item.autor || 'Autor não informado'}
                 </Text>
             </Pressable>
@@ -962,14 +762,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     function renderEscolhas() {
         return (
             <>
-                <Text
-                    style={[
-                        styles.optionLabel,
-                        {
-                            color: theme.colors.textSecondary
-                        }
-                    ]}
-                >
+                <Text style={[styles.optionLabel, { color: theme.colors.textSecondary }]}>
                     STATUS
                 </Text>
 
@@ -983,48 +776,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                 onPress={() => {
                                     setStatus(item.id);
 
-                                    if (
-                                        modalLivro &&
-                                        (
-                                            item.id === 'lendo' ||
-                                            item.id === 'lido'
-                                        )
-                                    ) {
-                                        moverSheet(true);
-                                    }
+                                    if (modalLivro && (item.id === 'lendo' || item.id === 'lido')) moverSheet(true);
                                 }}
                                 style={[
                                     styles.optionButton,
                                     {
-                                        backgroundColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.surface,
-                                        borderColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.outline
+                                        backgroundColor: ativo ? theme.colors.primary : theme.colors.surface,
+                                        borderColor: ativo ? theme.colors.primary : theme.colors.outline
                                     }
                                 ]}
                             >
-                                <Ionicons
-                                    name={item.icon}
-                                    size={18}
-                                    color={
-                                        ativo
-                                            ? theme.colors.onPrimary
-                                            : theme.colors.text
-                                    }
-                                />
+                                <Ionicons name={item.icon} size={18} color={ativo ? theme.colors.onPrimary : theme.colors.text} />
 
-                                <Text
-                                    style={[
-                                        styles.optionButtonText,
-                                        {
-                                            color: ativo
-                                                ? theme.colors.onPrimary
-                                                : theme.colors.text
-                                        }
-                                    ]}
-                                >
+                                <Text style={[styles.optionButtonText, { color: ativo ? theme.colors.onPrimary : theme.colors.text }]}>
                                     {item.nome}
                                 </Text>
                             </Pressable>
@@ -1032,14 +796,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     })}
                 </View>
 
-                <Text
-                    style={[
-                        styles.optionLabel,
-                        {
-                            color: theme.colors.textSecondary
-                        }
-                    ]}
-                >
+                <Text style={[styles.optionLabel, { color: theme.colors.textSecondary }]}>
                     FORMATO
                 </Text>
 
@@ -1050,41 +807,18 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         return (
                             <Pressable
                                 key={item.id}
-                                onPress={() =>
-                                    setFormato(item.id)
-                                }
+                                onPress={() => setFormato(item.id)}
                                 style={[
                                     styles.formatButton,
                                     {
-                                        backgroundColor: ativo
-                                            ? theme.colors.surfaceVariant
-                                            : theme.colors.surface,
-                                        borderColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.outline
+                                        backgroundColor: ativo ? theme.colors.surfaceVariant : theme.colors.surface,
+                                        borderColor: ativo ? theme.colors.primary : theme.colors.outline
                                     }
                                 ]}
                             >
-                                <Ionicons
-                                    name={item.icon}
-                                    size={19}
-                                    color={
-                                        ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.textSecondary
-                                    }
-                                />
+                                <Ionicons name={item.icon} size={19} color={ativo ? theme.colors.primary : theme.colors.textSecondary} />
 
-                                <Text
-                                    style={[
-                                        styles.formatButtonText,
-                                        {
-                                            color: ativo
-                                                ? theme.colors.primary
-                                                : theme.colors.text
-                                        }
-                                    ]}
-                                >
+                                <Text style={[styles.formatButtonText, { color: ativo ? theme.colors.primary : theme.colors.text }]}>
                                     {item.nome}
                                 </Text>
                             </Pressable>
@@ -1132,25 +866,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             styles.searchButton,
                             {
                                 backgroundColor: theme.colors.primary,
-                                opacity: carregando
-                                    ? 0.65
-                                    : pressed
-                                        ? 0.78
-                                        : 1
+                                opacity: carregando ? 0.65 : pressed ? 0.78 : 1
                             }
                         ]}
                     >
                         {carregando && tipoLista === 'busca' ? (
-                            <ActivityIndicator
-                                size="small"
-                                color={theme.colors.onPrimary}
-                            />
+                            <ActivityIndicator size="small" color={theme.colors.onPrimary} />
                         ) : (
-                            <Ionicons
-                                name="search"
-                                size={23}
-                                color={theme.colors.onPrimary}
-                            />
+                            <Ionicons name="search" size={23} color={theme.colors.onPrimary} />
                         )}
                     </Pressable>
                 </View>
@@ -1158,29 +881,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 {renderCategorias()}
 
                 <View style={styles.listHeading}>
-                    <Text
-                        style={[
-                            styles.listTitle,
-                            {
-                                color: theme.colors.text
-                            }
-                        ]}
-                    >
-                        {tipoLista === 'busca'
-                            ? 'Resultados'
-                            : obterCategoria(categoriaAtual).nome}
+                    <Text style={[styles.listTitle, { color: theme.colors.text }]}>
+                        {tipoLista === 'busca' ? 'Resultados' : obterCategoria(categoriaAtual).nome}
                     </Text>
 
                     {tipoLista === 'busca' && !!termoPesquisado && (
-                        <Text
-                            numberOfLines={1}
-                            style={[
-                                styles.searchTerm,
-                                {
-                                    color: theme.colors.textSecondary
-                                }
-                            ]}
-                        >
+                        <Text numberOfLines={1} style={[styles.searchTerm, { color: theme.colors.textSecondary }]}>
                             “{termoPesquisado}”
                         </Text>
                     )}
@@ -1190,27 +896,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     }
 
     function renderRodapeCatalogo() {
-        if (!carregandoMais) {
-            return (
-                <View style={styles.footerSpace} />
-            );
-        }
+        if (!carregandoMais) return <View style={styles.footerSpace} />;
 
         return (
             <View style={styles.loadingMore}>
-                <ActivityIndicator
-                    size="small"
-                    color={theme.colors.primary}
-                />
+                <ActivityIndicator size="small" color={theme.colors.primary} />
 
-                <Text
-                    style={[
-                        styles.loadingMoreText,
-                        {
-                            color: theme.colors.textSecondary
-                        }
-                    ]}
-                >
+                <Text style={[styles.loadingMoreText, { color: theme.colors.textSecondary }]}>
                     Carregando mais livros...
                 </Text>
             </View>
@@ -1224,19 +916,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                 {carregando && !resultados.length ? (
                     <View style={styles.mainLoading}>
-                        <ActivityIndicator
-                            size="large"
-                            color={theme.colors.primary}
-                        />
+                        <ActivityIndicator size="large" color={theme.colors.primary} />
 
-                        <Text
-                            style={[
-                                styles.mainLoadingText,
-                                {
-                                    color: theme.colors.textSecondary
-                                }
-                            ]}
-                        >
+                        <Text style={[styles.mainLoadingText, { color: theme.colors.textSecondary }]}>
                             Carregando livros...
                         </Text>
                     </View>
@@ -1245,9 +927,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         data={resultados}
                         numColumns={3}
                         key="catalog-grid"
-                        keyExtractor={item =>
-                            `${item.provider}-${item.provider_id}`
-                        }
+                        keyExtractor={item => `${item.provider}-${item.provider_id}`}
                         renderItem={renderLivroGrade}
                         columnWrapperStyle={styles.gridRow}
                         contentContainerStyle={styles.gridContent}
@@ -1268,31 +948,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     />
                 ) : (
                     <View style={styles.emptyArea}>
-                        <Ionicons
-                            name="library-outline"
-                            size={40}
-                            color={theme.colors.textSecondary}
-                        />
+                        <Ionicons name="library-outline" size={40} color={theme.colors.textSecondary} />
 
-                        <Text
-                            style={[
-                                styles.emptyTitle,
-                                {
-                                    color: theme.colors.text
-                                }
-                            ]}
-                        >
+                        <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
                             Nenhum livro encontrado
                         </Text>
 
-                        <Text
-                            style={[
-                                styles.emptyText,
-                                {
-                                    color: theme.colors.textSecondary
-                                }
-                            ]}
-                        >
+                        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
                             Tente outra pesquisa ou escolha uma categoria.
                         </Text>
                     </View>
@@ -1303,50 +965,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function renderIsbn() {
         return (
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                contentContainerStyle={styles.content}
-            >
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
                 {renderCabecalho()}
 
                 <View style={styles.isbnArea}>
-                    <View
-                        style={[
-                            styles.isbnIcon,
-                            {
-                                backgroundColor: theme.colors.surfaceVariant
-                            }
-                        ]}
-                    >
-                        <Ionicons
-                            name="barcode-outline"
-                            size={40}
-                            color={theme.colors.primary}
-                        />
+                    <View style={[styles.isbnIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons name="barcode-outline" size={40} color={theme.colors.primary} />
                     </View>
 
-                    <Text
-                        variant="titleLarge"
-                        style={[
-                            styles.isbnTitle,
-                            {
-                                color: theme.colors.text
-                            }
-                        ]}
-                    >
+                    <Text variant="titleLarge" style={[styles.isbnTitle, { color: theme.colors.text }]}>
                         Buscar pelo ISBN
                     </Text>
 
-                    <Text
-                        style={[
-                            styles.isbnDescription,
-                            {
-                                color: theme.colors.textSecondary
-                            }
-                        ]}
-                    >
+                    <Text style={[styles.isbnDescription, { color: theme.colors.textSecondary }]}>
                         Digite o ISBN do livro ou escaneie o código de barras.
                     </Text>
 
@@ -1361,31 +992,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         icon="barcode-outline"
                         keyboardType="number-pad"
                         returnKeyType="search"
-                        onSubmitEditing={() =>
-                            pesquisarIsbn()
-                        }
+                        onSubmitEditing={() => pesquisarIsbn()}
                     />
 
-                    <Button
-                        mode="contained"
-                        onPress={() =>
-                            pesquisarIsbn()
-                        }
-                        loading={carregando}
-                        disabled={carregando}
-                        style={styles.isbnButton}
-                        contentStyle={styles.buttonContent}
-                    >
+                    <Button mode="contained" onPress={() => pesquisarIsbn()} loading={carregando} disabled={carregando} style={styles.isbnButton} contentStyle={styles.buttonContent}>
                         Buscar ISBN
                     </Button>
 
-                    <Button
-                        mode="outlined"
-                        onPress={abrirCamera}
-                        icon="camera-outline"
-                        style={styles.cameraButton}
-                        contentStyle={styles.buttonContent}
-                    >
+                    <Button mode="outlined" onPress={abrirCamera} icon="camera-outline" style={styles.cameraButton} contentStyle={styles.buttonContent}>
                         Escanear código de barras
                     </Button>
                 </View>
@@ -1395,135 +1009,31 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function renderManual() {
         return (
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                contentContainerStyle={styles.content}
-            >
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={styles.content}>
                 {renderCabecalho()}
 
                 <View style={styles.manualArea}>
-                    <Text
-                        variant="titleLarge"
-                        style={[
-                            styles.manualTitle,
-                            {
-                                color: theme.colors.text
-                            }
-                        ]}
-                    >
+                    <Text variant="titleLarge" style={[styles.manualTitle, { color: theme.colors.text }]}>
                         Cadastro manual
                     </Text>
 
-                    <Text
-                        style={[
-                            styles.manualDescription,
-                            {
-                                color: theme.colors.textSecondary
-                            }
-                        ]}
-                    >
+                    <Text style={[styles.manualDescription, { color: theme.colors.textSecondary }]}>
                         Use esta opção quando o livro não estiver disponível no catálogo.
                     </Text>
 
-                    <CrownlyInput
-                        label="Título"
-                        value={tituloManual}
-                        onChangeText={valor => {
-                            setTituloManual(valor);
-                            setErro('');
-                        }}
-                        placeholder="Nome do livro"
-                        icon="book-outline"
-                    />
-
-                    <CrownlyInput
-                        label="Autor"
-                        value={autorManual}
-                        onChangeText={valor => {
-                            setAutorManual(valor);
-                            setErro('');
-                        }}
-                        placeholder="Nome do autor"
-                        icon="person-outline"
-                    />
-
-                    <CrownlyInput
-                        label="URL da capa"
-                        value={capaManual}
-                        onChangeText={valor => {
-                            setCapaManual(valor);
-                            setErro('');
-                        }}
-                        placeholder="https://..."
-                        icon="image-outline"
-                        autoCapitalize="none"
-                    />
-
-                    <CrownlyInput
-                        label="Número de páginas"
-                        value={paginasManual}
-                        onChangeText={setPaginasManual}
-                        placeholder="Ex.: 350"
-                        icon="reader-outline"
-                        keyboardType="number-pad"
-                    />
-
-                    <CrownlyInput
-                        label="ISBN"
-                        value={isbnManual}
-                        onChangeText={setIsbnManual}
-                        placeholder="Opcional"
-                        icon="barcode-outline"
-                        keyboardType="number-pad"
-                    />
-
-                    <CrownlyInput
-                        label="Gênero"
-                        value={generoManual}
-                        onChangeText={setGeneroManual}
-                        placeholder="Ex.: Fantasia"
-                        icon="sparkles-outline"
-                    />
-
-                    <CrownlyInput
-                        label="Editora"
-                        value={editoraManual}
-                        onChangeText={setEditoraManual}
-                        placeholder="Nome da editora"
-                        icon="business-outline"
-                    />
-
-                    <CrownlyInput
-                        label="Ano de publicação"
-                        value={anoManual}
-                        onChangeText={setAnoManual}
-                        placeholder="Ex.: 2026"
-                        icon="calendar-outline"
-                        keyboardType="number-pad"
-                    />
-
-                    <CrownlyInput
-                        label="Descrição"
-                        value={descricaoManual}
-                        onChangeText={setDescricaoManual}
-                        placeholder="Descrição..."
-                        icon="document-text-outline"
-                        multiline
-                        numberOfLines={5}
-                    />
+                    <CrownlyInput label="Título" value={tituloManual} onChangeText={setTituloManual} placeholder="Nome do livro" icon="book-outline" />
+                    <CrownlyInput label="Autor" value={autorManual} onChangeText={setAutorManual} placeholder="Nome do autor" icon="person-outline" />
+                    <CrownlyInput label="URL da capa" value={capaManual} onChangeText={setCapaManual} placeholder="https://..." icon="image-outline" autoCapitalize="none" />
+                    <CrownlyInput label="Número de páginas" value={paginasManual} onChangeText={setPaginasManual} placeholder="Ex.: 350" icon="reader-outline" keyboardType="number-pad" />
+                    <CrownlyInput label="ISBN" value={isbnManual} onChangeText={setIsbnManual} placeholder="Opcional" icon="barcode-outline" keyboardType="number-pad" />
+                    <CrownlyInput label="Gênero" value={generoManual} onChangeText={setGeneroManual} placeholder="Ex.: Fantasia" icon="sparkles-outline" />
+                    <CrownlyInput label="Editora" value={editoraManual} onChangeText={setEditoraManual} placeholder="Nome da editora" icon="business-outline" />
+                    <CrownlyInput label="Ano de publicação" value={anoManual} onChangeText={setAnoManual} placeholder="Ex.: 2026" icon="calendar-outline" keyboardType="number-pad" />
+                    <CrownlyInput label="Descrição" value={descricaoManual} onChangeText={setDescricaoManual} placeholder="Descrição..." icon="document-text-outline" multiline numberOfLines={5} />
 
                     {renderEscolhas()}
 
-                    <Button
-                        mode="contained"
-                        onPress={adicionarManual}
-                        loading={adicionando}
-                        disabled={adicionando}
-                        style={styles.manualButton}
-                        contentStyle={styles.buttonContent}
-                    >
+                    <Button mode="contained" onPress={adicionarManual} loading={adicionando} disabled={adicionando} style={styles.manualButton} contentStyle={styles.buttonContent}>
                         Adicionar à biblioteca
                     </Button>
                 </View>
@@ -1532,76 +1042,35 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     }
 
     return (
-        <SafeAreaView
-            style={[
-                styles.container,
-                {
-                    backgroundColor: theme.colors.background
-                }
-            ]}
-        >
-            <KeyboardAvoidingView
-                style={styles.keyboard}
-                behavior={
-                    Platform.OS === 'ios'
-                        ? 'padding'
-                        : 'height'
-                }
-            >
+        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+            <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
                 {modo === 'catalogo' && renderCatalogo()}
                 {modo === 'isbn' && renderIsbn()}
                 {modo === 'manual' && renderManual()}
             </KeyboardAvoidingView>
 
-            <Modal
-                transparent
-                visible={modalLivro}
-                animationType="fade"
-                onRequestClose={fecharModalLivro}
-            >
+            <Modal transparent visible={modalLivro} animationType="fade" onRequestClose={fecharModalLivro}>
                 <View style={styles.modalRoot}>
-                    <Pressable
-                        style={styles.modalOverlay}
-                        onPress={fecharModalLivro}
-                    />
+                    <Pressable style={styles.modalOverlay} onPress={fecharModalLivro} />
 
-                    <KeyboardAvoidingView
-                        style={styles.modalKeyboard}
-                        behavior={
-                            Platform.OS === 'ios'
-                                ? 'padding'
-                                : 'height'
-                        }
-                    >
+                    <KeyboardAvoidingView style={styles.modalKeyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
                         <Animated.View
+                            {...sheetPanResponder.panHandlers}
                             style={[
                                 styles.bottomSheet,
                                 {
                                     backgroundColor: theme.colors.background,
-                                    transform: [
-                                        {
-                                            translateY: sheetTranslateY
-                                        }
-                                    ]
+                                    transform: [{ translateY: sheetTranslateY }]
                                 }
                             ]}
                         >
-                            <Pressable
-                                {...sheetPanResponder.panHandlers}
-                                onPress={() =>
-                                    moverSheet(
-                                        !sheetExpandido
-                                    )
-                                }
-                                style={styles.dragArea}
-                            >
-                                <View
-                                    style={[
-                                        styles.handle,
-                                        {
-                                            backgroundColor: theme.colors.outline
-                                        }
-                                    ]}
+                            <Pressable onPress={() => moverSheet(!sheetExpandido)} style={styles.dragArea}>
+                                <View style={[styles.handle, { backgroundColor: theme.colors.outline }]} />
+
+                                <Ionicons
+                                    name={sheetExpandido ? 'chevron-down-outline' : 'chevron-up-outline'}
+                                    size={18}
+                                    color={theme.colors.textSecondary}
                                 />
                             </Pressable>
 
@@ -1611,121 +1080,56 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                     keyboardShouldPersistTaps="handled"
                                     keyboardDismissMode="on-drag"
                                     scrollEnabled={sheetExpandido}
+                                    scrollEventThrottle={16}
+                                    onScroll={event => {
+                                        sheetScrollY.current = event.nativeEvent.contentOffset.y;
+                                    }}
                                     contentContainerStyle={styles.sheetContent}
                                 >
                                     <View style={styles.selectedBook}>
-                                        <BookCover
-                                            uri={livroSelecionado.capa_url}
-                                            style={styles.selectedCover}
-                                            iconSize={34}
-                                        />
+                                        <BookCover uri={livroSelecionado.capa_url} style={styles.selectedCover} iconSize={34} />
 
                                         <View style={styles.selectedInfo}>
-                                            <Text
-                                                numberOfLines={3}
-                                                style={[
-                                                    styles.selectedTitle,
-                                                    {
-                                                        color: theme.colors.text
-                                                    }
-                                                ]}
-                                            >
+                                            <Text numberOfLines={3} style={[styles.selectedTitle, { color: theme.colors.text }]}>
                                                 {livroSelecionado.titulo}
                                             </Text>
 
-                                            <Text
-                                                numberOfLines={2}
-                                                style={[
-                                                    styles.selectedAuthor,
-                                                    {
-                                                        color: theme.colors.textSecondary
-                                                    }
-                                                ]}
-                                            >
+                                            <Text numberOfLines={2} style={[styles.selectedAuthor, { color: theme.colors.textSecondary }]}>
                                                 {livroSelecionado.autor || 'Autor não informado'}
                                             </Text>
 
                                             {!!livroSelecionado.titulo_original && (
-                                                <Text
-                                                    numberOfLines={2}
-                                                    style={[
-                                                        styles.selectedOriginal,
-                                                        {
-                                                            color: theme.colors.textSecondary
-                                                        }
-                                                    ]}
-                                                >
+                                                <Text numberOfLines={2} style={[styles.selectedOriginal, { color: theme.colors.textSecondary }]}>
                                                     {livroSelecionado.titulo_original}
                                                 </Text>
                                             )}
 
                                             {!!livroSelecionado.total_paginas && (
-                                                <Text
-                                                    style={[
-                                                        styles.selectedMeta,
-                                                        {
-                                                            color: theme.colors.textSecondary
-                                                        }
-                                                    ]}
-                                                >
+                                                <Text style={[styles.selectedMeta, { color: theme.colors.textSecondary }]}>
                                                     {livroSelecionado.total_paginas} páginas
                                                 </Text>
                                             )}
 
                                             {!!livroSelecionado.editora && (
-                                                <Text
-                                                    numberOfLines={2}
-                                                    style={[
-                                                        styles.selectedMeta,
-                                                        {
-                                                            color: theme.colors.textSecondary
-                                                        }
-                                                    ]}
-                                                >
+                                                <Text numberOfLines={2} style={[styles.selectedMeta, { color: theme.colors.textSecondary }]}>
                                                     {livroSelecionado.editora}
                                                 </Text>
                                             )}
 
-                                            {ehIsbnBrasileiro(
-                                                livroSelecionado.isbn_13 ||
-                                                livroSelecionado.isbn
-                                            ) && (
-                                                    <View
-                                                        style={[
-                                                            styles.brazilBadge,
-                                                            {
-                                                                backgroundColor: theme.colors.surfaceVariant
-                                                            }
-                                                        ]}
-                                                    >
-                                                        <Text
-                                                            style={[
-                                                                styles.brazilBadgeText,
-                                                                {
-                                                                    color: theme.colors.primary
-                                                                }
-                                                            ]}
-                                                        >
-                                                            Edição brasileira
-                                                        </Text>
-                                                    </View>
-                                                )}
+                                            {ehIsbnBrasileiro(livroSelecionado.isbn_13 || livroSelecionado.isbn) && (
+                                                <View style={[styles.brazilBadge, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                                    <Text style={[styles.brazilBadgeText, { color: theme.colors.primary }]}>
+                                                        Edição brasileira
+                                                    </Text>
+                                                </View>
+                                            )}
                                         </View>
                                     </View>
 
                                     {renderEscolhas()}
 
-                                    <Button
-                                        mode="contained"
-                                        onPress={adicionarLivroApi}
-                                        loading={adicionando}
-                                        disabled={adicionando}
-                                        style={styles.addButton}
-                                        contentStyle={styles.buttonContent}
-                                    >
-                                        {estanteNome
-                                            ? `Adicionar em ${estanteNome}`
-                                            : 'Adicionar à biblioteca'}
+                                    <Button mode="contained" onPress={adicionarLivroApi} loading={adicionando} disabled={adicionando} style={styles.addButton} contentStyle={styles.buttonContent}>
+                                        {estanteNome ? `Adicionar em ${estanteNome}` : 'Adicionar à biblioteca'}
                                     </Button>
                                 </ScrollView>
                             )}
@@ -1734,13 +1138,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 </View>
             </Modal>
 
-            <Modal
-                visible={cameraAberta}
-                animationType="slide"
-                onRequestClose={() =>
-                    setCameraAberta(false)
-                }
-            >
+            <Modal visible={cameraAberta} animationType="slide" onRequestClose={() => setCameraAberta(false)}>
                 <View style={styles.cameraContainer}>
                     <CameraView
                         style={StyleSheet.absoluteFillObject}
@@ -1748,26 +1146,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         barcodeScannerSettings={{
                             barcodeTypes: ['ean13']
                         }}
-                        onBarcodeScanned={
-                            escaneando
-                                ? undefined
-                                : codigoEscaneado
-                        }
+                        onBarcodeScanned={escaneando ? undefined : codigoEscaneado}
                     />
 
                     <SafeAreaView style={styles.cameraContent}>
                         <View style={styles.cameraHeader}>
-                            <Pressable
-                                onPress={() =>
-                                    setCameraAberta(false)
-                                }
-                                style={styles.cameraClose}
-                            >
-                                <Ionicons
-                                    name="close"
-                                    size={29}
-                                    color="#FFFFFF"
-                                />
+                            <Pressable onPress={() => setCameraAberta(false)} style={styles.cameraClose}>
+                                <Ionicons name="close" size={29} color="#FFFFFF" />
                             </Pressable>
 
                             <Text style={styles.cameraTitle}>
@@ -1789,75 +1174,37 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             </Modal>
 
             <Portal>
-                <Dialog
-                    visible={Boolean(erro)}
-                    onDismiss={() =>
-                        setErro('')
-                    }
-                    style={{
-                        backgroundColor: theme.colors.surface
-                    }}
-                >
-                    <Dialog.Title
-                        style={{
-                            color: theme.colors.text
-                        }}
-                    >
+                <Dialog visible={Boolean(erro)} onDismiss={() => setErro('')} style={{ backgroundColor: theme.colors.surface }}>
+                    <Dialog.Title style={{ color: theme.colors.text }}>
                         Não foi possível concluir
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text
-                            style={{
-                                color: theme.colors.textSecondary
-                            }}
-                        >
+                        <Text style={{ color: theme.colors.textSecondary }}>
                             {erro}
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
-                        <Button
-                            onPress={() =>
-                                setErro('')
-                            }
-                            textColor={theme.colors.primary}
-                        >
+                        <Button onPress={() => setErro('')} textColor={theme.colors.primary}>
                             OK
                         </Button>
                     </Dialog.Actions>
                 </Dialog>
 
-                <Dialog
-                    visible={dialogo.visivel}
-                    onDismiss={fecharDialogo}
-                    style={{
-                        backgroundColor: theme.colors.surface
-                    }}
-                >
-                    <Dialog.Title
-                        style={{
-                            color: theme.colors.text
-                        }}
-                    >
+                <Dialog visible={dialogo.visivel} onDismiss={fecharDialogo} style={{ backgroundColor: theme.colors.surface }}>
+                    <Dialog.Title style={{ color: theme.colors.text }}>
                         {dialogo.titulo}
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text
-                            style={{
-                                color: theme.colors.textSecondary
-                            }}
-                        >
+                        <Text style={{ color: theme.colors.textSecondary }}>
                             {dialogo.mensagem}
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
-                        <Button
-                            onPress={fecharDialogo}
-                            textColor={theme.colors.primary}
-                        >
+                        <Button onPress={fecharDialogo} textColor={theme.colors.primary}>
                             OK
                         </Button>
                     </Dialog.Actions>
@@ -1939,16 +1286,17 @@ const styles = StyleSheet.create({
     },
 
     searchInput: {
-        flex: 1
+        flex: 1,
+        justifyContent: 'center'
     },
 
     searchButton: {
         width: 54,
         height: 54,
-        marginTop: 6,
         borderRadius: 18,
         alignItems: 'center',
-        justifyContent: 'center'
+        justifyContent: 'center',
+        alignSelf: 'center'
     },
 
     categoriesContent: {
@@ -2209,7 +1557,7 @@ const styles = StyleSheet.create({
     bottomSheet: {
         height: SHEET_MAX_HEIGHT,
         paddingHorizontal: 22,
-        paddingTop: 4,
+        paddingTop: 2,
         paddingBottom: 28,
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
@@ -2217,19 +1565,20 @@ const styles = StyleSheet.create({
     },
 
     dragArea: {
-        height: 44,
+        height: 54,
         alignItems: 'center',
-        justifyContent: 'center'
+        justifyContent: 'center',
+        gap: 4
     },
 
     handle: {
-        width: 42,
+        width: 46,
         height: 5,
         borderRadius: 5
     },
 
     sheetContent: {
-        paddingBottom: 20
+        paddingBottom: 24
     },
 
     selectedBook: {

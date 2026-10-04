@@ -1,166 +1,251 @@
+const GoogleBooksProvider = require('./providers/googleBooksProvider');
 const OpenLibraryProvider = require('./providers/openLibraryProvider');
 const BrasilApiProvider = require('./providers/brasilApiProvider');
-const { encontrarAliasPorBusca, aplicarAlias } = require('./bookAliases');
 
 const CACHE_TEMPO = 10 * 60 * 1000;
 const cachePesquisa = new Map();
 
+const EDICOES_CANONICAS = [
+    {
+        buscas: ['a hipotese do amor', 'the love hypothesis'],
+        titulo: 'A hipótese do amor',
+        tituloOriginal: 'The Love Hypothesis',
+        autor: 'Ali Hazelwood',
+        googleBooksId: 'qLptEAAAQBAJ',
+        isbn13: '9786555653304',
+        editora: 'Arqueiro',
+        paginas: 336,
+        ano: 2022
+    }
+];
+
 function normalizarTexto(texto = '') {
-    return String(texto)
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    return String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function normalizarIsbn(valor = '') {
     return String(valor).replace(/[^0-9Xx]/g, '').toUpperCase();
 }
 
-function tokens(texto = '') {
-    const ignorar = new Set(['a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'um', 'uma']);
+function ehIsbnBrasileiro(isbn) {
+    const valor = normalizarIsbn(isbn);
 
-    return normalizarTexto(texto)
-        .split(' ')
-        .filter(token => token.length > 1 && !ignorar.has(token));
+    if (valor.length === 13) return valor.startsWith('97865') || valor.startsWith('97885');
+    if (valor.length === 10) return valor.startsWith('65') || valor.startsWith('85');
+
+    return false;
 }
 
-function similaridade(a = '', b = '') {
-    const textoA = normalizarTexto(a);
-    const textoB = normalizarTexto(b);
-
-    if (!textoA || !textoB) return 0;
-    if (textoA === textoB) return 1;
-    if (textoB.startsWith(textoA)) return 0.98;
-    if (textoB.includes(textoA)) return 0.93;
-    if (textoA.includes(textoB)) return 0.84;
-
-    const tokensA = new Set(tokens(textoA));
-    const tokensB = new Set(tokens(textoB));
-
-    if (!tokensA.size || !tokensB.size) {
-        return 0;
-    }
-
-    let comuns = 0;
-
-    for (const token of tokensA) {
-        if (tokensB.has(token)) {
-            comuns++;
-        }
-    }
-
-    return comuns / tokensA.size;
+function consultaCategoria(consulta = '') {
+    return /(?:subject|language)\s*:/i.test(consulta);
 }
 
-function autorCompativel(a = '', b = '') {
-    if (!a || !b) {
+function converterConsultaGoogle(consulta = '') {
+    if (!consultaCategoria(consulta)) return consulta;
+
+    const texto = normalizarTexto(consulta);
+
+    if (texto.includes('subject romance') && texto.includes('subject fantasy')) return 'romantasy fantasia romance';
+    if (texto.includes('subject romance')) return 'romance';
+    if (texto.includes('subject fantasy')) return 'fantasia';
+    if (texto.includes('classic literature') || texto.includes('subject classics')) return 'clássicos literatura';
+    if (texto.includes('subject mystery') || texto.includes('subject detective')) return 'mistério suspense';
+    if (texto.includes('science fiction')) return 'ficção científica';
+    if (texto.includes('subject biography') || texto.includes('subject autobiography')) return 'biografia';
+    if (texto.includes('subject history')) return 'história';
+    if (texto.includes('subject technology') || texto.includes('subject computers') || texto.includes('subject programming')) return 'tecnologia programação';
+    if (texto.includes('young adult') || texto.includes('juvenile fiction')) return 'jovem adulto';
+    if (texto.includes('subject fiction')) return 'ficção romance fantasia';
+
+    return 'livros';
+}
+
+function encontrarCanonicaPorConsulta(consulta = '') {
+    if (!consulta || consultaCategoria(consulta)) return null;
+
+    const normalizada = normalizarTexto(consulta);
+
+    return EDICOES_CANONICAS.find(edicao => {
+        return edicao.buscas.some(busca => normalizarTexto(busca) === normalizada);
+    }) || null;
+}
+
+function encontrarCanonicaPorIdentificador(provider, providerId) {
+    const id = String(providerId || '');
+
+    return EDICOES_CANONICAS.find(edicao => {
+        if (provider === 'google_books' && edicao.googleBooksId === id) return true;
+        if (provider === 'brasil_api' && edicao.isbn13 === normalizarIsbn(id)) return true;
+
         return false;
-    }
-
-    const autorA = normalizarTexto(a);
-    const autorB = normalizarTexto(b);
-
-    if (autorA === autorB) {
-        return true;
-    }
-
-    if (autorA.includes(autorB) || autorB.includes(autorA)) {
-        return true;
-    }
-
-    const sobrenomeA = autorA.split(' ').filter(Boolean).pop();
-    const sobrenomeB = autorB.split(' ').filter(Boolean).pop();
-
-    return Boolean(sobrenomeA && sobrenomeB && sobrenomeA === sobrenomeB);
+    }) || null;
 }
 
-function relevanciaBusca(termo, livro) {
-    const titulo = similaridade(termo, livro.titulo);
-    const original = similaridade(termo, livro.titulo_original);
-    const autor = similaridade(termo, livro.autor);
+function encontrarCanonicaPorLivro(livro) {
+    if (!livro?.titulo) return null;
 
-    return Math.max(titulo, original, autor);
+    const titulo = normalizarTexto(livro.titulo);
+    const autor = normalizarTexto(livro.autor);
+
+    return EDICOES_CANONICAS.find(edicao => {
+        const tituloCorreto = edicao.buscas.some(busca => {
+            const valor = normalizarTexto(busca);
+
+            return titulo === valor || titulo.includes(valor) || valor.includes(titulo);
+        });
+
+        if (!tituloCorreto) return false;
+        if (!autor) return true;
+
+        const autorCanonico = normalizarTexto(edicao.autor);
+
+        return autor === autorCanonico || autor.includes(autorCanonico) || autorCanonico.includes(autor);
+    }) || null;
 }
 
-function pontuarLivro(livro, termo = '') {
-    let pontos = relevanciaBusca(termo, livro) * 3000;
-
-    if (livro.idioma === 'pt') pontos += 1000;
-    if (BrasilApiProvider.ehIsbnBrasileiro(livro.isbn_13 || livro.isbn_10 || livro.isbn)) pontos += 900;
-    if (livro.capa_url) pontos += 300;
-    if (livro.isbn_13) pontos += 150;
-    if (livro.autor) pontos += 100;
-    if (livro.total_paginas) pontos += 50;
-
-    return pontos;
+function capaValida(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
 }
 
-function pontuarEdicao(edicao) {
-    let pontos = 0;
+function capaDoLivro(livro) {
+    if (!livro) return null;
 
-    if (edicao.brasileira && edicao.idioma === 'pt') {
-        pontos += 5000;
-    } else if (edicao.brasileira) {
-        pontos += 4000;
-    } else if (edicao.idioma === 'pt') {
-        pontos += 2500;
+    if (capaValida(livro.capa_url)) return livro.capa_url;
+
+    if (Array.isArray(livro.capa_url)) {
+        return livro.capa_url.find(capaValida) || null;
     }
 
-    if (edicao.isbn_13) pontos += 600;
-    if (edicao.capa_url) pontos += 300;
-    if (edicao.total_paginas) pontos += 100;
-    if (edicao.editora) pontos += 50;
-
-    return pontos;
+    return null;
 }
 
-function prepararAlias(livro, alias) {
-    if (!livro) {
-        return null;
-    }
+function normalizarLivro(livro) {
+    if (!livro) return null;
 
     return {
         ...livro,
-        titulo: livro.idioma === 'pt' ? livro.titulo : alias.titulo,
-        titulo_original: livro.titulo_original || alias.tituloOriginal,
-        autor: livro.autor || alias.autor,
-        alias_crownly: true
+        capa_url: capaDoLivro(livro)
     };
 }
 
-function removerDuplicados(livros) {
+async function buscarBrasilSeguro(isbn) {
+    if (!ehIsbnBrasileiro(isbn)) return null;
+
+    try {
+        return await BrasilApiProvider.buscarPorIsbn(isbn);
+    } catch (error) {
+        console.error('BrasilAPI:', error.message);
+        return null;
+    }
+}
+
+async function buscarGoogleIdSeguro(id) {
+    if (!id) return null;
+
+    try {
+        return await GoogleBooksProvider.buscarPorId(id);
+    } catch (error) {
+        console.error('Google Books ID:', error.message);
+        return null;
+    }
+}
+
+async function buscarGoogleIsbnSeguro(isbn) {
+    if (!isbn) return null;
+
+    try {
+        return await GoogleBooksProvider.buscarPorIsbn(isbn);
+    } catch (error) {
+        console.error('Google Books ISBN:', error.message);
+        return null;
+    }
+}
+
+async function carregarCanonica(edicao) {
+    if (!edicao) return null;
+
+    const [brasil, google] = await Promise.all([
+        buscarBrasilSeguro(edicao.isbn13),
+        buscarGoogleIdSeguro(edicao.googleBooksId)
+    ]);
+
+    const base = brasil || google;
+
+    if (!base) return null;
+
+    const capaBrasil = capaDoLivro(brasil);
+    const capaGoogle = capaDoLivro(google);
+    const capa = capaBrasil || capaGoogle;
+
+    const provider = brasil ? 'brasil_api' : 'google_books';
+    const providerId = brasil ? edicao.isbn13 : edicao.googleBooksId;
+
+    return {
+        ...base,
+        provider,
+        provider_id: providerId,
+        titulo: edicao.titulo,
+        titulo_original: edicao.tituloOriginal,
+        autor: edicao.autor,
+        capa_url: capa,
+        total_paginas: edicao.paginas || base.total_paginas,
+        isbn: edicao.isbn13,
+        isbn_10: null,
+        isbn_13: edicao.isbn13,
+        editora: edicao.editora || base.editora,
+        ano_publicacao: edicao.ano || base.ano_publicacao,
+        idioma: 'pt',
+        google_books_id: edicao.googleBooksId,
+        capa_fonte: capaBrasil ? brasil.capa_fonte : google?.capa_fonte || null,
+        dados_fonte: brasil && google ? 'brasil_api+google_books+canonica' : brasil ? 'brasil_api+canonica' : 'google_books+canonica'
+    };
+}
+
+function livroBrasileiro(livro) {
+    if (!livro) return false;
+
+    return ehIsbnBrasileiro(
+        livro.isbn_13 ||
+        livro.isbn_10 ||
+        livro.isbn
+    );
+}
+
+function chaveLivro(livro) {
+    if (livro.isbn_13) return `isbn:${normalizarIsbn(livro.isbn_13)}`;
+    if (livro.google_books_id) return `google:${livro.google_books_id}`;
+    if (livro.provider_id) return `${livro.provider}:${livro.provider_id}`;
+
+    return `${normalizarTexto(livro.titulo)}:${normalizarTexto(livro.autor)}`;
+}
+
+function removerDuplicados(livros = []) {
     const mapa = new Map();
 
-    for (const livro of livros) {
-        if (!livro?.provider_id) {
-            continue;
-        }
+    for (const bruto of livros) {
+        const livro = normalizarLivro(bruto);
 
-        const chave = livro.open_library_work_id
-            ? `work:${livro.open_library_work_id}`
-            : livro.isbn_13
-                ? `isbn:${livro.isbn_13}`
-                : `${normalizarTexto(livro.titulo)}|${normalizarTexto(livro.autor)}`;
+        if (!livro?.titulo || !livro?.autor) continue;
 
-        const existente = mapa.get(chave);
+        const chave = chaveLivro(livro);
 
-        if (!existente || pontuarLivro(livro) > pontuarLivro(existente)) {
-            mapa.set(chave, livro);
-        }
+        if (!mapa.has(chave)) mapa.set(chave, livro);
     }
 
     return Array.from(mapa.values());
 }
 
+function prepararResultados(livros = [], limite = 8) {
+    return removerDuplicados(livros)
+        .filter(livro => livroBrasileiro(livro))
+        .filter(livro => livro.capa_url)
+        .slice(0, limite);
+}
+
 function buscarCache(chave) {
     const item = cachePesquisa.get(chave);
 
-    if (!item) {
-        return null;
-    }
+    if (!item) return null;
 
     if (Date.now() - item.criadoEm > CACHE_TEMPO) {
         cachePesquisa.delete(chave);
@@ -177,76 +262,19 @@ function salvarCache(chave, valor) {
     });
 }
 
-function mesclarBrasilApi(openLibrary, brasilApi) {
-    if (!openLibrary) {
-        return brasilApi;
+async function pesquisarGoogleSeguro(termo, limite, pagina) {
+    try {
+        return await GoogleBooksProvider.pesquisarPaginado(termo, limite, pagina, true);
+    } catch (error) {
+        console.error('Google Books catálogo:', error.message);
+
+        return {
+            resultados: [],
+            pagina,
+            total: 0,
+            temMais: false
+        };
     }
-
-    if (!brasilApi) {
-        return openLibrary;
-    }
-
-    return {
-        ...openLibrary,
-        provider: 'open_library',
-        provider_id: openLibrary.provider_id,
-        titulo: brasilApi.titulo || openLibrary.titulo,
-        titulo_original: openLibrary.titulo_original,
-        autor: brasilApi.autor || openLibrary.autor,
-        capa_url: brasilApi.capa_url || openLibrary.capa_url,
-        total_paginas: brasilApi.total_paginas || openLibrary.total_paginas,
-        genero: brasilApi.genero || openLibrary.genero,
-        descricao: brasilApi.descricao || openLibrary.descricao,
-        isbn: brasilApi.isbn || openLibrary.isbn,
-        isbn_10: brasilApi.isbn_10 || openLibrary.isbn_10,
-        isbn_13: brasilApi.isbn_13 || openLibrary.isbn_13,
-        editora: brasilApi.editora || openLibrary.editora,
-        ano_publicacao: brasilApi.ano_publicacao || openLibrary.ano_publicacao,
-        idioma: 'pt',
-        open_library_work_id: openLibrary.open_library_work_id,
-        open_library_edition_id: openLibrary.open_library_edition_id,
-        capa_fonte: brasilApi.capa_url ? brasilApi.capa_fonte : openLibrary.capa_fonte,
-        dados_fonte: `${brasilApi.dados_fonte}+open_library`
-    };
-}
-
-function organizarResultados(resultados, termo, limite) {
-    return removerDuplicados(
-        resultados
-            .filter(Boolean)
-            .filter(livro => livro?.provider_id && livro?.titulo)
-    )
-        .sort((a, b) => pontuarLivro(b, termo) - pontuarLivro(a, termo))
-        .slice(0, limite);
-}
-
-async function pesquisarComAlias(alias, limite, pagina) {
-    let dados = await OpenLibraryProvider.pesquisarPaginado(alias.tituloOriginal, limite, pagina, true);
-
-    if (!dados.resultados.length) {
-        dados = await OpenLibraryProvider.pesquisarPaginado(alias.tituloOriginal, limite, pagina, false);
-    }
-
-    const resultados = dados.resultados
-        .filter(livro => {
-            if (!livro?.provider_id || !livro?.titulo) {
-                return false;
-            }
-
-            if (livro.autor && !autorCompativel(alias.autor, livro.autor)) {
-                return false;
-            }
-
-            return true;
-        })
-        .map(livro => prepararAlias(livro, alias));
-
-    return {
-        resultados: organizarResultados(resultados, alias.tituloOriginal, limite),
-        pagina: dados.pagina,
-        total: dados.total,
-        temMais: dados.temMais
-    };
 }
 
 async function pesquisarPaginado(termo, limite = 8, pagina = 1) {
@@ -263,38 +291,39 @@ async function pesquisarPaginado(termo, limite = 8, pagina = 1) {
         };
     }
 
-    const chaveCache = `${normalizarTexto(consulta)}:${quantidade}:${paginaAtual}:pt`;
+    const chaveCache = `${normalizarTexto(consulta)}:${quantidade}:${paginaAtual}:br-v5`;
     const cache = buscarCache(chaveCache);
 
-    if (cache) {
-        return cache;
+    if (cache) return cache;
+
+    const canonica = encontrarCanonicaPorConsulta(consulta);
+
+    if (canonica && paginaAtual === 1) {
+        const livro = await carregarCanonica(canonica);
+
+        if (livro) {
+            const resposta = {
+                resultados: [livro],
+                pagina: 1,
+                total: 1,
+                temMais: false
+            };
+
+            salvarCache(chaveCache, resposta);
+
+            return resposta;
+        }
     }
 
-    const alias = encontrarAliasPorBusca(consulta);
-
-    if (alias) {
-        const respostaAlias = await pesquisarComAlias(alias, quantidade, paginaAtual);
-
-        salvarCache(chaveCache, respostaAlias);
-
-        return respostaAlias;
-    }
-
-    let dados = await OpenLibraryProvider.pesquisarPaginado(consulta, quantidade, paginaAtual, true);
-
-    if (!dados.resultados.length) {
-        dados = await OpenLibraryProvider.pesquisarPaginado(consulta, quantidade, paginaAtual, false);
-    }
-
-    const preparados = dados.resultados
-        .map(aplicarAlias)
-        .filter(Boolean);
+    const consultaGoogle = converterConsultaGoogle(consulta);
+    const dados = await pesquisarGoogleSeguro(consultaGoogle, quantidade, paginaAtual);
+    const resultados = prepararResultados(dados.resultados || [], quantidade);
 
     const resposta = {
-        resultados: organizarResultados(preparados, consulta, quantidade),
-        pagina: dados.pagina,
-        total: dados.total,
-        temMais: dados.temMais
+        resultados,
+        pagina: paginaAtual,
+        total: resultados.length,
+        temMais: Boolean(dados.temMais)
     };
 
     salvarCache(chaveCache, resposta);
@@ -309,174 +338,163 @@ async function pesquisar(termo, limite = 8) {
 }
 
 async function buscarPorIsbn(isbn) {
-    const isbnLimpo = normalizarIsbn(isbn);
+    const valor = normalizarIsbn(isbn);
 
-    if (BrasilApiProvider.ehIsbnBrasileiro(isbnLimpo)) {
-        const brasil = await BrasilApiProvider.buscarPorIsbn(isbnLimpo);
-        const openLibrary = await OpenLibraryProvider.buscarPorIsbn(isbnLimpo);
+    const canonica = EDICOES_CANONICAS.find(edicao => edicao.isbn13 === valor);
 
-        if (brasil && openLibrary) {
-            return aplicarAlias(mesclarBrasilApi(openLibrary, brasil));
-        }
+    if (canonica) {
+        const livro = await carregarCanonica(canonica);
 
-        if (brasil) {
-            return aplicarAlias(brasil);
-        }
-
-        if (openLibrary) {
-            return aplicarAlias(openLibrary);
-        }
-
-        return null;
+        if (livro) return livro;
     }
 
-    const livro = await OpenLibraryProvider.buscarPorIsbn(isbnLimpo);
+    if (ehIsbnBrasileiro(valor)) {
+        const [brasil, google] = await Promise.all([
+            buscarBrasilSeguro(valor),
+            buscarGoogleIsbnSeguro(valor)
+        ]);
 
-    return aplicarAlias(livro);
-}
+        if (brasil || google) {
+            const base = brasil || google;
 
-async function enriquecerEdicaoBrasileira(edicoes) {
-    const brasileiras = edicoes
-        .filter(edicao => edicao.brasileira)
-        .sort((a, b) => pontuarEdicao(b) - pontuarEdicao(a))
-        .slice(0, 4);
-
-    if (!brasileiras.length) {
-        return null;
-    }
-
-    const consultas = brasileiras.map(async edicao => {
-        const isbn = edicao.isbn_13 || edicao.isbn_10;
-
-        if (!isbn) {
             return {
-                edicao,
-                brasil: null
+                ...base,
+                capa_url: capaDoLivro(brasil) || capaDoLivro(google),
+                idioma: 'pt',
+                dados_fonte: brasil && google ? 'brasil_api+google_books' : base.dados_fonte
             };
         }
 
-        const brasil = await BrasilApiProvider.buscarPorIsbn(isbn);
+        return null;
+    }
 
-        return {
-            edicao,
-            brasil
-        };
-    });
+    const google = await buscarGoogleIsbnSeguro(valor);
 
-    const respostas = await Promise.all(consultas);
+    if (google) return google;
 
-    const confirmada = respostas.find(item => item.brasil);
-
-    return confirmada || {
-        edicao: brasileiras[0],
-        brasil: null
-    };
+    try {
+        return await OpenLibraryProvider.buscarPorIsbn(valor);
+    } catch (error) {
+        console.error('Open Library ISBN:', error.message);
+        return null;
+    }
 }
 
 async function buscarSelecionado(provider, providerId) {
-    if (!provider || !providerId) {
-        return null;
+    if (!provider || !providerId) return null;
+
+    const canonica = encontrarCanonicaPorIdentificador(provider, providerId);
+
+    if (canonica) {
+        const livro = await carregarCanonica(canonica);
+
+        if (livro) return livro;
+    }
+
+    if (provider === 'google_books') {
+        const google = await buscarGoogleIdSeguro(providerId);
+
+        if (!google) return null;
+
+        const canonicaLivro = encontrarCanonicaPorLivro(google);
+
+        if (canonicaLivro) {
+            const livro = await carregarCanonica(canonicaLivro);
+
+            if (livro) return livro;
+        }
+
+        const isbn = normalizarIsbn(
+            google.isbn_13 ||
+            google.isbn_10 ||
+            google.isbn
+        );
+
+        if (ehIsbnBrasileiro(isbn)) {
+            const brasil = await buscarBrasilSeguro(isbn);
+
+            if (brasil) {
+                return {
+                    ...google,
+                    titulo: brasil.titulo || google.titulo,
+                    autor: brasil.autor || google.autor,
+                    capa_url: capaDoLivro(brasil) || capaDoLivro(google),
+                    total_paginas: brasil.total_paginas || google.total_paginas,
+                    isbn: brasil.isbn || google.isbn,
+                    isbn_10: brasil.isbn_10 || google.isbn_10,
+                    isbn_13: brasil.isbn_13 || google.isbn_13,
+                    editora: brasil.editora || google.editora,
+                    ano_publicacao: brasil.ano_publicacao || google.ano_publicacao,
+                    idioma: 'pt',
+                    dados_fonte: 'google_books+brasil_api'
+                };
+            }
+        }
+
+        return google;
     }
 
     if (provider === 'brasil_api') {
-        const brasil = await BrasilApiProvider.buscarPorIsbn(providerId);
+        const brasil = await buscarBrasilSeguro(providerId);
 
-        if (!brasil) {
+        if (!brasil) return null;
+
+        const canonicaLivro = encontrarCanonicaPorLivro(brasil);
+
+        if (canonicaLivro) {
+            const livro = await carregarCanonica(canonicaLivro);
+
+            if (livro) return livro;
+        }
+
+        const google = await buscarGoogleIsbnSeguro(providerId);
+
+        return {
+            ...brasil,
+            capa_url: capaDoLivro(brasil) || capaDoLivro(google),
+            descricao: brasil.descricao || google?.descricao || null,
+            genero: brasil.genero || google?.genero || null,
+            google_books_id: google?.google_books_id || null,
+            idioma: 'pt',
+            dados_fonte: google ? 'brasil_api+google_books' : brasil.dados_fonte
+        };
+    }
+
+    if (provider === 'open_library') {
+        try {
+            return await OpenLibraryProvider.buscarPorId(providerId);
+        } catch (error) {
+            console.error('Open Library selecionado:', error.message);
             return null;
         }
-
-        const openLibrary = await OpenLibraryProvider.buscarPorIsbn(providerId);
-
-        if (openLibrary) {
-            return aplicarAlias(mesclarBrasilApi(openLibrary, brasil));
-        }
-
-        return aplicarAlias(brasil);
     }
 
-    if (provider !== 'open_library') {
-        return null;
-    }
-
-    const selecionado = await OpenLibraryProvider.buscarPorId(providerId);
-
-    if (!selecionado) {
-        return null;
-    }
-
-    if (!selecionado.open_library_work_id) {
-        return aplicarAlias(selecionado);
-    }
-
-    const edicoes = await OpenLibraryProvider.listarEdicoesDoWork(selecionado.open_library_work_id, 300);
-
-    if (!edicoes.length) {
-        return aplicarAlias(selecionado);
-    }
-
-    const brasileira = await enriquecerEdicaoBrasileira(edicoes);
-
-    if (brasileira?.edicao) {
-        const edicaoOpenLibrary = await OpenLibraryProvider.buscarPorId(brasileira.edicao.edition_id);
-
-        if (edicaoOpenLibrary) {
-            const final = brasileira.brasil
-                ? mesclarBrasilApi(edicaoOpenLibrary, brasileira.brasil)
-                : edicaoOpenLibrary;
-
-            return aplicarAlias(final);
-        }
-    }
-
-    const portuguesas = edicoes
-        .filter(edicao => edicao.idioma === 'pt')
-        .sort((a, b) => pontuarEdicao(b) - pontuarEdicao(a));
-
-    if (portuguesas.length) {
-        const melhorPortuguesa = await OpenLibraryProvider.buscarPorId(portuguesas[0].edition_id);
-
-        if (melhorPortuguesa) {
-            return aplicarAlias(melhorPortuguesa);
-        }
-    }
-
-    return aplicarAlias(selecionado);
+    return null;
 }
 
 async function buscarPorTituloAutor(titulo, autor = '') {
-    const alias = encontrarAliasPorBusca(titulo);
+    const canonica = encontrarCanonicaPorConsulta(titulo);
 
-    const tituloBusca = alias?.tituloOriginal || titulo;
-    const autorBusca = alias?.autor || autor;
+    if (canonica) {
+        const autorConsulta = normalizarTexto(autor);
+        const autorCanonico = normalizarTexto(canonica.autor);
 
-    let resultados = await OpenLibraryProvider.buscarPorTituloAutor(tituloBusca, autorBusca, 12, 1, true);
+        if (!autorConsulta || autorConsulta === autorCanonico || autorCanonico.includes(autorConsulta)) {
+            const livro = await carregarCanonica(canonica);
 
-    if (!resultados.length) {
-        resultados = await OpenLibraryProvider.buscarPorTituloAutor(tituloBusca, autorBusca, 12, 1, false);
+            if (livro) return livro;
+        }
     }
 
-    const candidatos = resultados
-        .filter(livro => {
-            if (!livro?.provider_id || !livro?.titulo) {
-                return false;
-            }
+    try {
+        const google = await GoogleBooksProvider.buscarPorTituloAutor(titulo, autor);
 
-            if (autorBusca && livro.autor && !autorCompativel(autorBusca, livro.autor)) {
-                return false;
-            }
+        if (google && livroBrasileiro(google)) return google;
+    } catch (error) {
+        console.error('Google Books título/autor:', error.message);
+    }
 
-            return true;
-        })
-        .map(livro => {
-            return alias
-                ? prepararAlias(livro, alias)
-                : aplicarAlias(livro);
-        })
-        .filter(Boolean);
-
-    const organizados = organizarResultados(candidatos, tituloBusca, 12);
-
-    return organizados[0] || null;
+    return null;
 }
 
 module.exports = { pesquisar, pesquisarPaginado, buscarPorIsbn, buscarSelecionado, buscarPorTituloAutor };
