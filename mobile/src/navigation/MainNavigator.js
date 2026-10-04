@@ -5,6 +5,7 @@ import TabNavigator from './TabNavigator';
 import AdicionarLivroScreen from '../screens/livros/AdicionarLivroScreen';
 import ArrumarEstanteScreen from '../screens/ArrumarEstanteScreen';
 import DetalhesLivroScreen from '../screens/DetalhesLivroScreen';
+import TodosLivrosScreen from '../screens/TodosLivrosScreen';
 import ConfiguracoesScreen from '../screens/ConfiguracoesScreen';
 import ConfiguracoesContaScreen from '../screens/ConfiguracoesContaScreen';
 import AparenciaScreen from '../screens/AparenciaScreen';
@@ -19,6 +20,7 @@ export default function MainNavigator() {
             <Stack.Screen name="AdicionarLivro" component={AdicionarLivroScreen} />
             <Stack.Screen name="ArrumarEstante" component={ArrumarEstanteScreen} />
             <Stack.Screen name="DetalhesLivro" component={DetalhesLivroScreen} />
+            <Stack.Screen name="TodosLivros" component={TodosLivrosScreen} />
             <Stack.Screen name="Configuracoes" component={ConfiguracoesScreen} />
             <Stack.Screen name="ConfiguracoesConta" component={ConfiguracoesContaScreen} />
             <Stack.Screen name="Aparencia" component={AparenciaScreen} />

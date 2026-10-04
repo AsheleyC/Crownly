@@ -3,7 +3,6 @@ const EstanteModel = require('../models/EstanteModel');
 async function listar(req, res) {
     try {
         const linhas = await EstanteModel.listarComLivros(req.usuarioId);
-
         const mapa = new Map();
 
         for (const linha of linhas) {
@@ -17,13 +16,18 @@ async function listar(req, res) {
                 });
             }
 
-            if (linha.livro_id) {
+            if (linha.livro_id && linha.biblioteca_id) {
                 mapa.get(linha.estante_id).livros.push({
                     livro_id: linha.livro_id,
                     biblioteca_id: linha.biblioteca_id,
                     titulo: linha.titulo,
                     autor: linha.autor,
+                    capa_original_url: linha.capa_original_url,
+                    capa_personalizada_url: linha.capa_personalizada_url,
                     capa_url: linha.capa_url,
+                    lombada_original_url: linha.lombada_original_url,
+                    lombada_personalizada_url: linha.lombada_personalizada_url,
+                    lombada_url: linha.lombada_url,
                     total_paginas: linha.total_paginas,
                     genero: linha.genero,
                     isbn: linha.isbn,
@@ -40,12 +44,28 @@ async function listar(req, res) {
             }
         }
 
-        res.json(Array.from(mapa.values()));
+        return res.json(Array.from(mapa.values()));
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao carregar as prateleiras.'
+        });
+    }
+}
+
+async function listarBiblioteca(req, res) {
+    try {
+        const livros = await EstanteModel.listarBiblioteca(req.usuarioId);
+
+        return res.json({
+            livros
+        });
+    } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao carregar sua biblioteca.'
         });
     }
 }
@@ -62,14 +82,14 @@ async function criar(req, res) {
 
         const id = await EstanteModel.criar(req.usuarioId, nome);
 
-        res.status(201).json({
+        return res.status(201).json({
             id,
             nome
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao criar prateleira.'
         });
     }
@@ -85,11 +105,7 @@ async function renomear(req, res) {
             });
         }
 
-        const alterada = await EstanteModel.renomear(
-            req.usuarioId,
-            Number(req.params.id),
-            nome
-        );
+        const alterada = await EstanteModel.renomear(req.usuarioId, Number(req.params.id), nome);
 
         if (!alterada) {
             return res.status(404).json({
@@ -97,13 +113,13 @@ async function renomear(req, res) {
             });
         }
 
-        res.json({
+        return res.json({
             mensagem: 'Prateleira atualizada.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao renomear prateleira.'
         });
     }
@@ -111,10 +127,7 @@ async function renomear(req, res) {
 
 async function excluir(req, res) {
     try {
-        const excluida = await EstanteModel.excluir(
-            req.usuarioId,
-            Number(req.params.id)
-        );
+        const excluida = await EstanteModel.excluir(req.usuarioId, Number(req.params.id));
 
         if (!excluida) {
             return res.status(404).json({
@@ -122,13 +135,13 @@ async function excluir(req, res) {
             });
         }
 
-        res.json({
-            mensagem: 'Prateleira excluída.'
+        return res.json({
+            mensagem: 'Prateleira excluída. Os livros continuam na sua biblioteca.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao excluir prateleira.'
         });
     }
@@ -144,18 +157,15 @@ async function reordenar(req, res) {
             });
         }
 
-        await EstanteModel.reordenar(
-            req.usuarioId,
-            ordem.map(Number)
-        );
+        await EstanteModel.reordenar(req.usuarioId, ordem.map(Number));
 
-        res.json({
+        return res.json({
             mensagem: 'Prateleiras reordenadas.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao reordenar prateleiras.'
         });
     }
@@ -184,13 +194,13 @@ async function adicionarLivro(req, res) {
             });
         }
 
-        res.json({
-            mensagem: 'Livro movido para a prateleira.'
+        return res.json({
+            mensagem: 'Livro adicionado à prateleira.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao adicionar livro à prateleira.'
         });
     }
@@ -219,13 +229,13 @@ async function alterarLivro(req, res) {
             });
         }
 
-        res.json({
+        return res.json({
             mensagem: 'Visualização atualizada.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao atualizar o livro.'
         });
     }
@@ -245,13 +255,13 @@ async function removerLivro(req, res) {
             });
         }
 
-        res.json({
-            mensagem: 'Livro removido da prateleira.'
+        return res.json({
+            mensagem: 'Livro removido da prateleira. Ele continua na sua biblioteca.'
         });
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             mensagem: 'Erro ao remover livro da prateleira.'
         });
     }
@@ -259,6 +269,7 @@ async function removerLivro(req, res) {
 
 module.exports = {
     listar,
+    listarBiblioteca,
     criar,
     renomear,
     excluir,

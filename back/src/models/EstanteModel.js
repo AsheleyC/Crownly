@@ -1,116 +1,6 @@
 const pool = require('../database/connection');
 
-async function garantirPadroes(usuarioId) {
-    const [existentes] = await pool.query(
-        'SELECT id FROM estantes WHERE usuario_id = ? LIMIT 1',
-        [usuarioId]
-    );
-
-    if (existentes.length) return;
-
-    const connection = await pool.getConnection();
-
-    try {
-        await connection.beginTransaction();
-
-        const padroes = [
-            { nome: 'Meus lidos', status: 'lido', ordem: 0 },
-            { nome: 'Lendo', status: 'lendo', ordem: 1 },
-            { nome: 'Quero ler', status: 'quero_ler', ordem: 2 }
-        ];
-
-        for (const estante of padroes) {
-            const [resultado] = await connection.query(
-                `INSERT INTO estantes (usuario_id, nome, ordem)
-                 VALUES (?, ?, ?)`,
-                [usuarioId, estante.nome, estante.ordem]
-            );
-
-            await connection.query(
-                `INSERT IGNORE INTO estante_livros (estante_id, livro_id, visualizacao, ordem)
-                 SELECT
-                    ?,
-                    b.livro_id,
-                    CASE
-                        WHEN MOD(b.livro_id, 3) = 0 THEN 'capa'
-                        ELSE 'lombada'
-                    END,
-                    b.id
-                 FROM biblioteca b
-                 WHERE b.usuario_id = ?
-                 AND b.status = ?`,
-                [resultado.insertId, usuarioId, estante.status]
-            );
-        }
-
-        await connection.commit();
-    } catch (error) {
-        await connection.rollback();
-        throw error;
-    } finally {
-        connection.release();
-    }
-}
-
-async function sincronizarLivrosSemEstante(usuarioId) {
-    await garantirPadroes(usuarioId);
-
-    const [estantes] = await pool.query(
-        `SELECT id, nome
-         FROM estantes
-         WHERE usuario_id = ?
-         ORDER BY ordem, id`,
-        [usuarioId]
-    );
-
-    if (!estantes.length) return;
-
-    const porNome = {};
-
-    estantes.forEach(estante => {
-        porNome[estante.nome.toLowerCase()] = estante.id;
-    });
-
-    const primeiraEstante = estantes[0].id;
-
-    const [livros] = await pool.query(
-        `SELECT b.id AS biblioteca_id, b.livro_id, b.status
-         FROM biblioteca b
-         WHERE b.usuario_id = ?
-         AND NOT EXISTS (
-            SELECT 1
-            FROM estante_livros el
-            INNER JOIN estantes e ON e.id = el.estante_id
-            WHERE e.usuario_id = ?
-            AND el.livro_id = b.livro_id
-         )`,
-        [usuarioId, usuarioId]
-    );
-
-    for (const livro of livros) {
-        let estanteId = primeiraEstante;
-
-        if (livro.status === 'lido' && porNome['meus lidos']) {
-            estanteId = porNome['meus lidos'];
-        } else if (livro.status === 'lendo' && porNome['lendo']) {
-            estanteId = porNome['lendo'];
-        } else if (porNome['quero ler']) {
-            estanteId = porNome['quero ler'];
-        }
-
-        const visualizacao = livro.livro_id % 3 === 0 ? 'capa' : 'lombada';
-
-        await pool.query(
-            `INSERT IGNORE INTO estante_livros (estante_id, livro_id, visualizacao, ordem)
-             VALUES (?, ?, ?, ?)`,
-            [estanteId, livro.livro_id, visualizacao, livro.biblioteca_id]
-        );
-    }
-}
-
 async function listarComLivros(usuarioId) {
-    await sincronizarLivrosSemEstante(usuarioId);
-
     const [resultado] = await pool.query(
         `SELECT
             e.id AS estante_id,
@@ -124,7 +14,21 @@ async function listarComLivros(usuarioId) {
             l.id AS livro_id,
             l.titulo,
             l.autor,
-            l.capa_url,
+
+            l.capa_url AS capa_original_url,
+            b.capa_personalizada_url,
+            COALESCE(
+                NULLIF(b.capa_personalizada_url, ''),
+                l.capa_url
+            ) AS capa_url,
+
+            l.lombada_url AS lombada_original_url,
+            b.lombada_personalizada_url,
+            COALESCE(
+                NULLIF(b.lombada_personalizada_url, ''),
+                l.lombada_url
+            ) AS lombada_url,
+
             l.total_paginas,
             l.genero,
             l.isbn,
@@ -138,25 +42,91 @@ async function listarComLivros(usuarioId) {
             b.favorito,
             b.formato
 
-         FROM estantes e
+        FROM estantes e
 
-         LEFT JOIN estante_livros el
+        LEFT JOIN estante_livros el
             ON el.estante_id = e.id
 
-         LEFT JOIN livros l
+        LEFT JOIN livros l
             ON l.id = el.livro_id
 
-         LEFT JOIN biblioteca b
+        LEFT JOIN biblioteca b
             ON b.usuario_id = e.usuario_id
             AND b.livro_id = l.id
 
-         WHERE e.usuario_id = ?
+        WHERE e.usuario_id = ?
 
-         ORDER BY
+        ORDER BY
             e.ordem,
             e.id,
             el.ordem,
             el.id`,
+        [usuarioId]
+    );
+
+    return resultado;
+}
+
+async function listarBiblioteca(usuarioId) {
+    const [resultado] = await pool.query(
+        `SELECT
+            b.id AS biblioteca_id,
+            b.livro_id,
+            b.status,
+            b.pagina_atual,
+            b.capitulo_atual,
+            b.favorito,
+            b.formato,
+
+            l.titulo,
+            l.titulo_original,
+            l.autor,
+
+            l.capa_url AS capa_original_url,
+            b.capa_personalizada_url,
+            COALESCE(
+                NULLIF(b.capa_personalizada_url, ''),
+                l.capa_url
+            ) AS capa_url,
+
+            l.lombada_url AS lombada_original_url,
+            b.lombada_personalizada_url,
+            COALESCE(
+                NULLIF(b.lombada_personalizada_url, ''),
+                l.lombada_url
+            ) AS lombada_url,
+
+            l.total_paginas,
+            l.genero,
+            l.descricao,
+            l.isbn,
+            l.editora,
+            l.ano_publicacao,
+
+            e.id AS estante_id,
+            e.nome AS estante_nome,
+            el.visualizacao
+
+        FROM biblioteca b
+
+        INNER JOIN livros l
+            ON l.id = b.livro_id
+
+        LEFT JOIN estante_livros el
+            ON el.livro_id = b.livro_id
+            AND el.estante_id IN (
+                SELECT id
+                FROM estantes
+                WHERE usuario_id = b.usuario_id
+            )
+
+        LEFT JOIN estantes e
+            ON e.id = el.estante_id
+            AND e.usuario_id = b.usuario_id
+
+        WHERE b.usuario_id = ?
+
+        ORDER BY b.id DESC`,
         [usuarioId]
     );
 
@@ -198,7 +168,7 @@ async function excluir(usuarioId, estanteId) {
     try {
         await connection.beginTransaction();
 
-        const [estantes] = await connection.query(
+        const [estante] = await connection.query(
             `SELECT id
              FROM estantes
              WHERE id = ?
@@ -208,7 +178,7 @@ async function excluir(usuarioId, estanteId) {
             [estanteId, usuarioId]
         );
 
-        if (!estantes.length) {
+        if (!estante.length) {
             await connection.rollback();
             return false;
         }
@@ -306,7 +276,8 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
     await pool.query(
         `DELETE el
          FROM estante_livros el
-         INNER JOIN estantes e ON e.id = el.estante_id
+         INNER JOIN estantes e
+            ON e.id = el.estante_id
          WHERE e.usuario_id = ?
          AND el.livro_id = ?`,
         [usuarioId, livroId]
@@ -322,7 +293,12 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
     await pool.query(
         `INSERT INTO estante_livros (estante_id, livro_id, visualizacao, ordem)
          VALUES (?, ?, ?, ?)`,
-        [estanteId, livroId, visualizacao, ordem[0].proxima]
+        [
+            estanteId,
+            livroId,
+            visualizacao,
+            ordem[0].proxima
+        ]
     );
 
     return true;
@@ -331,12 +307,18 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
 async function alterarVisualizacao(usuarioId, estanteId, livroId, visualizacao) {
     const [resultado] = await pool.query(
         `UPDATE estante_livros el
-         INNER JOIN estantes e ON e.id = el.estante_id
+         INNER JOIN estantes e
+            ON e.id = el.estante_id
          SET el.visualizacao = ?
          WHERE el.estante_id = ?
          AND el.livro_id = ?
          AND e.usuario_id = ?`,
-        [visualizacao, estanteId, livroId, usuarioId]
+        [
+            visualizacao,
+            estanteId,
+            livroId,
+            usuarioId
+        ]
     );
 
     return resultado.affectedRows > 0;
@@ -346,20 +328,24 @@ async function removerLivro(usuarioId, estanteId, livroId) {
     const [resultado] = await pool.query(
         `DELETE el
          FROM estante_livros el
-         INNER JOIN estantes e ON e.id = el.estante_id
+         INNER JOIN estantes e
+            ON e.id = el.estante_id
          WHERE el.estante_id = ?
          AND el.livro_id = ?
          AND e.usuario_id = ?`,
-        [estanteId, livroId, usuarioId]
+        [
+            estanteId,
+            livroId,
+            usuarioId
+        ]
     );
 
     return resultado.affectedRows > 0;
 }
 
 module.exports = {
-    garantirPadroes,
-    sincronizarLivrosSemEstante,
     listarComLivros,
+    listarBiblioteca,
     criar,
     renomear,
     excluir,
