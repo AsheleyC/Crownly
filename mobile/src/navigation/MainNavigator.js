@@ -1,6 +1,5 @@
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-
 import TabNavigator from './TabNavigator';
 import AdicionarLivroScreen from '../screens/livros/AdicionarLivroScreen';
 import ArrumarEstanteScreen from '../screens/ArrumarEstanteScreen';
@@ -10,6 +9,7 @@ import ConfiguracoesScreen from '../screens/ConfiguracoesScreen';
 import ConfiguracoesContaScreen from '../screens/ConfiguracoesContaScreen';
 import AparenciaScreen from '../screens/AparenciaScreen';
 import CalendarioLeituraScreen from '../screens/CalendarioLeituraScreen';
+import SessaoLeituraScreen from '../screens/SessaoLeituraScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -25,6 +25,7 @@ export default function MainNavigator() {
             <Stack.Screen name="ConfiguracoesConta" component={ConfiguracoesContaScreen} />
             <Stack.Screen name="Aparencia" component={AparenciaScreen} />
             <Stack.Screen name="CalendarioLeitura" component={CalendarioLeituraScreen} />
+            <Stack.Screen name="SessaoLeitura" component={SessaoLeituraScreen} />
         </Stack.Navigator>
     );
 }

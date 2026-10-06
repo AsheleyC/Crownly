@@ -38,7 +38,7 @@
    - Aparência personalizada.
    - Avaliação.
    - Status e progresso.
-7. Sessão de leitura estilo Ziggur
+7. Sessão de leitura estilo Ziggur — CONCLUÍDO
    - Ao tocar em Começar, abrir uma tela própria de leitura.
    - Mostrar capa/livro selecionado.
    - Cronômetro grande.
@@ -49,9 +49,9 @@
    - Salvar duração da sessão.
    - Atualizar o progresso do livro.
    - Atualizar automaticamente a tela Ler, calendário, sequência e insights depois da sessão.
-8. Meta diária personalizada
+8. Meta diária personalizada — CONCLUÍDO
    - Cada usuário escolhe quantos minutos/páginas quer ler por dia.
-9. Tela Ler
+9. Tela Ler — CONCLUÍDO
    - Deixar a experiência mais próxima do Ziggur, mantendo a identidade visual do Crownly.
    - Mostrar meta diária, progresso e livros atuais.
    - Encaminhar para a nova tela de sessão com cronômetro.
