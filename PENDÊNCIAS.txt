@@ -55,10 +55,10 @@
    - Deixar a experiência mais próxima do Ziggur, mantendo a identidade visual do Crownly.
    - Mostrar meta diária, progresso e livros atuais.
    - Encaminhar para a nova tela de sessão com cronômetro.
-10. Insights
+10. Insights — CONCLUÍDO
     - Semana/mês/ano.
     - Tempo, páginas, ritmo, sessões e livros concluídos.
-11. Calendário e streak
+11. Calendário e streak — CONCLUÍDO
     - Dias lidos.
     - Sequência.
     - Tempo e páginas por dia.

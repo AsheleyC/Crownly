@@ -27,8 +27,19 @@ function obterIntervalo(periodo) {
     hoje.setHours(12, 0, 0, 0);
 
     if (periodo === 'mes') {
-        const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12);
-        const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 12);
+        const inicio = new Date(
+            hoje.getFullYear(),
+            hoje.getMonth(),
+            1,
+            12
+        );
+
+        const fim = new Date(
+            hoje.getFullYear(),
+            hoje.getMonth() + 1,
+            0,
+            12
+        );
 
         return {
             inicio: dataLocal(inicio),
@@ -37,8 +48,19 @@ function obterIntervalo(periodo) {
     }
 
     if (periodo === 'ano') {
-        const inicio = new Date(hoje.getFullYear(), 0, 1, 12);
-        const fim = new Date(hoje.getFullYear(), 11, 31, 12);
+        const inicio = new Date(
+            hoje.getFullYear(),
+            0,
+            1,
+            12
+        );
+
+        const fim = new Date(
+            hoje.getFullYear(),
+            11,
+            31,
+            12
+        );
 
         return {
             inicio: dataLocal(inicio),
@@ -68,7 +90,11 @@ async function buscarResumoBase(usuarioId, inicio, fim) {
          WHERE usuario_id = ?
          AND finalizado_em IS NOT NULL
          AND DATE(iniciado_em) BETWEEN ? AND ?`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
     return resultado[0];
@@ -82,7 +108,11 @@ async function buscarLivrosConcluidos(usuarioId, inicio, fim) {
          AND status = 'lido'
          AND data_fim IS NOT NULL
          AND DATE(data_fim) BETWEEN ? AND ?`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
     return Number(resultado[0]?.total) || 0;
@@ -102,7 +132,11 @@ async function buscarMelhorDia(usuarioId, inicio, fim) {
          GROUP BY DATE(iniciado_em)
          ORDER BY paginas_lidas DESC, tempo_segundos DESC, data ASC
          LIMIT 1`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
     if (!dias.length) return null;
@@ -132,10 +166,20 @@ async function buscarLivroMaisLido(usuarioId, inicio, fim) {
          WHERE s.usuario_id = ?
          AND s.finalizado_em IS NOT NULL
          AND DATE(s.iniciado_em) BETWEEN ? AND ?
-         GROUP BY l.id, l.titulo, l.autor, l.isbn, b.capa_personalizada_url, l.capa_url
+         GROUP BY
+            l.id,
+            l.titulo,
+            l.autor,
+            l.isbn,
+            b.capa_personalizada_url,
+            l.capa_url
          ORDER BY paginas_lidas DESC, tempo_segundos DESC, sessoes DESC
          LIMIT 1`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
     if (!livros.length) return null;
@@ -165,10 +209,20 @@ async function buscarGraficoSemana(usuarioId, inicio, fim) {
          AND DATE(iniciado_em) BETWEEN ? AND ?
          GROUP BY DATE(iniciado_em)
          ORDER BY DATE(iniciado_em)`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
-    const mapa = new Map(resultado.map(item => [item.chave, item]));
+    const mapa = new Map(
+        resultado.map(item => [
+            item.chave,
+            item
+        ])
+    );
+
     const primeiraData = criarData(inicio);
 
     return Array.from({ length: 7 }, (_, index) => {
@@ -189,7 +243,7 @@ async function buscarGraficoSemana(usuarioId, inicio, fim) {
 async function buscarGraficoMes(usuarioId, inicio, fim) {
     const [resultado] = await pool.query(
         `SELECT
-            FLOOR((DAY(iniciado_em) - 1) / 7) + 1 AS bloco,
+            DATE_FORMAT(iniciado_em, '%Y-%m-%d') AS chave,
             COUNT(*) AS sessoes,
             COALESCE(SUM(paginas_lidas), 0) AS paginas,
             COALESCE(SUM(duracao_segundos), 0) AS tempo_segundos
@@ -197,24 +251,40 @@ async function buscarGraficoMes(usuarioId, inicio, fim) {
          WHERE usuario_id = ?
          AND finalizado_em IS NOT NULL
          AND DATE(iniciado_em) BETWEEN ? AND ?
-         GROUP BY FLOOR((DAY(iniciado_em) - 1) / 7) + 1
-         ORDER BY bloco`,
-        [usuarioId, inicio, fim]
+         GROUP BY DATE(iniciado_em)
+         ORDER BY DATE(iniciado_em)`,
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
-    const mapa = new Map(resultado.map(item => [Number(item.bloco), item]));
-    const ultimoDia = criarData(fim).getDate();
-    const totalBlocos = Math.ceil(ultimoDia / 7);
+    const mapa = new Map(
+        resultado.map(item => [
+            item.chave,
+            item
+        ])
+    );
 
-    return Array.from({ length: totalBlocos }, (_, index) => {
-        const bloco = index + 1;
-        const primeiroDia = index * 7 + 1;
-        const ultimoDiaBloco = Math.min(primeiroDia + 6, ultimoDia);
-        const encontrado = mapa.get(bloco);
+    const primeiraData = criarData(inicio);
+    const ultimaData = criarData(fim);
+    const totalDias = ultimaData.getDate();
+
+    return Array.from({ length: totalDias }, (_, index) => {
+        const data = new Date(
+            primeiraData.getFullYear(),
+            primeiraData.getMonth(),
+            index + 1,
+            12
+        );
+
+        const chave = dataLocal(data);
+        const encontrado = mapa.get(chave);
 
         return {
-            chave: String(bloco),
-            label: `${primeiroDia}–${ultimoDiaBloco}`,
+            chave,
+            label: String(index + 1),
             paginas: Number(encontrado?.paginas) || 0,
             tempoSegundos: Number(encontrado?.tempo_segundos) || 0,
             sessoes: Number(encontrado?.sessoes) || 0
@@ -235,10 +305,19 @@ async function buscarGraficoAno(usuarioId, inicio, fim) {
          AND DATE(iniciado_em) BETWEEN ? AND ?
          GROUP BY MONTH(iniciado_em)
          ORDER BY bloco`,
-        [usuarioId, inicio, fim]
+        [
+            usuarioId,
+            inicio,
+            fim
+        ]
     );
 
-    const mapa = new Map(resultado.map(item => [Number(item.bloco), item]));
+    const mapa = new Map(
+        resultado.map(item => [
+            Number(item.bloco),
+            item
+        ])
+    );
 
     return meses.map((label, index) => {
         const bloco = index + 1;
@@ -256,25 +335,64 @@ async function buscarGraficoAno(usuarioId, inicio, fim) {
 
 async function buscarGrafico(usuarioId, periodo, inicio, fim) {
     if (periodo === 'mes') {
-        return buscarGraficoMes(usuarioId, inicio, fim);
+        return buscarGraficoMes(
+            usuarioId,
+            inicio,
+            fim
+        );
     }
 
     if (periodo === 'ano') {
-        return buscarGraficoAno(usuarioId, inicio, fim);
+        return buscarGraficoAno(
+            usuarioId,
+            inicio,
+            fim
+        );
     }
 
-    return buscarGraficoSemana(usuarioId, inicio, fim);
+    return buscarGraficoSemana(
+        usuarioId,
+        inicio,
+        fim
+    );
 }
 
 async function buscarResumo(usuarioId, periodo = 'semana') {
     const intervalo = obterIntervalo(periodo);
 
-    const [base, livrosConcluidos, melhorDia, livroMaisLido, grafico] = await Promise.all([
-        buscarResumoBase(usuarioId, intervalo.inicio, intervalo.fim),
-        buscarLivrosConcluidos(usuarioId, intervalo.inicio, intervalo.fim),
-        buscarMelhorDia(usuarioId, intervalo.inicio, intervalo.fim),
-        buscarLivroMaisLido(usuarioId, intervalo.inicio, intervalo.fim),
-        buscarGrafico(usuarioId, periodo, intervalo.inicio, intervalo.fim)
+    const [
+        base,
+        livrosConcluidos,
+        melhorDia,
+        livroMaisLido,
+        grafico
+    ] = await Promise.all([
+        buscarResumoBase(
+            usuarioId,
+            intervalo.inicio,
+            intervalo.fim
+        ),
+        buscarLivrosConcluidos(
+            usuarioId,
+            intervalo.inicio,
+            intervalo.fim
+        ),
+        buscarMelhorDia(
+            usuarioId,
+            intervalo.inicio,
+            intervalo.fim
+        ),
+        buscarLivroMaisLido(
+            usuarioId,
+            intervalo.inicio,
+            intervalo.fim
+        ),
+        buscarGrafico(
+            usuarioId,
+            periodo,
+            intervalo.inicio,
+            intervalo.fim
+        )
     ]);
 
     const totalSessoes = Number(base.total_sessoes) || 0;
@@ -283,15 +401,32 @@ async function buscarResumo(usuarioId, periodo = 'semana') {
     const paginasLidas = Number(base.paginas_lidas) || 0;
 
     const mediaMinutosSessao = totalSessoes > 0
-        ? Number((tempoTotalSegundos / 60 / totalSessoes).toFixed(1))
+        ? Number(
+            (
+                tempoTotalSegundos /
+                60 /
+                totalSessoes
+            ).toFixed(1)
+        )
         : 0;
 
     const mediaPaginasSessao = totalSessoes > 0
-        ? Number((paginasLidas / totalSessoes).toFixed(1))
+        ? Number(
+            (
+                paginasLidas /
+                totalSessoes
+            ).toFixed(1)
+        )
         : 0;
 
     const paginasPorHora = tempoTotalSegundos > 0
-        ? Number((paginasLidas * 3600 / tempoTotalSegundos).toFixed(1))
+        ? Number(
+            (
+                paginasLidas *
+                3600 /
+                tempoTotalSegundos
+            ).toFixed(1)
+        )
         : 0;
 
     return {
@@ -347,7 +482,11 @@ async function buscarHistoricoSessoes(usuarioId, pagina = 1, limite = 20) {
          AND s.finalizado_em IS NOT NULL
          ORDER BY s.finalizado_em DESC, s.id DESC
          LIMIT ? OFFSET ?`,
-        [usuarioId, limite, offset]
+        [
+            usuarioId,
+            limite,
+            offset
+        ]
     );
 
     const itens = sessoes.map(sessao => {
@@ -369,7 +508,13 @@ async function buscarHistoricoSessoes(usuarioId, pagina = 1, limite = 20) {
             duracaoSegundos,
             tempoPausadoSegundos: Number(sessao.tempo_pausado_segundos) || 0,
             paginasPorMinuto: duracaoSegundos > 0
-                ? Number((paginasLidas * 60 / duracaoSegundos).toFixed(2))
+                ? Number(
+                    (
+                        paginasLidas *
+                        60 /
+                        duracaoSegundos
+                    ).toFixed(2)
+                )
                 : 0
         };
     });
