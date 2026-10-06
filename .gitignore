@@ -4,6 +4,7 @@ mobile/node_modules/
 
 # Variáveis de ambiente
 back/.env
+mobile/.env
 
 # Expo
 mobile/.expo/

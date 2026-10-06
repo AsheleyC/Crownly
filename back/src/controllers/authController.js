@@ -9,21 +9,54 @@ function usuarioSeguro(usuario) {
         username: usuario.username,
         email: usuario.email,
         foto_url: usuario.foto_url || null,
-        tema: usuario.tema || null
+        tema: usuario.tema || 'light'
     };
+}
+
+function gerarToken(usuarioId) {
+    const segredo = process.env.JWT_SECRET;
+
+    if (!segredo) {
+        throw new Error('JWT_SECRET não está configurado no backend.');
+    }
+
+    return jwt.sign(
+        {
+            id: usuarioId
+        },
+        segredo,
+        {
+            expiresIn: '7d'
+        }
+    );
 }
 
 async function cadastro(req, res) {
     try {
         const nome = String(req.body.nome || '').trim();
-        const username = String(req.body.username || '').trim();
+        const username = String(req.body.username || '').trim().replace(/^@+/, '');
         const email = String(req.body.email || '').trim().toLowerCase();
         const senha = String(req.body.senha || '');
+        const confirmarSenha = String(req.body.confirmarSenha || '');
 
         if (!nome) {
             return res.status(400).json({
                 status: false,
                 mensagem: 'Informe seu nome.'
+            });
+        }
+
+        if (nome.length < 2) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Seu nome deve ter pelo menos 2 caracteres.'
+            });
+        }
+
+        if (nome.length > 100) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Seu nome é muito longo.'
             });
         }
 
@@ -34,6 +67,20 @@ async function cadastro(req, res) {
             });
         }
 
+        if (username.length < 3 || username.length > 30) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'O nome de usuário deve ter entre 3 e 30 caracteres.'
+            });
+        }
+
+        if (!/^[a-zA-Z0-9._]+$/.test(username)) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'O nome de usuário pode conter apenas letras, números, ponto e underline.'
+            });
+        }
+
         if (!email) {
             return res.status(400).json({
                 status: false,
@@ -41,9 +88,14 @@ async function cadastro(req, res) {
             });
         }
 
-        const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        if (email.length > 150) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'O e-mail informado é muito longo.'
+            });
+        }
 
-        if (!emailValido) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return res.status(400).json({
                 status: false,
                 mensagem: 'Informe um e-mail válido.'
@@ -64,7 +116,28 @@ async function cadastro(req, res) {
             });
         }
 
-        const usuarioEmail = await UsuarioModel.buscarPorEmailOuUsername(email);
+        if (senha.length > 72) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'A senha deve ter no máximo 72 caracteres.'
+            });
+        }
+
+        if (!confirmarSenha) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'Confirme sua senha.'
+            });
+        }
+
+        if (senha !== confirmarSenha) {
+            return res.status(400).json({
+                status: false,
+                mensagem: 'As senhas não coincidem.'
+            });
+        }
+
+        const usuarioEmail = await UsuarioModel.buscarPorEmail(email);
 
         if (usuarioEmail) {
             return res.status(409).json({
@@ -73,7 +146,7 @@ async function cadastro(req, res) {
             });
         }
 
-        const usuarioUsername = await UsuarioModel.buscarPorEmailOuUsername(username);
+        const usuarioUsername = await UsuarioModel.buscarPorUsername(username);
 
         if (usuarioUsername) {
             return res.status(409).json({
@@ -84,24 +157,20 @@ async function cadastro(req, res) {
 
         const senha_hash = await bcrypt.hash(senha, 10);
 
-        const novoUsuario = await UsuarioModel.criar({
+        const usuarioId = await UsuarioModel.criar({
             nome,
             username,
             email,
             senha_hash
         });
 
-        const usuario = await UsuarioModel.buscarPorId(novoUsuario.id || novoUsuario);
+        const usuario = await UsuarioModel.buscarPorId(usuarioId);
 
-        const token = jwt.sign(
-            {
-                id: usuario.id
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: '7d'
-            }
-        );
+        if (!usuario) {
+            throw new Error('Usuário criado, mas não foi possível carregá-lo.');
+        }
+
+        const token = gerarToken(usuario.id);
 
         return res.status(201).json({
             status: true,
@@ -112,6 +181,13 @@ async function cadastro(req, res) {
     } catch (error) {
         console.error('Erro no cadastro:', error);
 
+        if (error?.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({
+                status: false,
+                mensagem: 'Esse e-mail ou nome de usuário já está cadastrado.'
+            });
+        }
+
         return res.status(500).json({
             status: false,
             mensagem: 'Não foi possível criar sua conta. Tente novamente.'
@@ -121,14 +197,7 @@ async function cadastro(req, res) {
 
 async function login(req, res) {
     try {
-        const identificador = String(
-            req.body.identificador ||
-            req.body.emailOuUsername ||
-            req.body.email ||
-            req.body.username ||
-            ''
-        ).trim();
-
+        const identificador = String(req.body.identificador || '').trim();
         const senha = String(req.body.senha || '');
 
         if (!identificador && !senha) {
@@ -161,10 +230,7 @@ async function login(req, res) {
             });
         }
 
-        const senhaCorreta = await bcrypt.compare(
-            senha,
-            usuario.senha_hash
-        );
+        const senhaCorreta = await bcrypt.compare(senha, usuario.senha_hash);
 
         if (!senhaCorreta) {
             return res.status(401).json({
@@ -173,15 +239,7 @@ async function login(req, res) {
             });
         }
 
-        const token = jwt.sign(
-            {
-                id: usuario.id
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: '7d'
-            }
-        );
+        const token = gerarToken(usuario.id);
 
         return res.status(200).json({
             status: true,
@@ -201,9 +259,7 @@ async function login(req, res) {
 
 async function me(req, res) {
     try {
-        const usuario = await UsuarioModel.buscarPorId(
-            req.usuarioId
-        );
+        const usuario = await UsuarioModel.buscarPorId(req.usuarioId);
 
         if (!usuario) {
             return res.status(404).json({
@@ -212,7 +268,7 @@ async function me(req, res) {
             });
         }
 
-        return res.json({
+        return res.status(200).json({
             status: true,
             usuario: usuarioSeguro(usuario)
         });

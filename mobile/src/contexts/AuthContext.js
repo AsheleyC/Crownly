@@ -29,32 +29,39 @@ export function AuthProvider({ children }) {
                 }
             });
 
+            if (!dados?.usuario) {
+                throw new Error('Sessão inválida.');
+            }
+
             setToken(tokenSalvo);
             setUsuario(dados.usuario);
-        } catch {
-            await AsyncStorage.removeItem('@crownly:token');
-            await AsyncStorage.removeItem('@crownly:usuario');
 
-            setToken(null);
-            setUsuario(null);
+            await AsyncStorage.setItem('@crownly:usuario', JSON.stringify(dados.usuario));
+        } catch {
+            await limparSessao();
         } finally {
             setCarregando(false);
         }
     }
 
     async function salvarSessao(dados) {
-        await AsyncStorage.setItem(
-            '@crownly:token',
-            dados.token
-        );
+        if (!dados?.token || !dados?.usuario) {
+            throw new Error('A resposta de autenticação é inválida.');
+        }
 
-        await AsyncStorage.setItem(
-            '@crownly:usuario',
-            JSON.stringify(dados.usuario)
-        );
+        await AsyncStorage.setItem('@crownly:token', dados.token);
+        await AsyncStorage.setItem('@crownly:usuario', JSON.stringify(dados.usuario));
 
         setToken(dados.token);
         setUsuario(dados.usuario);
+    }
+
+    async function limparSessao() {
+        await AsyncStorage.removeItem('@crownly:token');
+        await AsyncStorage.removeItem('@crownly:usuario');
+
+        setToken(null);
+        setUsuario(null);
     }
 
     async function login(identificador, senha) {
@@ -66,63 +73,34 @@ export function AuthProvider({ children }) {
             })
         });
 
-        if (!dados?.token || !dados?.usuario) {
-            throw new Error(
-                dados?.mensagem ||
-                'Não foi possível entrar na sua conta.'
-            );
-        }
-
-        await salvarSessao(
-            dados
-        );
+        await salvarSessao(dados);
 
         return dados;
     }
 
-    async function cadastrar(nomeOuDados, username, email, senha) {
-        const dadosCadastro = typeof nomeOuDados === 'object'
-            ? nomeOuDados
-            : {
-                nome: nomeOuDados,
-                username,
-                email,
-                senha
-            };
-
+    async function cadastrar({ nome, username, email, senha, confirmarSenha }) {
         const dados = await api('/auth/cadastro', {
             method: 'POST',
-            body: JSON.stringify(dadosCadastro)
+            body: JSON.stringify({
+                nome,
+                username,
+                email,
+                senha,
+                confirmarSenha
+            })
         });
 
-        if (dados?.token && dados?.usuario) {
-            await salvarSessao(
-                dados
-            );
-        }
+        await salvarSessao(dados);
 
         return dados;
     }
 
     async function logout() {
-        await AsyncStorage.removeItem('@crownly:token');
-        await AsyncStorage.removeItem('@crownly:usuario');
-
-        setToken(null);
-        setUsuario(null);
+        await limparSessao();
     }
 
     return (
-        <AuthContext.Provider
-            value={{
-                usuario,
-                token,
-                carregando,
-                login,
-                cadastrar,
-                logout
-            }}
-        >
+        <AuthContext.Provider value={{ usuario, token, carregando, login, cadastrar, logout }}>
             {children}
         </AuthContext.Provider>
     );

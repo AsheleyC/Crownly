@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Text, useTheme } from 'react-native-paper';
+import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-
 import { useAuth } from '../../contexts/AuthContext';
 import CrownlyInput from '../../components/CrownlyInput';
 
@@ -19,42 +18,29 @@ export default function CadastroScreen({ navigation }) {
     const [carregando, setCarregando] = useState(false);
 
     async function criarConta() {
-        if (!nome.trim() || !username.trim() || !email.trim() || !senha || !confirmarSenha) {
-            setErro('Preencha todos os campos.');
-            return;
-        }
-
-        if (senha !== confirmarSenha) {
-            setErro('As senhas não coincidem.');
-            return;
-        }
-
-        if (senha.length < 6) {
-            setErro('A senha deve ter pelo menos 6 caracteres.');
-            return;
-        }
+        if (carregando) return;
 
         try {
             setErro('');
             setCarregando(true);
-            await cadastrar(nome, username, email, senha);
+
+            await cadastrar({
+                nome: nome.trim(),
+                username: username.trim(),
+                email: email.trim(),
+                senha,
+                confirmarSenha
+            });
         } catch (error) {
-            setErro(error.message);
+            setErro(error?.message || 'Não foi possível criar sua conta.');
         } finally {
             setCarregando(false);
         }
     }
 
     return (
-        <KeyboardAvoidingView
-            style={[styles.container, { backgroundColor: theme.colors.background }]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-            <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.content}
-            >
+        <KeyboardAvoidingView style={[styles.container, { backgroundColor: theme.colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
                 <View style={styles.header}>
                     <Button compact onPress={() => navigation.goBack()} style={styles.backButton}>
                         <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
@@ -78,81 +64,22 @@ export default function CadastroScreen({ navigation }) {
                 </View>
 
                 <View style={styles.form}>
-                    <CrownlyInput
-                        label="Nome"
-                        value={nome}
-                        onChangeText={setNome}
-                        placeholder="Como podemos te chamar?"
-                        icon="person-outline"
-                    />
+                    <CrownlyInput label="Nome" value={nome} onChangeText={setNome} placeholder="Como podemos te chamar?" icon="person-outline" returnKeyType="next" />
 
-                    <CrownlyInput
-                        label="Nome de usuário"
-                        value={username}
-                        onChangeText={setUsername}
-                        placeholder="Escolha seu @"
-                        icon="at-outline"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
+                    <CrownlyInput label="Nome de usuário" value={username} onChangeText={setUsername} placeholder="Escolha seu @" icon="at-outline" autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
 
-                    <CrownlyInput
-                        label="E-mail"
-                        value={email}
-                        onChangeText={setEmail}
-                        placeholder="seu@email.com"
-                        icon="mail-outline"
-                        keyboardType="email-address"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
+                    <CrownlyInput label="E-mail" value={email} onChangeText={setEmail} placeholder="seu@email.com" icon="mail-outline" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
 
-                    <CrownlyInput
-                        label="Senha"
-                        value={senha}
-                        onChangeText={setSenha}
-                        placeholder="Pelo menos 6 caracteres"
-                        icon="lock-closed-outline"
-                        secureTextEntry
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
+                    <CrownlyInput label="Senha" value={senha} onChangeText={setSenha} placeholder="Pelo menos 6 caracteres" icon="lock-closed-outline" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
 
-                    <CrownlyInput
-                        label="Confirmar senha"
-                        value={confirmarSenha}
-                        onChangeText={setConfirmarSenha}
-                        placeholder="Digite novamente"
-                        icon="shield-checkmark-outline"
-                        secureTextEntry
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                    />
+                    <CrownlyInput label="Confirmar senha" value={confirmarSenha} onChangeText={setConfirmarSenha} placeholder="Digite novamente" icon="shield-checkmark-outline" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={criarConta} />
 
-                    {!!erro && (
-                        <View style={[styles.errorBox, { backgroundColor: `${theme.colors.error}12` }]}>
-                            <Ionicons name="alert-circle-outline" size={20} color={theme.colors.error} />
-                            <Text style={[styles.errorText, { color: theme.colors.error }]}>
-                                {erro}
-                            </Text>
-                        </View>
-                    )}
-
-                    <Button
-                        mode="contained"
-                        onPress={criarConta}
-                        loading={carregando}
-                        disabled={carregando}
-                        style={styles.createButton}
-                        contentStyle={styles.buttonContent}
-                    >
+                    <Button mode="contained" onPress={criarConta} loading={carregando} disabled={carregando} style={styles.createButton} contentStyle={styles.buttonContent}>
                         Criar conta
                     </Button>
 
                     <View style={styles.loginArea}>
-                        <Text style={{ color: theme.colors.textSecondary }}>
-                            Já tem uma conta?
-                        </Text>
+                        <Text style={{ color: theme.colors.textSecondary }}>Já tem uma conta?</Text>
 
                         <Button compact onPress={() => navigation.goBack()}>
                             Entrar
@@ -160,6 +87,26 @@ export default function CadastroScreen({ navigation }) {
                     </View>
                 </View>
             </ScrollView>
+
+            <Portal>
+                <Dialog visible={Boolean(erro)} onDismiss={() => setErro('')} style={{ backgroundColor: theme.colors.surface }}>
+                    <Dialog.Title style={{ color: theme.colors.text }}>
+                        Não foi possível criar sua conta
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text variant="bodyMedium" style={{ color: theme.colors.textSecondary }}>
+                            {erro}
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button onPress={() => setErro('')} textColor={theme.colors.primary}>
+                            OK
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+            </Portal>
         </KeyboardAvoidingView>
     );
 }
@@ -217,19 +164,6 @@ const styles = StyleSheet.create({
 
     form: {
         marginTop: 20
-    },
-
-    errorBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 9,
-        padding: 14,
-        borderRadius: 16,
-        marginTop: 18
-    },
-
-    errorText: {
-        flex: 1
     },
 
     createButton: {
