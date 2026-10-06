@@ -10,6 +10,8 @@ import ConfiguracoesContaScreen from '../screens/ConfiguracoesContaScreen';
 import AparenciaScreen from '../screens/AparenciaScreen';
 import CalendarioLeituraScreen from '../screens/CalendarioLeituraScreen';
 import SessaoLeituraScreen from '../screens/SessaoLeituraScreen';
+import InsightsScreen from '../screens/InsightsScreen';
+import HistoricoSessoesScreen from '../screens/HistoricoSessoesScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -26,6 +28,8 @@ export default function MainNavigator() {
             <Stack.Screen name="Aparencia" component={AparenciaScreen} />
             <Stack.Screen name="CalendarioLeitura" component={CalendarioLeituraScreen} />
             <Stack.Screen name="SessaoLeitura" component={SessaoLeituraScreen} />
+            <Stack.Screen name="Insights" component={InsightsScreen} />
+            <Stack.Screen name="HistoricoSessoes" component={HistoricoSessoesScreen} />
         </Stack.Navigator>
     );
 }

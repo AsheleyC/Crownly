@@ -1,17 +1,26 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import BookCover from '../components/BookCover';
 
-const PERIODOS = [
-    { id: 'semana', nome: 'Semana' },
-    { id: 'mes', nome: 'Mês' },
-    { id: 'ano', nome: 'Ano' }
+const periodos = [
+    {
+        valor: 'semana',
+        label: 'Semana'
+    },
+    {
+        valor: 'mes',
+        label: 'Mês'
+    },
+    {
+        valor: 'ano',
+        label: 'Ano'
+    }
 ];
 
 export default function InsightsScreen({ navigation }) {
@@ -19,6 +28,7 @@ export default function InsightsScreen({ navigation }) {
     const { token } = useAuth();
 
     const [periodo, setPeriodo] = useState('semana');
+    const [modoGrafico, setModoGrafico] = useState('paginas');
     const [dados, setDados] = useState(null);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState('');
@@ -36,324 +46,206 @@ export default function InsightsScreen({ navigation }) {
             setErro('');
             setCarregando(true);
 
-            const resposta = await api(`/insights/resumo?periodo=${periodo}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const resposta = await api(
+                `/insights/resumo?periodo=${periodo}`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             setDados(resposta);
         } catch (error) {
-            setErro(error?.message || 'Não foi possível carregar os insights.');
+            setErro(
+                error?.message ||
+                'Não foi possível carregar seus insights.'
+            );
         } finally {
             setCarregando(false);
         }
     }
 
-    function alterarPeriodo(novoPeriodo) {
-        if (novoPeriodo === periodo || carregando) return;
+    function abrirHistorico() {
+        const parent = navigation.getParent();
 
-        setPeriodo(novoPeriodo);
+        if (parent) {
+            parent.navigate('HistoricoSessoes');
+            return;
+        }
+
+        navigation.navigate('HistoricoSessoes');
     }
 
     function formatarTempo(segundos) {
-        const total = Number(segundos) || 0;
+        const total = Math.max(
+            Number(segundos) || 0,
+            0
+        );
+
+        if (total < 60) {
+            return `${total}s`;
+        }
+
         const horas = Math.floor(total / 3600);
         const minutos = Math.floor((total % 3600) / 60);
 
-        if (horas > 0 && minutos > 0) return `${horas}h ${minutos}min`;
-        if (horas > 0) return `${horas}h`;
-
-        return `${minutos}min`;
-    }
-
-    function formatarData(data) {
-        if (!data) return '—';
-
-        const valor = new Date(`${data}T12:00:00`);
-
-        if (Number.isNaN(valor.getTime())) return data;
-
-        return valor.toLocaleDateString('pt-BR', {
-            day: '2-digit',
-            month: 'short'
-        });
-    }
-
-    function quantidadeDiasPeriodo() {
-        if (periodo === 'semana') return 7;
-        if (periodo === 'ano') return 365;
-
-        const hoje = new Date();
-
-        return new Date(
-            hoje.getFullYear(),
-            hoje.getMonth() + 1,
-            0
-        ).getDate();
-    }
-
-    const grafico = useMemo(() => {
-        return Array.isArray(dados?.grafico) ? dados.grafico : [];
-    }, [dados]);
-
-    const maiorValorGrafico = useMemo(() => {
-        if (!grafico.length) return 1;
-
-        return Math.max(
-            ...grafico.map(item => Number(item.paginas) || 0),
-            1
-        );
-    }, [grafico]);
-
-    const consistencia = useMemo(() => {
-        const dias = quantidadeDiasPeriodo();
-        const ativos = Number(dados?.diasAtivos) || 0;
-
-        if (!dias) return 0;
-
-        return Math.min(
-            Math.round((ativos / dias) * 100),
-            100
-        );
-    }, [dados, periodo]);
-
-    function StatCard({ icon, valor, label }) {
-        return (
-            <View
-                style={[
-                    styles.statCard,
-                    {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outline
-                    }
-                ]}
-            >
-                <View
-                    style={[
-                        styles.statIcon,
-                        {
-                            backgroundColor: theme.colors.surfaceVariant
-                        }
-                    ]}
-                >
-                    <Ionicons name={icon} size={21} color={theme.colors.primary} />
-                </View>
-
-                <Text style={[styles.statValue, { color: theme.colors.text }]}>
-                    {valor}
-                </Text>
-
-                <Text style={[styles.statLabel, { color: theme.colors.textSecondary }]}>
-                    {label}
-                </Text>
-            </View>
-        );
-    }
-
-    function renderGraficoPaginas() {
-        if (!grafico.length) {
-            return (
-                <View style={styles.emptyChart}>
-                    <Ionicons name="bar-chart-outline" size={38} color={theme.colors.textSecondary} />
-
-                    <Text style={[styles.emptyChartTitle, { color: theme.colors.text }]}>
-                        Sem dados por enquanto
-                    </Text>
-
-                    <Text style={[styles.emptyChartText, { color: theme.colors.textSecondary }]}>
-                        Finalize uma sessão de leitura para começar a formar seus gráficos.
-                    </Text>
-                </View>
-            );
+        if (horas > 0) {
+            return minutos > 0
+                ? `${horas}h ${minutos}min`
+                : `${horas}h`;
         }
 
-        const scroll = periodo !== 'semana';
+        return `${minutos} min`;
+    }
 
-        return (
-            <ScrollView
-                horizontal={scroll}
-                showsHorizontalScrollIndicator={false}
-                scrollEnabled={scroll}
-                contentContainerStyle={[
-                    styles.chartContent,
-                    periodo === 'semana' && styles.weekChart
-                ]}
-            >
-                {grafico.map((item, index) => {
-                    const paginas = Number(item.paginas) || 0;
+    function decimal(valor, casas = 1) {
+        return Number(valor || 0)
+            .toFixed(casas)
+            .replace('.', ',');
+    }
 
-                    const altura = paginas > 0
-                        ? Math.max(
-                            (paginas / maiorValorGrafico) * 135,
-                            8
-                        )
-                        : 4;
+    function formatarData(valor) {
+        if (!valor) return '—';
 
-                    return (
-                        <View
-                            key={`${item.label}-${index}`}
-                            style={[
-                                styles.barColumn,
-                                periodo !== 'semana' && styles.scrollableColumn
-                            ]}
-                        >
-                            <Text
-                                style={[
-                                    styles.barNumber,
-                                    {
-                                        color: paginas > 0
-                                            ? theme.colors.text
-                                            : 'transparent'
-                                    }
-                                ]}
-                            >
-                                {paginas}
-                            </Text>
+        const partes = String(valor).split('-');
 
-                            <View
-                                style={[
-                                    styles.barTrack,
-                                    {
-                                        backgroundColor: theme.colors.surfaceVariant
-                                    }
-                                ]}
-                            >
-                                <View
-                                    style={[
-                                        styles.barFill,
-                                        {
-                                            height: altura,
-                                            backgroundColor: theme.colors.primary
-                                        }
-                                    ]}
-                                />
-                            </View>
+        if (partes.length !== 3) {
+            return valor;
+        }
 
-                            <Text
-                                numberOfLines={1}
-                                style={[
-                                    styles.barLabel,
-                                    {
-                                        color: theme.colors.textSecondary
-                                    }
-                                ]}
-                            >
-                                {item.label}
-                            </Text>
-                        </View>
-                    );
-                })}
-            </ScrollView>
+        return `${partes[2]}/${partes[1]}`;
+    }
+
+    function formatarPeriodo() {
+        if (!dados?.inicio || !dados?.fim) {
+            return '';
+        }
+
+        return `${formatarData(dados.inicio)} – ${formatarData(dados.fim)}`;
+    }
+
+    const grafico = dados?.grafico || [];
+
+    const maiorValorGrafico = useMemo(() => {
+        const valores = grafico.map(item => {
+            if (modoGrafico === 'tempo') {
+                return Number(item.tempoSegundos) || 0;
+            }
+
+            return Number(item.paginas) || 0;
+        });
+
+        return Math.max(
+            ...valores,
+            1
+        );
+    }, [grafico, modoGrafico]);
+
+    const possuiDados =
+        Number(dados?.totalSessoes) > 0;
+
+    function valorGrafico(item) {
+        if (modoGrafico === 'tempo') {
+            return Number(item.tempoSegundos) || 0;
+        }
+
+        return Number(item.paginas) || 0;
+    }
+
+    function textoValorGrafico(item) {
+        if (modoGrafico === 'tempo') {
+            const minutos = Math.round(
+                (Number(item.tempoSegundos) || 0) / 60
+            );
+
+            return `${minutos}`;
+        }
+
+        return String(
+            Number(item.paginas) || 0
         );
     }
 
-    function renderConsistencia() {
-        const diasAtivos = Number(dados?.diasAtivos) || 0;
-
+    function CardMetrica({ icon, valor, titulo, descricao }) {
         return (
             <View
                 style={[
-                    styles.consistencyCard,
+                    styles.metricCard,
                     {
                         backgroundColor: theme.colors.surface,
                         borderColor: theme.colors.outline
                     }
                 ]}
             >
-                <View style={styles.consistencyTop}>
-                    <View>
-                        <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-                            Consistência
-                        </Text>
-
-                        <Text style={[styles.cardSubtitle, { color: theme.colors.textSecondary }]}>
-                            Frequência de leitura no período
-                        </Text>
-                    </View>
-
-                    <View
-                        style={[
-                            styles.percentBadge,
-                            {
-                                backgroundColor: theme.colors.surfaceVariant
-                            }
-                        ]}
-                    >
-                        <Text style={[styles.percentValue, { color: theme.colors.primary }]}>
-                            {consistencia}%
-                        </Text>
-                    </View>
-                </View>
-
                 <View
                     style={[
-                        styles.consistencyTrack,
+                        styles.metricIcon,
                         {
                             backgroundColor: theme.colors.surfaceVariant
                         }
                     ]}
                 >
-                    <View
-                        style={[
-                            styles.consistencyFill,
-                            {
-                                width: `${consistencia}%`,
-                                backgroundColor: theme.colors.secondary
-                            }
-                        ]}
+                    <Ionicons
+                        name={icon}
+                        size={20}
+                        color={theme.colors.primary}
                     />
                 </View>
 
-                <View style={styles.consistencyBottom}>
-                    <Text style={[styles.consistencyText, { color: theme.colors.textSecondary }]}>
-                        {diasAtivos} {diasAtivos === 1 ? 'dia ativo' : 'dias ativos'}
-                    </Text>
+                <Text
+                    style={[
+                        styles.metricValue,
+                        {
+                            color: theme.colors.text
+                        }
+                    ]}
+                >
+                    {valor}
+                </Text>
 
-                    <Text style={[styles.consistencyText, { color: theme.colors.textSecondary }]}>
-                        {quantidadeDiasPeriodo()} dias no período
+                <Text
+                    style={[
+                        styles.metricTitle,
+                        {
+                            color: theme.colors.textSecondary
+                        }
+                    ]}
+                >
+                    {titulo}
+                </Text>
+
+                {!!descricao && (
+                    <Text
+                        style={[
+                            styles.metricDescription,
+                            {
+                                color: theme.colors.textSecondary
+                            }
+                        ]}
+                    >
+                        {descricao}
                     </Text>
-                </View>
+                )}
             </View>
         );
     }
 
-    function InsightItem({ icon, label, value, description }) {
+    if (carregando && !dados) {
         return (
-            <View
+            <SafeAreaView
                 style={[
-                    styles.insightItem,
+                    styles.loading,
                     {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outline
+                        backgroundColor: theme.colors.background
                     }
                 ]}
             >
-                <View
-                    style={[
-                        styles.insightIcon,
-                        {
-                            backgroundColor: theme.colors.surfaceVariant
-                        }
-                    ]}
-                >
-                    <Ionicons name={icon} size={20} color={theme.colors.primary} />
-                </View>
-
-                <Text style={[styles.insightLabel, { color: theme.colors.textSecondary }]}>
-                    {label}
-                </Text>
-
-                <Text style={[styles.insightValue, { color: theme.colors.text }]}>
-                    {value}
-                </Text>
-
-                {!!description && (
-                    <Text style={[styles.insightDescription, { color: theme.colors.textSecondary }]}>
-                        {description}
-                    </Text>
-                )}
-            </View>
+                <ActivityIndicator
+                    size="large"
+                    color={theme.colors.primary}
+                />
+            </SafeAreaView>
         );
     }
 
@@ -371,314 +263,647 @@ export default function InsightsScreen({ navigation }) {
                 contentContainerStyle={styles.content}
             >
                 <View style={styles.header}>
-                    <View>
-                        <Text style={[styles.eyebrow, { color: theme.colors.textSecondary }]}>
-                            Sua jornada
+                    <View style={styles.headerSpace} />
+
+                    <View style={styles.headerCenter}>
+                        <Text
+                            variant="headlineSmall"
+                            style={[
+                                styles.title,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
+                            Insights
                         </Text>
 
-                        <Text style={[styles.title, { color: theme.colors.text }]}>
-                            Insights
+                        <Text
+                            style={[
+                                styles.periodText,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            {formatarPeriodo()}
                         </Text>
                     </View>
 
-                    <View
-                        style={[
-                            styles.headerIcon,
+                    <Pressable
+                        onPress={abrirHistorico}
+                        style={({ pressed }) => [
+                            styles.historyButton,
                             {
-                                backgroundColor: theme.colors.surfaceVariant
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
                             }
                         ]}
                     >
-                        <Ionicons name="analytics-outline" size={25} color={theme.colors.primary} />
-                    </View>
+                        <Ionicons
+                            name="time-outline"
+                            size={23}
+                            color={theme.colors.text}
+                        />
+                    </Pressable>
                 </View>
 
                 <View
                     style={[
-                        styles.periodSelector,
+                        styles.periodTabs,
                         {
-                            backgroundColor: theme.colors.surface
+                            backgroundColor: theme.colors.surfaceVariant
                         }
                     ]}
                 >
-                    {PERIODOS.map(item => {
-                        const ativo = periodo === item.id;
+                    {periodos.map(item => {
+                        const ativo =
+                            periodo === item.valor;
 
                         return (
                             <Pressable
-                                key={item.id}
-                                onPress={() => alterarPeriodo(item.id)}
+                                key={item.valor}
+                                onPress={() =>
+                                    setPeriodo(item.valor)
+                                }
                                 style={[
-                                    styles.periodButton,
+                                    styles.periodTab,
                                     ativo && {
-                                        backgroundColor: theme.colors.surfaceVariant
+                                        backgroundColor: theme.colors.primary
                                     }
                                 ]}
                             >
                                 <Text
                                     style={[
-                                        styles.periodText,
+                                        styles.periodTabText,
                                         {
                                             color: ativo
-                                                ? theme.colors.text
-                                                : theme.colors.textSecondary,
-                                            fontWeight: ativo ? '700' : '500'
+                                                ? theme.colors.onPrimary
+                                                : theme.colors.textSecondary
                                         }
                                     ]}
                                 >
-                                    {item.nome}
+                                    {item.label}
                                 </Text>
                             </Pressable>
                         );
                     })}
                 </View>
 
-                {carregando ? (
-                    <View style={styles.loading}>
-                        <ActivityIndicator size="large" color={theme.colors.primary} />
-
-                        <Text style={[styles.loadingText, { color: theme.colors.textSecondary }]}>
-                            Carregando seus insights...
-                        </Text>
+                {carregando && (
+                    <View style={styles.smallLoading}>
+                        <ActivityIndicator
+                            size="small"
+                            color={theme.colors.primary}
+                        />
                     </View>
-                ) : dados ? (
-                    <>
-                        <View style={styles.statsGrid}>
-                            <StatCard
-                                icon="book-outline"
-                                valor={dados.paginasLidas || 0}
-                                label="Páginas lidas"
-                            />
+                )}
 
-                            <StatCard
-                                icon="time-outline"
-                                valor={formatarTempo(dados.tempoTotalSegundos)}
-                                label="Tempo lendo"
-                            />
-
-                            <StatCard
-                                icon="flame-outline"
-                                valor={dados.diasAtivos || 0}
-                                label="Dias ativos"
-                            />
-
-                            <StatCard
-                                icon="repeat-outline"
-                                valor={dados.totalSessoes || 0}
-                                label="Sessões"
-                            />
-                        </View>
-
+                <View
+                    style={[
+                        styles.hero,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
+                    <View style={styles.heroItem}>
                         <View
                             style={[
-                                styles.chartCard,
+                                styles.heroIcon,
                                 {
-                                    backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
+                                    backgroundColor: theme.colors.surfaceVariant
                                 }
                             ]}
                         >
-                            <View style={styles.chartHeader}>
-                                <View style={styles.chartHeaderText}>
-                                    <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-                                        Páginas lidas
-                                    </Text>
-
-                                    <Text style={[styles.cardSubtitle, { color: theme.colors.textSecondary }]}>
-                                        Seu ritmo durante o período
-                                    </Text>
-                                </View>
-
-                                <View
-                                    style={[
-                                        styles.pagesBadge,
-                                        {
-                                            backgroundColor: theme.colors.surfaceVariant
-                                        }
-                                    ]}
-                                >
-                                    <Text style={[styles.pagesBadgeValue, { color: theme.colors.primary }]}>
-                                        {dados.paginasLidas || 0}
-                                    </Text>
-
-                                    <Text style={[styles.pagesBadgeLabel, { color: theme.colors.textSecondary }]}>
-                                        páginas
-                                    </Text>
-                                </View>
-                            </View>
-
-                            {renderGraficoPaginas()}
+                            <Ionicons
+                                name="time-outline"
+                                size={24}
+                                color={theme.colors.primary}
+                            />
                         </View>
 
-                        {renderConsistencia()}
-
-                        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                            Seu ritmo
+                        <Text
+                            style={[
+                                styles.heroValue,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
+                            {formatarTempo(
+                                dados?.tempoTotalSegundos
+                            )}
                         </Text>
 
-                        <View style={styles.insightsGrid}>
-                            <InsightItem
-                                icon="timer-outline"
-                                label="Média por sessão"
-                                value={`${dados.mediaMinutosSessao || 0} min`}
-                                description={`${dados.mediaPaginasSessao || 0} páginas por sessão`}
-                            />
-
-                            <InsightItem
-                                icon="speedometer-outline"
-                                label="Velocidade"
-                                value={`${dados.paginasPorHora || 0}`}
-                                description="páginas por hora"
-                            />
-
-                            <InsightItem
-                                icon="sparkles-outline"
-                                label="Melhor dia"
-                                value={formatarData(dados.melhorDia?.data)}
-                                description={
-                                    dados.melhorDia
-                                        ? `${dados.melhorDia.paginas || 0} páginas lidas`
-                                        : 'Ainda sem dados'
+                        <Text
+                            style={[
+                                styles.heroLabel,
+                                {
+                                    color: theme.colors.textSecondary
                                 }
-                            />
+                            ]}
+                        >
+                            Tempo de leitura
+                        </Text>
+                    </View>
 
-                            <InsightItem
-                                icon="checkmark-circle-outline"
-                                label="Concluídos"
-                                value={dados.livrosConcluidos || 0}
-                                description={
-                                    Number(dados.livrosConcluidos) === 1
-                                        ? 'livro finalizado'
-                                        : 'livros finalizados'
+                    <View
+                        style={[
+                            styles.heroDivider,
+                            {
+                                backgroundColor: theme.colors.outline
+                            }
+                        ]}
+                    />
+
+                    <View style={styles.heroItem}>
+                        <View
+                            style={[
+                                styles.heroIcon,
+                                {
+                                    backgroundColor: theme.colors.surfaceVariant
                                 }
+                            ]}
+                        >
+                            <Ionicons
+                                name="book-outline"
+                                size={24}
+                                color={theme.colors.secondary}
                             />
                         </View>
 
-                        {!!dados.livroMaisLido && (
-                            <>
-                                <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-                                    Livro em destaque
-                                </Text>
+                        <Text
+                            style={[
+                                styles.heroValue,
+                                {
+                                    color: theme.colors.text
+                                }
+                            ]}
+                        >
+                            {Number(
+                                dados?.paginasLidas
+                            ) || 0}
+                        </Text>
 
-                                <Pressable
-                                    onPress={() => {
-                                        if (dados.livroMaisLido?.livro_id) {
-                                            navigation.navigate('DetalhesLivro', {
-                                                livroId: dados.livroMaisLido.livro_id
-                                            });
-                                        }
-                                    }}
-                                    style={({ pressed }) => [
-                                        styles.topBook,
-                                        {
-                                            backgroundColor: theme.colors.surface,
-                                            borderColor: theme.colors.outline,
-                                            opacity: pressed ? 0.75 : 1
-                                        }
-                                    ]}
-                                >
-                                    <BookCover
-                                        uri={dados.livroMaisLido.capa_url}
-                                        isbn={dados.livroMaisLido.isbn}
-                                        style={styles.topBookCover}
-                                        iconSize={27}
-                                    />
+                        <Text
+                            style={[
+                                styles.heroLabel,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Páginas lidas
+                        </Text>
+                    </View>
+                </View>
 
-                                    <View style={styles.topBookInfo}>
-                                        <Text style={[styles.topBookEyebrow, { color: theme.colors.primary }]}>
-                                            MAIS LIDO NO PERÍODO
-                                        </Text>
+                <View style={styles.sectionHeader}>
+                    <Text
+                        style={[
+                            styles.sectionTitle,
+                            {
+                                color: theme.colors.text
+                            }
+                        ]}
+                    >
+                        Seu ritmo
+                    </Text>
 
-                                        <Text
-                                            numberOfLines={2}
-                                            style={[
-                                                styles.topBookTitle,
-                                                {
-                                                    color: theme.colors.text
-                                                }
-                                            ]}
-                                        >
-                                            {dados.livroMaisLido.titulo}
-                                        </Text>
-
-                                        <Text
-                                            numberOfLines={1}
-                                            style={[
-                                                styles.topBookAuthor,
-                                                {
-                                                    color: theme.colors.textSecondary
-                                                }
-                                            ]}
-                                        >
-                                            {dados.livroMaisLido.autor || 'Autor não informado'}
-                                        </Text>
-
-                                        <View style={styles.topBookStats}>
-                                            <View>
-                                                <Text style={[styles.topBookStatValue, { color: theme.colors.text }]}>
-                                                    {dados.livroMaisLido.paginasLidas || 0}
-                                                </Text>
-
-                                                <Text style={[styles.topBookStatLabel, { color: theme.colors.textSecondary }]}>
-                                                    páginas
-                                                </Text>
-                                            </View>
-
-                                            <View style={styles.topBookStatDivider} />
-
-                                            <View>
-                                                <Text style={[styles.topBookStatValue, { color: theme.colors.text }]}>
-                                                    {formatarTempo(dados.livroMaisLido.tempoSegundos)}
-                                                </Text>
-
-                                                <Text style={[styles.topBookStatLabel, { color: theme.colors.textSecondary }]}>
-                                                    leitura
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    </View>
-
-                                    <Ionicons
-                                        name="chevron-forward"
-                                        size={20}
-                                        color={theme.colors.textSecondary}
-                                    />
-                                </Pressable>
-                            </>
-                        )}
-
-                        {Number(dados.totalSessoes) === 0 && (
-                            <View
+                    <View
+                        style={[
+                            styles.graphToggle,
+                            {
+                                backgroundColor: theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <Pressable
+                            onPress={() =>
+                                setModoGrafico('paginas')
+                            }
+                            style={[
+                                styles.graphToggleButton,
+                                modoGrafico === 'paginas' && {
+                                    backgroundColor: theme.colors.surface
+                                }
+                            ]}
+                        >
+                            <Text
                                 style={[
-                                    styles.emptyState,
+                                    styles.graphToggleText,
                                     {
-                                        backgroundColor: theme.colors.surface,
-                                        borderColor: theme.colors.outline
+                                        color:
+                                            modoGrafico === 'paginas'
+                                                ? theme.colors.primary
+                                                : theme.colors.textSecondary
                                     }
                                 ]}
                             >
+                                Páginas
+                            </Text>
+                        </Pressable>
+
+                        <Pressable
+                            onPress={() =>
+                                setModoGrafico('tempo')
+                            }
+                            style={[
+                                styles.graphToggleButton,
+                                modoGrafico === 'tempo' && {
+                                    backgroundColor: theme.colors.surface
+                                }
+                            ]}
+                        >
+                            <Text
+                                style={[
+                                    styles.graphToggleText,
+                                    {
+                                        color:
+                                            modoGrafico === 'tempo'
+                                                ? theme.colors.primary
+                                                : theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Tempo
+                            </Text>
+                        </Pressable>
+                    </View>
+                </View>
+
+                <View
+                    style={[
+                        styles.chartCard,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.chartContent}
+                    >
+                        {grafico.map(item => {
+                            const valor =
+                                valorGrafico(item);
+
+                            const altura =
+                                valor > 0
+                                    ? Math.max(
+                                        8,
+                                        (
+                                            valor /
+                                            maiorValorGrafico
+                                        ) * 118
+                                    )
+                                    : 4;
+
+                            return (
                                 <View
+                                    key={item.chave}
+                                    style={styles.barColumn}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.barValue,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
+                                        {textoValorGrafico(item)}
+                                    </Text>
+
+                                    <View style={styles.barArea}>
+                                        <View
+                                            style={[
+                                                styles.bar,
+                                                {
+                                                    height: altura,
+                                                    backgroundColor:
+                                                        valor > 0
+                                                            ? theme.colors.primary
+                                                            : theme.colors.surfaceVariant
+                                                }
+                                            ]}
+                                        />
+                                    </View>
+
+                                    <Text
+                                        style={[
+                                            styles.barLabel,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
+                                        {item.label}
+                                    </Text>
+                                </View>
+                            );
+                        })}
+                    </ScrollView>
+
+                    <Text
+                        style={[
+                            styles.chartLegend,
+                            {
+                                color: theme.colors.textSecondary
+                            }
+                        ]}
+                    >
+                        {modoGrafico === 'paginas'
+                            ? 'Páginas lidas'
+                            : 'Minutos de leitura'}
+                    </Text>
+                </View>
+
+                {!possuiDados && (
+                    <View
+                        style={[
+                            styles.noData,
+                            {
+                                backgroundColor: theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <Ionicons
+                            name="leaf-outline"
+                            size={22}
+                            color={theme.colors.primary}
+                        />
+
+                        <Text
+                            style={[
+                                styles.noDataText,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Ainda não há sessões finalizadas neste período.
+                        </Text>
+                    </View>
+                )}
+
+                <Text
+                    style={[
+                        styles.sectionTitle,
+                        styles.metricsTitle,
+                        {
+                            color: theme.colors.text
+                        }
+                    ]}
+                >
+                    Resumo do período
+                </Text>
+
+                <View style={styles.metricsGrid}>
+                    <CardMetrica
+                        icon="calendar-outline"
+                        valor={
+                            Number(dados?.diasAtivos) ||
+                            0
+                        }
+                        titulo="Dias ativos"
+                    />
+
+                    <CardMetrica
+                        icon="play-circle-outline"
+                        valor={
+                            Number(dados?.totalSessoes) ||
+                            0
+                        }
+                        titulo="Sessões"
+                    />
+
+                    <CardMetrica
+                        icon="timer-outline"
+                        valor={`${decimal(
+                            dados?.mediaMinutosSessao
+                        )} min`}
+                        titulo="Média por sessão"
+                    />
+
+                    <CardMetrica
+                        icon="book-outline"
+                        valor={decimal(
+                            dados?.mediaPaginasSessao
+                        )}
+                        titulo="Páginas/sessão"
+                    />
+
+                    <CardMetrica
+                        icon="speedometer-outline"
+                        valor={decimal(
+                            dados?.paginasPorHora
+                        )}
+                        titulo="Páginas/hora"
+                    />
+
+                    <CardMetrica
+                        icon="checkmark-circle-outline"
+                        valor={
+                            Number(
+                                dados?.livrosConcluidos
+                            ) || 0
+                        }
+                        titulo="Livros concluídos"
+                    />
+                </View>
+
+                <Text
+                    style={[
+                        styles.sectionTitle,
+                        styles.highlightTitle,
+                        {
+                            color: theme.colors.text
+                        }
+                    ]}
+                >
+                    Destaques
+                </Text>
+
+                <View
+                    style={[
+                        styles.highlightCard,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
+                    <View
+                        style={[
+                            styles.highlightIcon,
+                            {
+                                backgroundColor: theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <Ionicons
+                            name="sunny-outline"
+                            size={24}
+                            color={theme.colors.secondary}
+                        />
+                    </View>
+
+                    <View style={styles.highlightText}>
+                        <Text
+                            style={[
+                                styles.highlightLabel,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Melhor dia
+                        </Text>
+
+                        {dados?.melhorDia ? (
+                            <>
+                                <Text
                                     style={[
-                                        styles.emptyIcon,
+                                        styles.highlightValue,
                                         {
-                                            backgroundColor: theme.colors.surfaceVariant
+                                            color: theme.colors.text
                                         }
                                     ]}
                                 >
-                                    <Ionicons name="analytics-outline" size={31} color={theme.colors.primary} />
-                                </View>
-
-                                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
-                                    Seus gráficos estão esperando por você
+                                    {formatarData(
+                                        dados.melhorDia.data
+                                    )}
                                 </Text>
 
-                                <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                                    Finalize sessões de leitura para o Crownly acompanhar seu progresso e preencher seus insights.
+                                <Text
+                                    style={[
+                                        styles.highlightDescription,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    {dados.melhorDia.paginasLidas} páginas · {formatarTempo(dados.melhorDia.tempoSegundos)}
+                                </Text>
+                            </>
+                        ) : (
+                            <Text
+                                style={[
+                                    styles.highlightEmpty,
+                                    {
+                                        color: theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Sem leitura neste período
+                            </Text>
+                        )}
+                    </View>
+                </View>
+
+                <View
+                    style={[
+                        styles.bookHighlight,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
+                    {dados?.livroMaisLido ? (
+                        <>
+                            <BookCover
+                                uri={
+                                    dados.livroMaisLido
+                                        .capa_url
+                                }
+                                isbn={
+                                    dados.livroMaisLido
+                                        .isbn
+                                }
+                                titulo={
+                                    dados.livroMaisLido
+                                        .titulo
+                                }
+                                style={styles.bookCover}
+                                iconSize={24}
+                            />
+
+                            <View style={styles.bookHighlightText}>
+                                <Text
+                                    style={[
+                                        styles.highlightLabel,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    Livro mais lido
+                                </Text>
+
+                                <Text
+                                    numberOfLines={2}
+                                    style={[
+                                        styles.bookTitle,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
+                                    {dados.livroMaisLido.titulo}
+                                </Text>
+
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.bookAuthor,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    {dados.livroMaisLido.autor ||
+                                        'Autor não informado'}
+                                </Text>
+
+                                <Text
+                                    style={[
+                                        styles.bookStats,
+                                        {
+                                            color: theme.colors.primary
+                                        }
+                                    ]}
+                                >
+                                    {dados.livroMaisLido.paginasLidas} páginas · {formatarTempo(dados.livroMaisLido.tempoSegundos)}
                                 </Text>
                             </View>
-                        )}
-                    </>
-                ) : null}
+                        </>
+                    ) : (
+                        <View style={styles.noBookHighlight}>
+                            <MaterialCommunityIcons
+                                name="bookshelf"
+                                size={28}
+                                color={theme.colors.primary}
+                            />
+
+                            <Text
+                                style={[
+                                    styles.highlightEmpty,
+                                    {
+                                        color: theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Seu livro mais lido aparecerá aqui.
+                            </Text>
+                        </View>
+                    )}
+                </View>
             </ScrollView>
 
             <Portal>
@@ -699,7 +924,6 @@ export default function InsightsScreen({ navigation }) {
 
                     <Dialog.Content>
                         <Text
-                            variant="bodyMedium"
                             style={{
                                 color: theme.colors.textSecondary
                             }}
@@ -711,19 +935,8 @@ export default function InsightsScreen({ navigation }) {
                     <Dialog.Actions>
                         <Button
                             onPress={() => setErro('')}
-                            textColor={theme.colors.textSecondary}
                         >
-                            Fechar
-                        </Button>
-
-                        <Button
-                            onPress={() => {
-                                setErro('');
-                                carregar();
-                            }}
-                            textColor={theme.colors.primary}
-                        >
-                            Tentar novamente
+                            OK
                         </Button>
                     </Dialog.Actions>
                 </Dialog>
@@ -737,408 +950,352 @@ const styles = StyleSheet.create({
         flex: 1
     },
 
+    loading: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
     content: {
         paddingHorizontal: 20,
-        paddingTop: 15,
-        paddingBottom: 120
+        paddingTop: 12,
+        paddingBottom: 70
     },
 
     header: {
         flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between'
+        alignItems: 'center'
     },
 
-    eyebrow: {
-        fontSize: 12,
-        marginBottom: 2
-    },
-
-    title: {
-        fontSize: 29,
-        fontWeight: '800'
-    },
-
-    headerIcon: {
-        width: 50,
-        height: 50,
+    historyButton: {
+        width: 48,
+        height: 48,
         borderRadius: 18,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    periodSelector: {
-        flexDirection: 'row',
-        padding: 5,
-        borderRadius: 22,
-        marginTop: 25
+    headerSpace: {
+        width: 48
     },
 
-    periodButton: {
+    headerCenter: {
         flex: 1,
-        height: 43,
-        borderRadius: 17,
-        alignItems: 'center',
-        justifyContent: 'center'
+        alignItems: 'center'
+    },
+
+    headerSpace: {
+        width: 48
+    },
+
+    title: {
+        fontWeight: '700'
     },
 
     periodText: {
-        fontSize: 12
-    },
-
-    loading: {
-        minHeight: 400,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
-
-    loadingText: {
-        marginTop: 13,
-        fontSize: 12
-    },
-
-    statsGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        marginTop: 24,
-        rowGap: 11
-    },
-
-    statCard: {
-        width: '48.5%',
-        minHeight: 132,
-        borderWidth: 1,
-        borderRadius: 23,
-        padding: 15
-    },
-
-    statIcon: {
-        width: 41,
-        height: 41,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
-
-    statValue: {
-        fontSize: 25,
-        fontWeight: '800',
-        marginTop: 13
-    },
-
-    statLabel: {
         fontSize: 11,
         marginTop: 2
     },
 
-    chartCard: {
-        borderWidth: 1,
-        borderRadius: 26,
-        paddingHorizontal: 17,
-        paddingTop: 18,
-        paddingBottom: 16,
+    periodTabs: {
+        flexDirection: 'row',
+        borderRadius: 19,
+        padding: 4,
         marginTop: 24
     },
 
-    chartHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-    },
-
-    chartHeaderText: {
+    periodTab: {
         flex: 1,
-        paddingRight: 10
-    },
-
-    cardTitle: {
-        fontSize: 19,
-        fontWeight: '700'
-    },
-
-    cardSubtitle: {
-        fontSize: 11,
-        marginTop: 3
-    },
-
-    pagesBadge: {
-        minWidth: 65,
-        minHeight: 53,
-        paddingHorizontal: 10,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
-
-    pagesBadgeValue: {
-        fontSize: 18,
-        fontWeight: '800'
-    },
-
-    pagesBadgeLabel: {
-        fontSize: 8,
-        marginTop: 1
-    },
-
-    chartContent: {
-        minHeight: 190,
-        alignItems: 'flex-end',
-        paddingTop: 22,
-        paddingBottom: 3
-    },
-
-    weekChart: {
-        width: '100%',
-        flexDirection: 'row',
-        justifyContent: 'space-between'
-    },
-
-    barColumn: {
-        flex: 1,
-        height: 172,
-        alignItems: 'center',
-        justifyContent: 'flex-end'
-    },
-
-    scrollableColumn: {
-        flex: 0,
-        width: 43,
-        marginRight: 5
-    },
-
-    barNumber: {
-        minHeight: 14,
-        fontSize: 9,
-        fontWeight: '600',
-        marginBottom: 4
-    },
-
-    barTrack: {
-        width: 25,
-        height: 135,
-        borderRadius: 9,
-        justifyContent: 'flex-end',
-        overflow: 'hidden'
-    },
-
-    barFill: {
-        width: '100%',
-        borderRadius: 9
-    },
-
-    barLabel: {
-        width: 42,
-        textAlign: 'center',
-        fontSize: 9,
-        marginTop: 7
-    },
-
-    emptyChart: {
-        minHeight: 190,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 25
-    },
-
-    emptyChartTitle: {
-        fontSize: 14,
-        fontWeight: '700',
-        marginTop: 10
-    },
-
-    emptyChartText: {
-        fontSize: 11,
-        lineHeight: 17,
-        textAlign: 'center',
-        marginTop: 5
-    },
-
-    consistencyCard: {
-        borderWidth: 1,
-        borderRadius: 24,
-        padding: 17,
-        marginTop: 15
-    },
-
-    consistencyTop: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-    },
-
-    percentBadge: {
-        minWidth: 55,
-        height: 44,
-        paddingHorizontal: 10,
+        minHeight: 42,
         borderRadius: 15,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    percentValue: {
-        fontSize: 16,
-        fontWeight: '800'
+    periodTabText: {
+        fontSize: 12,
+        fontWeight: '700'
     },
 
-    consistencyTrack: {
-        height: 10,
-        borderRadius: 10,
-        overflow: 'hidden',
-        marginTop: 20
-    },
-
-    consistencyFill: {
-        height: '100%',
-        borderRadius: 10
-    },
-
-    consistencyBottom: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginTop: 9
-    },
-
-    consistencyText: {
-        fontSize: 10
-    },
-
-    sectionTitle: {
-        fontSize: 21,
-        fontWeight: '700',
-        marginTop: 27,
-        marginBottom: 12
-    },
-
-    insightsGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        rowGap: 11
-    },
-
-    insightItem: {
-        width: '48.5%',
-        minHeight: 155,
-        borderWidth: 1,
-        borderRadius: 22,
-        padding: 15
-    },
-
-    insightIcon: {
-        width: 39,
-        height: 39,
-        borderRadius: 13,
+    smallLoading: {
+        height: 24,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    insightLabel: {
-        fontSize: 10,
-        marginTop: 12
-    },
-
-    insightValue: {
-        fontSize: 21,
-        fontWeight: '800',
-        marginTop: 5
-    },
-
-    insightDescription: {
-        fontSize: 10,
-        lineHeight: 14,
-        marginTop: 2
-    },
-
-    topBook: {
-        minHeight: 145,
+    hero: {
+        minHeight: 170,
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
-        borderRadius: 24,
-        padding: 13
+        borderRadius: 27,
+        marginTop: 18,
+        paddingVertical: 22
     },
 
-    topBookCover: {
-        width: 78,
-        height: 116,
-        borderRadius: 9,
-        overflow: 'hidden'
-    },
-
-    topBookInfo: {
+    heroItem: {
         flex: 1,
-        marginLeft: 14,
-        marginRight: 5
+        alignItems: 'center'
     },
 
-    topBookEyebrow: {
-        fontSize: 9,
-        fontWeight: '800'
+    heroDivider: {
+        width: 1,
+        height: 90
     },
 
-    topBookTitle: {
-        fontSize: 16,
-        lineHeight: 20,
-        fontWeight: '700',
-        marginTop: 4
+    heroIcon: {
+        width: 48,
+        height: 48,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center'
     },
 
-    topBookAuthor: {
+    heroValue: {
+        fontSize: 25,
+        fontWeight: '800',
+        marginTop: 10
+    },
+
+    heroLabel: {
         fontSize: 11,
         marginTop: 3
     },
 
-    topBookStats: {
+    sectionHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 12
+        justifyContent: 'space-between',
+        marginTop: 28,
+        marginBottom: 12
     },
 
-    topBookStatValue: {
-        fontSize: 14,
+    sectionTitle: {
+        fontSize: 19,
         fontWeight: '700'
     },
 
-    topBookStatLabel: {
-        fontSize: 9,
-        marginTop: 1
+    graphToggle: {
+        flexDirection: 'row',
+        borderRadius: 14,
+        padding: 3
     },
 
-    topBookStatDivider: {
-        width: 1,
-        height: 28,
-        marginHorizontal: 18,
-        backgroundColor: 'rgba(127,127,127,0.25)'
-    },
-
-    emptyState: {
-        borderWidth: 1,
-        borderRadius: 25,
-        padding: 23,
-        marginTop: 20,
-        alignItems: 'center'
-    },
-
-    emptyIcon: {
-        width: 64,
-        height: 64,
-        borderRadius: 21,
+    graphToggleButton: {
+        minHeight: 31,
+        paddingHorizontal: 11,
+        borderRadius: 11,
         alignItems: 'center',
         justifyContent: 'center'
     },
 
-    emptyTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        textAlign: 'center',
-        marginTop: 14
+    graphToggleText: {
+        fontSize: 10,
+        fontWeight: '700'
     },
 
-    emptyText: {
-        fontSize: 11,
-        lineHeight: 17,
+    chartCard: {
+        borderWidth: 1,
+        borderRadius: 25,
+        paddingTop: 18,
+        paddingBottom: 13
+    },
+
+    chartContent: {
+        minWidth: '100%',
+        height: 172,
+        alignItems: 'flex-end',
+        paddingHorizontal: 12,
+        gap: 5
+    },
+
+    barColumn: {
+        width: 39,
+        alignItems: 'center'
+    },
+
+    barValue: {
+        height: 18,
+        fontSize: 9,
+        fontWeight: '600'
+    },
+
+    barArea: {
+        height: 120,
+        justifyContent: 'flex-end'
+    },
+
+    bar: {
+        width: 22,
+        minHeight: 4,
+        borderTopLeftRadius: 7,
+        borderTopRightRadius: 7
+    },
+
+    barLabel: {
+        fontSize: 9,
+        fontWeight: '600',
+        marginTop: 7
+    },
+
+    chartLegend: {
+        fontSize: 10,
         textAlign: 'center',
+        marginTop: 4
+    },
+
+    noData: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: 18,
+        padding: 13,
+        gap: 10,
+        marginTop: 13
+    },
+
+    noDataText: {
+        flex: 1,
+        fontSize: 11,
+        lineHeight: 16
+    },
+
+    metricsTitle: {
+        marginTop: 28,
+        marginBottom: 12
+    },
+
+    metricsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        gap: 10
+    },
+
+    metricCard: {
+        width: '48%',
+        minHeight: 135,
+        borderWidth: 1,
+        borderRadius: 22,
+        padding: 14
+    },
+
+    metricIcon: {
+        width: 39,
+        height: 39,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    metricValue: {
+        fontSize: 21,
+        fontWeight: '800',
+        marginTop: 11
+    },
+
+    metricTitle: {
+        fontSize: 11,
+        fontWeight: '700',
+        marginTop: 2
+    },
+
+    metricDescription: {
+        fontSize: 9,
+        marginTop: 3
+    },
+
+    highlightTitle: {
+        marginTop: 29,
+        marginBottom: 12
+    },
+
+    highlightCard: {
+        minHeight: 100,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderRadius: 23,
+        padding: 15
+    },
+
+    highlightIcon: {
+        width: 50,
+        height: 50,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    highlightText: {
+        flex: 1,
+        marginLeft: 14
+    },
+
+    highlightLabel: {
+        fontSize: 10,
+        fontWeight: '700'
+    },
+
+    highlightValue: {
+        fontSize: 18,
+        fontWeight: '800',
+        marginTop: 3
+    },
+
+    highlightDescription: {
+        fontSize: 11,
+        marginTop: 3
+    },
+
+    highlightEmpty: {
+        fontSize: 12,
         marginTop: 6
+    },
+
+    bookHighlight: {
+        minHeight: 125,
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderRadius: 23,
+        padding: 14,
+        marginTop: 10
+    },
+
+    bookCover: {
+        width: 64,
+        height: 96,
+        borderRadius: 8,
+        overflow: 'hidden'
+    },
+
+    bookHighlightText: {
+        flex: 1,
+        marginLeft: 15
+    },
+
+    bookTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        marginTop: 4,
+        lineHeight: 20
+    },
+
+    bookAuthor: {
+        fontSize: 11,
+        marginTop: 3
+    },
+
+    bookStats: {
+        fontSize: 11,
+        fontWeight: '700',
+        marginTop: 8
+    },
+
+    noBookHighlight: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5
     }
 });

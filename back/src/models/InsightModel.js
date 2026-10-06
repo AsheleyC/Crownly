@@ -1,397 +1,386 @@
 const pool = require('../database/connection');
 
-function dataSql(data) {
-    const ano = data.getFullYear();
-    const mes = String(data.getMonth() + 1).padStart(2, '0');
-    const dia = String(data.getDate()).padStart(2, '0');
+const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
-    return `${ano}-${mes}-${dia}`;
+function doisDigitos(valor) {
+    return String(valor).padStart(2, '0');
 }
 
-function limitesPeriodo(periodo) {
-    const agora = new Date();
+function dataLocal(data) {
+    return `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`;
+}
 
-    const inicio = new Date(
-        agora.getFullYear(),
-        agora.getMonth(),
-        agora.getDate()
-    );
+function criarData(valor) {
+    return new Date(`${valor}T12:00:00`);
+}
 
-    const fim = new Date(
-        agora.getFullYear(),
-        agora.getMonth(),
-        agora.getDate(),
-        23,
-        59,
-        59
-    );
+function adicionarDias(data, quantidade) {
+    const novaData = new Date(data);
+    novaData.setDate(novaData.getDate() + quantidade);
+    return novaData;
+}
 
-    if (periodo === 'semana') {
-        const diaSemana = inicio.getDay();
-        const distanciaSegunda = diaSemana === 0 ? -6 : 1 - diaSemana;
+function obterIntervalo(periodo) {
+    const hoje = new Date();
 
-        inicio.setDate(
-            inicio.getDate() + distanciaSegunda
-        );
-
-        fim.setTime(
-            inicio.getTime()
-        );
-
-        fim.setDate(
-            fim.getDate() + 6
-        );
-
-        fim.setHours(
-            23,
-            59,
-            59
-        );
-    }
+    hoje.setHours(12, 0, 0, 0);
 
     if (periodo === 'mes') {
-        inicio.setDate(1);
+        const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12);
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0, 12);
 
-        fim.setFullYear(
-            inicio.getFullYear(),
-            inicio.getMonth() + 1,
-            0
-        );
-
-        fim.setHours(
-            23,
-            59,
-            59
-        );
+        return {
+            inicio: dataLocal(inicio),
+            fim: dataLocal(fim)
+        };
     }
 
     if (periodo === 'ano') {
-        inicio.setMonth(
-            0,
-            1
-        );
+        const inicio = new Date(hoje.getFullYear(), 0, 1, 12);
+        const fim = new Date(hoje.getFullYear(), 11, 31, 12);
 
-        fim.setMonth(
-            11,
-            31
-        );
-
-        fim.setHours(
-            23,
-            59,
-            59
-        );
+        return {
+            inicio: dataLocal(inicio),
+            fim: dataLocal(fim)
+        };
     }
 
+    const diaSemana = hoje.getDay();
+    const distanciaSegunda = diaSemana === 0 ? -6 : 1 - diaSemana;
+    const inicio = adicionarDias(hoje, distanciaSegunda);
+    const fim = adicionarDias(inicio, 6);
+
     return {
-        inicio,
-        fim
+        inicio: dataLocal(inicio),
+        fim: dataLocal(fim)
     };
 }
 
-async function resumo(usuarioId, periodo) {
-    const { inicio, fim } = limitesPeriodo(periodo);
-
-    const inicioSql = `${dataSql(inicio)} 00:00:00`;
-    const fimSql = `${dataSql(fim)} 23:59:59`;
-
-    const [resumoRows] = await pool.query(
-        `
-        SELECT
-            COUNT(*) AS totalSessoes,
-            COALESCE(SUM(duracao_segundos), 0) AS tempoTotalSegundos,
-            COALESCE(SUM(paginas_lidas), 0) AS paginasLidas,
-            COUNT(DISTINCT DATE(iniciado_em)) AS diasAtivos
-        FROM sessoes_leitura
-        WHERE usuario_id = ?
-          AND iniciado_em BETWEEN ? AND ?
-          AND finalizado_em IS NOT NULL
-        `,
-        [
-            usuarioId,
-            inicioSql,
-            fimSql
-        ]
+async function buscarResumoBase(usuarioId, inicio, fim) {
+    const [resultado] = await pool.query(
+        `SELECT
+            COUNT(*) AS total_sessoes,
+            COUNT(DISTINCT DATE(iniciado_em)) AS dias_ativos,
+            COALESCE(SUM(duracao_segundos), 0) AS tempo_total_segundos,
+            COALESCE(SUM(paginas_lidas), 0) AS paginas_lidas
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND DATE(iniciado_em) BETWEEN ? AND ?`,
+        [usuarioId, inicio, fim]
     );
 
-    const resumoBase = resumoRows[0] || {};
+    return resultado[0];
+}
 
-    const [melhorDiaRows] = await pool.query(
-        `
-        SELECT
-            DATE(iniciado_em) AS data,
-            COALESCE(SUM(paginas_lidas), 0) AS paginas
-        FROM sessoes_leitura
-        WHERE usuario_id = ?
-          AND iniciado_em BETWEEN ? AND ?
-          AND finalizado_em IS NOT NULL
-        GROUP BY DATE(iniciado_em)
-        ORDER BY paginas DESC
-        LIMIT 1
-        `,
-        [
-            usuarioId,
-            inicioSql,
-            fimSql
-        ]
+async function buscarLivrosConcluidos(usuarioId, inicio, fim) {
+    const [resultado] = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM biblioteca
+         WHERE usuario_id = ?
+         AND status = 'lido'
+         AND data_fim IS NOT NULL
+         AND DATE(data_fim) BETWEEN ? AND ?`,
+        [usuarioId, inicio, fim]
     );
 
-    const [livroMaisLidoRows] = await pool.query(
-        `
-        SELECT
+    return Number(resultado[0]?.total) || 0;
+}
+
+async function buscarMelhorDia(usuarioId, inicio, fim) {
+    const [dias] = await pool.query(
+        `SELECT
+            DATE_FORMAT(iniciado_em, '%Y-%m-%d') AS data,
+            COUNT(*) AS sessoes,
+            COALESCE(SUM(paginas_lidas), 0) AS paginas_lidas,
+            COALESCE(SUM(duracao_segundos), 0) AS tempo_segundos
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND DATE(iniciado_em) BETWEEN ? AND ?
+         GROUP BY DATE(iniciado_em)
+         ORDER BY paginas_lidas DESC, tempo_segundos DESC, data ASC
+         LIMIT 1`,
+        [usuarioId, inicio, fim]
+    );
+
+    if (!dias.length) return null;
+
+    return {
+        data: dias[0].data,
+        sessoes: Number(dias[0].sessoes) || 0,
+        paginasLidas: Number(dias[0].paginas_lidas) || 0,
+        tempoSegundos: Number(dias[0].tempo_segundos) || 0
+    };
+}
+
+async function buscarLivroMaisLido(usuarioId, inicio, fim) {
+    const [livros] = await pool.query(
+        `SELECT
             l.id AS livro_id,
             l.titulo,
             l.autor,
-            l.capa_url,
             l.isbn,
-            COALESCE(SUM(s.paginas_lidas), 0) AS paginasLidas,
-            COALESCE(SUM(s.duracao_segundos), 0) AS tempoSegundos
-        FROM sessoes_leitura s
-        INNER JOIN livros l
-            ON l.id = s.livro_id
-        WHERE s.usuario_id = ?
-          AND s.iniciado_em BETWEEN ? AND ?
-          AND s.finalizado_em IS NOT NULL
-        GROUP BY
-            l.id,
-            l.titulo,
-            l.autor,
-            l.capa_url,
-            l.isbn
-        ORDER BY paginasLidas DESC, tempoSegundos DESC
-        LIMIT 1
-        `,
-        [
-            usuarioId,
-            inicioSql,
-            fimSql
-        ]
+            COALESCE(NULLIF(b.capa_personalizada_url, ''), l.capa_url) AS capa_url,
+            COUNT(s.id) AS sessoes,
+            COALESCE(SUM(s.paginas_lidas), 0) AS paginas_lidas,
+            COALESCE(SUM(s.duracao_segundos), 0) AS tempo_segundos
+         FROM sessoes_leitura s
+         INNER JOIN livros l ON l.id = s.livro_id
+         LEFT JOIN biblioteca b ON b.usuario_id = s.usuario_id AND b.livro_id = s.livro_id
+         WHERE s.usuario_id = ?
+         AND s.finalizado_em IS NOT NULL
+         AND DATE(s.iniciado_em) BETWEEN ? AND ?
+         GROUP BY l.id, l.titulo, l.autor, l.isbn, b.capa_personalizada_url, l.capa_url
+         ORDER BY paginas_lidas DESC, tempo_segundos DESC, sessoes DESC
+         LIMIT 1`,
+        [usuarioId, inicio, fim]
     );
 
-    const [livrosConcluidosRows] = await pool.query(
-        `
-        SELECT COUNT(*) AS total
-        FROM biblioteca
-        WHERE usuario_id = ?
-          AND status = 'lido'
-        `,
-        [
-            usuarioId
-        ]
+    if (!livros.length) return null;
+
+    return {
+        livroId: livros[0].livro_id,
+        titulo: livros[0].titulo,
+        autor: livros[0].autor,
+        isbn: livros[0].isbn,
+        capa_url: livros[0].capa_url,
+        sessoes: Number(livros[0].sessoes) || 0,
+        paginasLidas: Number(livros[0].paginas_lidas) || 0,
+        tempoSegundos: Number(livros[0].tempo_segundos) || 0
+    };
+}
+
+async function buscarGraficoSemana(usuarioId, inicio, fim) {
+    const [resultado] = await pool.query(
+        `SELECT
+            DATE_FORMAT(iniciado_em, '%Y-%m-%d') AS chave,
+            COUNT(*) AS sessoes,
+            COALESCE(SUM(paginas_lidas), 0) AS paginas,
+            COALESCE(SUM(duracao_segundos), 0) AS tempo_segundos
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND DATE(iniciado_em) BETWEEN ? AND ?
+         GROUP BY DATE(iniciado_em)
+         ORDER BY DATE(iniciado_em)`,
+        [usuarioId, inicio, fim]
     );
 
-    let graficoRows = [];
+    const mapa = new Map(resultado.map(item => [item.chave, item]));
+    const primeiraData = criarData(inicio);
 
-    if (periodo === 'ano') {
-        const [rows] = await pool.query(
-            `
-            SELECT
-                MONTH(iniciado_em) AS periodo,
-                COALESCE(SUM(paginas_lidas), 0) AS paginas
-            FROM sessoes_leitura
-            WHERE usuario_id = ?
-              AND iniciado_em BETWEEN ? AND ?
-              AND finalizado_em IS NOT NULL
-            GROUP BY MONTH(iniciado_em)
-            ORDER BY MONTH(iniciado_em)
-            `,
-            [
-                usuarioId,
-                inicioSql,
-                fimSql
-            ]
-        );
+    return Array.from({ length: 7 }, (_, index) => {
+        const data = adicionarDias(primeiraData, index);
+        const chave = dataLocal(data);
+        const encontrado = mapa.get(chave);
 
-        graficoRows = rows;
-    } else {
-        const [rows] = await pool.query(
-            `
-            SELECT
-                DATE(iniciado_em) AS periodo,
-                COALESCE(SUM(paginas_lidas), 0) AS paginas
-            FROM sessoes_leitura
-            WHERE usuario_id = ?
-              AND iniciado_em BETWEEN ? AND ?
-              AND finalizado_em IS NOT NULL
-            GROUP BY DATE(iniciado_em)
-            ORDER BY DATE(iniciado_em)
-            `,
-            [
-                usuarioId,
-                inicioSql,
-                fimSql
-            ]
-        );
+        return {
+            chave,
+            label: diasSemana[index],
+            paginas: Number(encontrado?.paginas) || 0,
+            tempoSegundos: Number(encontrado?.tempo_segundos) || 0,
+            sessoes: Number(encontrado?.sessoes) || 0
+        };
+    });
+}
 
-        graficoRows = rows;
+async function buscarGraficoMes(usuarioId, inicio, fim) {
+    const [resultado] = await pool.query(
+        `SELECT
+            FLOOR((DAY(iniciado_em) - 1) / 7) + 1 AS bloco,
+            COUNT(*) AS sessoes,
+            COALESCE(SUM(paginas_lidas), 0) AS paginas,
+            COALESCE(SUM(duracao_segundos), 0) AS tempo_segundos
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND DATE(iniciado_em) BETWEEN ? AND ?
+         GROUP BY FLOOR((DAY(iniciado_em) - 1) / 7) + 1
+         ORDER BY bloco`,
+        [usuarioId, inicio, fim]
+    );
+
+    const mapa = new Map(resultado.map(item => [Number(item.bloco), item]));
+    const ultimoDia = criarData(fim).getDate();
+    const totalBlocos = Math.ceil(ultimoDia / 7);
+
+    return Array.from({ length: totalBlocos }, (_, index) => {
+        const bloco = index + 1;
+        const primeiroDia = index * 7 + 1;
+        const ultimoDiaBloco = Math.min(primeiroDia + 6, ultimoDia);
+        const encontrado = mapa.get(bloco);
+
+        return {
+            chave: String(bloco),
+            label: `${primeiroDia}–${ultimoDiaBloco}`,
+            paginas: Number(encontrado?.paginas) || 0,
+            tempoSegundos: Number(encontrado?.tempo_segundos) || 0,
+            sessoes: Number(encontrado?.sessoes) || 0
+        };
+    });
+}
+
+async function buscarGraficoAno(usuarioId, inicio, fim) {
+    const [resultado] = await pool.query(
+        `SELECT
+            MONTH(iniciado_em) AS bloco,
+            COUNT(*) AS sessoes,
+            COALESCE(SUM(paginas_lidas), 0) AS paginas,
+            COALESCE(SUM(duracao_segundos), 0) AS tempo_segundos
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND DATE(iniciado_em) BETWEEN ? AND ?
+         GROUP BY MONTH(iniciado_em)
+         ORDER BY bloco`,
+        [usuarioId, inicio, fim]
+    );
+
+    const mapa = new Map(resultado.map(item => [Number(item.bloco), item]));
+
+    return meses.map((label, index) => {
+        const bloco = index + 1;
+        const encontrado = mapa.get(bloco);
+
+        return {
+            chave: String(bloco),
+            label,
+            paginas: Number(encontrado?.paginas) || 0,
+            tempoSegundos: Number(encontrado?.tempo_segundos) || 0,
+            sessoes: Number(encontrado?.sessoes) || 0
+        };
+    });
+}
+
+async function buscarGrafico(usuarioId, periodo, inicio, fim) {
+    if (periodo === 'mes') {
+        return buscarGraficoMes(usuarioId, inicio, fim);
     }
 
-    const totalSessoes = Number(
-        resumoBase.totalSessoes
-    ) || 0;
+    if (periodo === 'ano') {
+        return buscarGraficoAno(usuarioId, inicio, fim);
+    }
 
-    const tempoTotalSegundos = Number(
-        resumoBase.tempoTotalSegundos
-    ) || 0;
+    return buscarGraficoSemana(usuarioId, inicio, fim);
+}
 
-    const paginasLidas = Number(
-        resumoBase.paginasLidas
-    ) || 0;
+async function buscarResumo(usuarioId, periodo = 'semana') {
+    const intervalo = obterIntervalo(periodo);
 
-    const diasAtivos = Number(
-        resumoBase.diasAtivos
-    ) || 0;
+    const [base, livrosConcluidos, melhorDia, livroMaisLido, grafico] = await Promise.all([
+        buscarResumoBase(usuarioId, intervalo.inicio, intervalo.fim),
+        buscarLivrosConcluidos(usuarioId, intervalo.inicio, intervalo.fim),
+        buscarMelhorDia(usuarioId, intervalo.inicio, intervalo.fim),
+        buscarLivroMaisLido(usuarioId, intervalo.inicio, intervalo.fim),
+        buscarGrafico(usuarioId, periodo, intervalo.inicio, intervalo.fim)
+    ]);
+
+    const totalSessoes = Number(base.total_sessoes) || 0;
+    const diasAtivos = Number(base.dias_ativos) || 0;
+    const tempoTotalSegundos = Number(base.tempo_total_segundos) || 0;
+    const paginasLidas = Number(base.paginas_lidas) || 0;
+
+    const mediaMinutosSessao = totalSessoes > 0
+        ? Number((tempoTotalSegundos / 60 / totalSessoes).toFixed(1))
+        : 0;
+
+    const mediaPaginasSessao = totalSessoes > 0
+        ? Number((paginasLidas / totalSessoes).toFixed(1))
+        : 0;
+
+    const paginasPorHora = tempoTotalSegundos > 0
+        ? Number((paginasLidas * 3600 / tempoTotalSegundos).toFixed(1))
+        : 0;
 
     return {
         periodo,
-        inicio: dataSql(inicio),
-        fim: dataSql(fim),
+        inicio: intervalo.inicio,
+        fim: intervalo.fim,
         diasAtivos,
         totalSessoes,
         tempoTotalSegundos,
         paginasLidas,
-        mediaMinutosSessao: totalSessoes > 0
-            ? Math.round(
-                tempoTotalSegundos /
-                totalSessoes /
-                60
-            )
-            : 0,
-        mediaPaginasSessao: totalSessoes > 0
-            ? Math.round(
-                paginasLidas /
-                totalSessoes
-            )
-            : 0,
-        paginasPorHora: tempoTotalSegundos > 0
-            ? Math.round(
-                paginasLidas /
-                (
-                    tempoTotalSegundos /
-                    3600
-                )
-            )
-            : 0,
-        livrosConcluidos: Number(
-            livrosConcluidosRows[0]?.total
-        ) || 0,
-        melhorDia: melhorDiaRows[0]
-            ? {
-                data: dataSql(
-                    new Date(
-                        melhorDiaRows[0].data
-                    )
-                ),
-                paginas: Number(
-                    melhorDiaRows[0].paginas
-                ) || 0
-            }
-            : null,
-        livroMaisLido: livroMaisLidoRows[0]
-            ? {
-                ...livroMaisLidoRows[0],
-                paginasLidas: Number(
-                    livroMaisLidoRows[0].paginasLidas
-                ) || 0,
-                tempoSegundos: Number(
-                    livroMaisLidoRows[0].tempoSegundos
-                ) || 0
-            }
-            : null,
-        grafico: montarGrafico(
-            periodo,
-            inicio,
-            fim,
-            graficoRows
-        )
+        mediaMinutosSessao,
+        mediaPaginasSessao,
+        paginasPorHora,
+        livrosConcluidos,
+        melhorDia,
+        livroMaisLido,
+        grafico
     };
 }
 
-function montarGrafico(periodo, inicio, fim, rows) {
-    if (periodo === 'ano') {
-        const meses = [
-            'Jan',
-            'Fev',
-            'Mar',
-            'Abr',
-            'Mai',
-            'Jun',
-            'Jul',
-            'Ago',
-            'Set',
-            'Out',
-            'Nov',
-            'Dez'
-        ];
+async function buscarHistoricoSessoes(usuarioId, pagina = 1, limite = 20) {
+    const offset = (pagina - 1) * limite;
 
-        return meses.map((label, index) => {
-            const encontrado = rows.find(
-                item =>
-                    Number(item.periodo) ===
-                    index + 1
-            );
-
-            return {
-                label,
-                paginas: encontrado
-                    ? Number(encontrado.paginas) || 0
-                    : 0
-            };
-        });
-    }
-
-    const nomesSemana = [
-        'Dom',
-        'Seg',
-        'Ter',
-        'Qua',
-        'Qui',
-        'Sex',
-        'Sáb'
-    ];
-
-    const resultado = [];
-
-    const atual = new Date(
-        inicio
+    const [contagem] = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL`,
+        [usuarioId]
     );
 
-    while (atual <= fim) {
-        const chave = dataSql(
-            atual
-        );
+    const total = Number(contagem[0]?.total) || 0;
 
-        const encontrado = rows.find(item => {
-            return dataSql(
-                new Date(item.periodo)
-            ) === chave;
-        });
+    const [sessoes] = await pool.query(
+        `SELECT
+            s.id,
+            s.livro_id,
+            l.titulo,
+            l.autor,
+            l.isbn,
+            COALESCE(NULLIF(b.capa_personalizada_url, ''), l.capa_url) AS capa_url,
+            s.pagina_inicial,
+            s.pagina_final,
+            s.paginas_lidas,
+            DATE_FORMAT(s.iniciado_em, '%Y-%m-%dT%H:%i:%s') AS iniciado_em,
+            DATE_FORMAT(s.finalizado_em, '%Y-%m-%dT%H:%i:%s') AS finalizado_em,
+            s.duracao_segundos,
+            COALESCE(s.tempo_pausado_segundos, 0) AS tempo_pausado_segundos
+         FROM sessoes_leitura s
+         INNER JOIN livros l ON l.id = s.livro_id
+         LEFT JOIN biblioteca b ON b.usuario_id = s.usuario_id AND b.livro_id = s.livro_id
+         WHERE s.usuario_id = ?
+         AND s.finalizado_em IS NOT NULL
+         ORDER BY s.finalizado_em DESC, s.id DESC
+         LIMIT ? OFFSET ?`,
+        [usuarioId, limite, offset]
+    );
 
-        let label;
+    const itens = sessoes.map(sessao => {
+        const paginasLidas = Number(sessao.paginas_lidas) || 0;
+        const duracaoSegundos = Number(sessao.duracao_segundos) || 0;
 
-        if (periodo === 'semana') {
-            label = nomesSemana[
-                atual.getDay()
-            ];
-        } else {
-            label = String(
-                atual.getDate()
-            );
-        }
-
-        resultado.push({
-            label,
-            paginas: encontrado
-                ? Number(encontrado.paginas) || 0
+        return {
+            id: sessao.id,
+            livroId: sessao.livro_id,
+            titulo: sessao.titulo,
+            autor: sessao.autor,
+            isbn: sessao.isbn,
+            capa_url: sessao.capa_url,
+            paginaInicial: Number(sessao.pagina_inicial) || 0,
+            paginaFinal: Number(sessao.pagina_final) || 0,
+            paginasLidas,
+            iniciadoEm: sessao.iniciado_em,
+            finalizadoEm: sessao.finalizado_em,
+            duracaoSegundos,
+            tempoPausadoSegundos: Number(sessao.tempo_pausado_segundos) || 0,
+            paginasPorMinuto: duracaoSegundos > 0
+                ? Number((paginasLidas * 60 / duracaoSegundos).toFixed(2))
                 : 0
-        });
+        };
+    });
 
-        atual.setDate(
-            atual.getDate() + 1
-        );
-    }
-
-    return resultado;
+    return {
+        pagina,
+        limite,
+        total,
+        temMais: offset + itens.length < total,
+        sessoes: itens
+    };
 }
 
-module.exports = { resumo };
+module.exports = { buscarResumo, buscarHistoricoSessoes };
