@@ -2,13 +2,23 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const UsuarioModel = require('../models/UsuarioModel');
 
-function usuarioSeguro(usuario) {
+function fotoPublica(req, foto_url) {
+    if (!foto_url) return null;
+
+    if (/^https?:\/\//i.test(foto_url)) return foto_url;
+
+    const caminho = foto_url.startsWith('/') ? foto_url : `/${foto_url}`;
+
+    return `${req.protocol}://${req.get('host')}${caminho}`;
+}
+
+function usuarioSeguro(usuario, req) {
     return {
         id: usuario.id,
         nome: usuario.nome,
         username: usuario.username,
         email: usuario.email,
-        foto_url: usuario.foto_url || null,
+        foto_url: fotoPublica(req, usuario.foto_url),
         tema: usuario.tema || 'light'
     };
 }
@@ -176,7 +186,7 @@ async function cadastro(req, res) {
             status: true,
             mensagem: 'Conta criada com sucesso.',
             token,
-            usuario: usuarioSeguro(usuario)
+            usuario: usuarioSeguro(usuario, req)
         });
     } catch (error) {
         console.error('Erro no cadastro:', error);
@@ -245,7 +255,7 @@ async function login(req, res) {
             status: true,
             mensagem: 'Login realizado com sucesso.',
             token,
-            usuario: usuarioSeguro(usuario)
+            usuario: usuarioSeguro(usuario, req)
         });
     } catch (error) {
         console.error('Erro no login:', error);
@@ -270,7 +280,7 @@ async function me(req, res) {
 
         return res.status(200).json({
             status: true,
-            usuario: usuarioSeguro(usuario)
+            usuario: usuarioSeguro(usuario, req)
         });
     } catch (error) {
         console.error('Erro ao buscar usuário:', error);

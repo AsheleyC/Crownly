@@ -70,4 +70,60 @@ async function buscarPorId(id) {
     return usuarios[0] || null;
 }
 
-module.exports = { buscarPorEmail, buscarPorUsername, buscarPorEmailOuUsername, criar, buscarPorId };
+async function buscarPorIdComSenha(id) {
+    const [usuarios] = await pool.query(
+        `SELECT id, nome, username, email, senha_hash, foto_url, tema, criado_em, atualizado_em
+         FROM usuarios
+         WHERE id = ?
+         LIMIT 1`,
+        [id]
+    );
+
+    return usuarios[0] || null;
+}
+
+async function atualizarPerfil(id, { nome, username }) {
+    await pool.query(
+        `UPDATE usuarios
+         SET nome = ?, username = ?
+         WHERE id = ?`,
+        [nome, username, id]
+    );
+
+    return buscarPorId(id);
+}
+
+async function atualizarEmail(id, email) {
+    await pool.query(
+        `UPDATE usuarios
+         SET email = ?
+         WHERE id = ?`,
+        [email, id]
+    );
+
+    return buscarPorId(id);
+}
+
+async function atualizarSenha(id, senha_hash) {
+    await pool.query(
+        `UPDATE usuarios
+         SET senha_hash = ?
+         WHERE id = ?`,
+        [senha_hash, id]
+    );
+
+    return true;
+}
+
+async function atualizarFoto(id, foto_url) {
+    await pool.query(
+        `UPDATE usuarios
+         SET foto_url = ?
+         WHERE id = ?`,
+        [foto_url, id]
+    );
+
+    return buscarPorId(id);
+}
+
+module.exports = { buscarPorEmail, buscarPorUsername, buscarPorEmailOuUsername, criar, buscarPorId, buscarPorIdComSenha, atualizarPerfil, atualizarEmail, atualizarSenha, atualizarFoto };

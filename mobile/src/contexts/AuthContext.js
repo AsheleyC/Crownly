@@ -64,6 +64,21 @@ export function AuthProvider({ children }) {
         setUsuario(null);
     }
 
+    async function atualizarUsuario(novosDados) {
+        if (!novosDados) return usuario;
+
+        const usuarioAtualizado = {
+            ...(usuario || {}),
+            ...novosDados
+        };
+
+        await AsyncStorage.setItem('@crownly:usuario', JSON.stringify(usuarioAtualizado));
+
+        setUsuario(usuarioAtualizado);
+
+        return usuarioAtualizado;
+    }
+
     async function login(identificador, senha) {
         const dados = await api('/auth/login', {
             method: 'POST',
@@ -100,7 +115,7 @@ export function AuthProvider({ children }) {
     }
 
     return (
-        <AuthContext.Provider value={{ usuario, token, carregando, login, cadastrar, logout }}>
+        <AuthContext.Provider value={{ usuario, token, carregando, login, cadastrar, logout, atualizarUsuario }}>
             {children}
         </AuthContext.Provider>
     );
