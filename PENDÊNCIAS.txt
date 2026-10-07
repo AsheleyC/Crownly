@@ -1,3 +1,4 @@
+Crownly — Pendências atualizadas
 1. Biblioteca e prateleiras — CONCLUÍDO
    - Todos os meus livros.
    - Livro pode ficar sem prateleira.
@@ -6,6 +7,9 @@
    - Criar, renomear, reordenar e excluir prateleiras.
    - Excluir prateleira sem excluir o livro da biblioteca.
    - Remover livro da biblioteca.
+   - AJUSTE PENDENTE: ao tocar no botão (+) de uma prateleira, abrir primeiro uma tela com os livros já salvos na biblioteca.
+   - AJUSTE PENDENTE: nessa tela, permitir adicionar um livro já salvo à prateleira ou escolher “Ver catálogo” para procurar outro.
+   - AJUSTE PENDENTE: nos filtros de “Sua Biblioteca”, permitir separar por status: Lendo, Quero ler, Lido, Pausado e Abandonado.
 2. Capas e lombadas personalizadas — CONCLUÍDO
    - Capa personalizada por usuário.
    - Capa enviada vira global quando o livro não possui nenhuma.
@@ -55,6 +59,7 @@
    - Deixar a experiência mais próxima do Ziggur, mantendo a identidade visual do Crownly.
    - Mostrar meta diária, progresso e livros atuais.
    - Encaminhar para a nova tela de sessão com cronômetro.
+   - AJUSTE PENDENTE: se o usuário não tiver nenhum livro com status “Lendo”, mostrar um estado vazio normal, sem abrir alerta repetidamente.
 10. Insights — CONCLUÍDO
     - Semana/mês/ano.
     - Tempo, páginas, ritmo, sessões e livros concluídos.
@@ -65,10 +70,15 @@
 12. Conquistas — CONCLUÍDO
     - Criar mais conquistas.
     - Critérios e desbloqueios automáticos.
+    - Tokens recebidos ao desbloquear conquistas.
+    - Saldo de tokens no perfil.
 13. Meu caderno de leitura
     - Trechos.
     - Observações.
     - Notas por livro.
+    - Organizar registros por livro.
+    - Página opcional em trechos e observações.
+    - Criar, editar e excluir registros.
 14. Teclado e formulários
     - Login.
     - Cadastro.
@@ -106,10 +116,12 @@
     - Performance.
     - Build Android.
     - Testes finais.
-
-
-------------------------
-
-- Quando você está na parte de prateleiras e clica no mais (+), ele te leva para a tela do catálogo, quero que leve para uma tela que mostre os meus livros salvos, e de lá, a pessoa decide se quer adicionar na prateleira algum livro que ela já tem salvo ou se quer ver mais no catálogo
-- Quando eu vou na parte de leitura, se eu não estou com nenhum livro lendo ele me dá um alerta toda hora, não quero esse alerta.
-- Adicionar em cada livro, uma categoria de "Lendo" "Quero ler" e tals, para na parte da "Sua Biblioteca", nos filtros, ele separar para mim
+    
+Futuro — Loja e recompensas
+- Usar os tokens das conquistas.
+- Molduras de perfil.
+- Temas e estilos visuais.
+- Estilos de prateleira.
+- Variações da coroa.
+- Personagens cosméticos.
+- Outras recompensas de personalização.

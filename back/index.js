@@ -13,6 +13,7 @@ const estanteRoutes = require('./src/routes/estanteRoutes');
 const leituraRoutes = require('./src/routes/leituraRoutes');
 const insightRoutes = require('./src/routes/insightRoutes');
 const conquistaRoutes = require('./src/routes/conquistaRoutes');
+const anotacaoRoutes = require('./src/routes/anotacaoRoutes');
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use('/estantes', estanteRoutes);
 app.use('/leitura', leituraRoutes);
 app.use('/insights', insightRoutes);
 app.use('/conquistas', conquistaRoutes);
+app.use('/anotacoes', anotacaoRoutes);
 
 app.get('/', (req, res) => {
     res.json({

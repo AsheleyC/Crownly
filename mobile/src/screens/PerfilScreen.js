@@ -111,7 +111,12 @@ export default function PerfilScreen({ navigation }) {
     }
 
     function totalTokensNovos() {
-        return novasConquistas.reduce((total, item) => total + Number(item.recompensaTokens || 0), 0);
+        return novasConquistas.reduce(
+            (total, item) =>
+                total +
+                Number(item.recompensaTokens || 0),
+            0
+        );
     }
 
     return (
@@ -154,12 +159,18 @@ export default function PerfilScreen({ navigation }) {
 
                 <View style={styles.profileArea}>
                     {usuario?.foto_url ? (
-                        <Avatar.Image size={96} source={{ uri: usuario.foto_url }} />
+                        <Avatar.Image
+                            size={96}
+                            source={{ uri: usuario.foto_url }}
+                        />
                     ) : (
                         <Avatar.Text
                             size={96}
                             label={iniciais()}
-                            style={{ backgroundColor: theme.colors.surfaceVariant }}
+                            style={{
+                                backgroundColor:
+                                    theme.colors.surfaceVariant
+                            }}
                             color={theme.colors.primary}
                         />
                     )}
@@ -173,7 +184,11 @@ export default function PerfilScreen({ navigation }) {
                     </Text>
 
                     <View style={[styles.tokenBalance, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <MaterialCommunityIcons name="crown-outline" size={18} color={theme.colors.secondary} />
+                        <MaterialCommunityIcons
+                            name="crown-outline"
+                            size={18}
+                            color={theme.colors.secondary}
+                        />
 
                         <Text style={[styles.tokenBalanceText, { color: theme.colors.text }]}>
                             {gamificacao.saldoTokens} tokens
@@ -182,9 +197,9 @@ export default function PerfilScreen({ navigation }) {
                 </View>
 
                 <Pressable
-                    onPress={() => navigation.navigate('Conquistas')}
+                    onPress={() => navigation.navigate('CadernoLeitura')}
                     style={({ pressed }) => [
-                        styles.achievementCard,
+                        styles.menuCard,
                         {
                             backgroundColor: theme.colors.surface,
                             borderColor: theme.colors.outline,
@@ -192,27 +207,71 @@ export default function PerfilScreen({ navigation }) {
                         }
                     ]}
                 >
-                    <View style={[styles.achievementIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <Ionicons name="trophy-outline" size={25} color={theme.colors.secondary} />
+                    <View style={[styles.menuCardIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons
+                            name="journal-outline"
+                            size={25}
+                            color={theme.colors.primary}
+                        />
                     </View>
 
-                    <View style={styles.achievementText}>
-                        <Text style={[styles.achievementTitle, { color: theme.colors.text }]}>
+                    <View style={styles.menuCardText}>
+                        <Text style={[styles.menuCardTitle, { color: theme.colors.text }]}>
+                            Meu caderno
+                        </Text>
+
+                        <Text style={[styles.menuCardDescription, { color: theme.colors.textSecondary }]}>
+                            Trechos, observações e notas dos seus livros
+                        </Text>
+                    </View>
+
+                    <Ionicons
+                        name="chevron-forward"
+                        size={22}
+                        color={theme.colors.textSecondary}
+                    />
+                </Pressable>
+
+                <Pressable
+                    onPress={() => navigation.navigate('Conquistas')}
+                    style={({ pressed }) => [
+                        styles.menuCard,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline,
+                            opacity: pressed ? 0.75 : 1
+                        }
+                    ]}
+                >
+                    <View style={[styles.menuCardIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons
+                            name="trophy-outline"
+                            size={25}
+                            color={theme.colors.secondary}
+                        />
+                    </View>
+
+                    <View style={styles.menuCardText}>
+                        <Text style={[styles.menuCardTitle, { color: theme.colors.text }]}>
                             Conquistas
                         </Text>
 
-                        <Text style={[styles.achievementDescription, { color: theme.colors.textSecondary }]}>
+                        <Text style={[styles.menuCardDescription, { color: theme.colors.textSecondary }]}>
                             {gamificacao.desbloqueadas} de {gamificacao.totalConquistas} desbloqueadas
                         </Text>
                     </View>
 
-                    <Ionicons name="chevron-forward" size={22} color={theme.colors.textSecondary} />
+                    <Ionicons
+                        name="chevron-forward"
+                        size={22}
+                        color={theme.colors.textSecondary}
+                    />
                 </Pressable>
 
                 <Pressable
                     onPress={() => navigation.navigate('AdicionarLivro')}
                     style={({ pressed }) => [
-                        styles.addBook,
+                        styles.menuCard,
                         {
                             backgroundColor: theme.colors.surface,
                             borderColor: theme.colors.outline,
@@ -220,21 +279,29 @@ export default function PerfilScreen({ navigation }) {
                         }
                     ]}
                 >
-                    <View style={[styles.addBookIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <Ionicons name="add" size={24} color={theme.colors.primary} />
+                    <View style={[styles.menuCardIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons
+                            name="add"
+                            size={24}
+                            color={theme.colors.primary}
+                        />
                     </View>
 
-                    <View style={styles.addBookText}>
-                        <Text style={[styles.addBookTitle, { color: theme.colors.text }]}>
+                    <View style={styles.menuCardText}>
+                        <Text style={[styles.menuCardTitle, { color: theme.colors.text }]}>
                             Adicionar livro
                         </Text>
 
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text style={[styles.menuCardDescription, { color: theme.colors.textSecondary }]}>
                             Adicione um novo livro à sua biblioteca
                         </Text>
                     </View>
 
-                    <Ionicons name="chevron-forward" size={22} color={theme.colors.textSecondary} />
+                    <Ionicons
+                        name="chevron-forward"
+                        size={22}
+                        color={theme.colors.textSecondary}
+                    />
                 </Pressable>
 
                 <View style={styles.sectionHeader}>
@@ -338,12 +405,20 @@ export default function PerfilScreen({ navigation }) {
 
                     <Dialog.Content>
                         <View style={styles.dialogCrown}>
-                            <MaterialCommunityIcons name="crown" size={38} color={theme.colors.secondary} />
+                            <MaterialCommunityIcons
+                                name="crown"
+                                size={38}
+                                color={theme.colors.secondary}
+                            />
                         </View>
 
                         {novasConquistas.map(item => (
                             <View key={item.id} style={styles.dialogAchievement}>
-                                <Ionicons name={item.icone} size={20} color={theme.colors.primary} />
+                                <Ionicons
+                                    name={item.icone}
+                                    size={20}
+                                    color={theme.colors.primary}
+                                />
 
                                 <View style={styles.dialogAchievementText}>
                                     <Text style={[styles.dialogAchievementName, { color: theme.colors.text }]}>
@@ -458,39 +533,7 @@ const styles = StyleSheet.create({
         fontWeight: '700'
     },
 
-    achievementCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderRadius: 22,
-        padding: 14,
-        marginTop: 28
-    },
-
-    achievementIcon: {
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
-
-    achievementText: {
-        flex: 1,
-        marginLeft: 13
-    },
-
-    achievementTitle: {
-        fontSize: 16,
-        fontWeight: '700'
-    },
-
-    achievementDescription: {
-        fontSize: 12,
-        marginTop: 3
-    },
-
-    addBook: {
+    menuCard: {
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
@@ -499,7 +542,7 @@ const styles = StyleSheet.create({
         marginTop: 11
     },
 
-    addBookIcon: {
+    menuCardIcon: {
         width: 48,
         height: 48,
         borderRadius: 16,
@@ -507,15 +550,19 @@ const styles = StyleSheet.create({
         justifyContent: 'center'
     },
 
-    addBookText: {
+    menuCardText: {
         flex: 1,
         marginLeft: 13
     },
 
-    addBookTitle: {
+    menuCardTitle: {
         fontSize: 16,
-        fontWeight: '700',
-        marginBottom: 3
+        fontWeight: '700'
+    },
+
+    menuCardDescription: {
+        fontSize: 12,
+        marginTop: 3
     },
 
     sectionHeader: {

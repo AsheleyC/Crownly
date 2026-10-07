@@ -12,6 +12,8 @@ import CalendarioLeituraScreen from '../screens/CalendarioLeituraScreen';
 import SessaoLeituraScreen from '../screens/SessaoLeituraScreen';
 import HistoricoSessoesScreen from '../screens/HistoricoSessoesScreen';
 import ConquistasScreen from '../screens/ConquistasScreen';
+import CadernoLeituraScreen from '../screens/CadernoLeituraScreen';
+import CadernoLivroScreen from '../screens/CadernoLivroScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -30,6 +32,8 @@ export default function MainNavigator() {
             <Stack.Screen name="SessaoLeitura" component={SessaoLeituraScreen} />
             <Stack.Screen name="HistoricoSessoes" component={HistoricoSessoesScreen} />
             <Stack.Screen name="Conquistas" component={ConquistasScreen} />
+            <Stack.Screen name="CadernoLeitura" component={CadernoLeituraScreen} />
+            <Stack.Screen name="CadernoLivro" component={CadernoLivroScreen} />
         </Stack.Navigator>
     );
 }
