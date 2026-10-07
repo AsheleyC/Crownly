@@ -12,6 +12,7 @@ const bibliotecaRoutes = require('./src/routes/bibliotecaRoutes');
 const estanteRoutes = require('./src/routes/estanteRoutes');
 const leituraRoutes = require('./src/routes/leituraRoutes');
 const insightRoutes = require('./src/routes/insightRoutes');
+const conquistaRoutes = require('./src/routes/conquistaRoutes');
 
 const app = express();
 
@@ -26,6 +27,7 @@ app.use('/biblioteca', bibliotecaRoutes);
 app.use('/estantes', estanteRoutes);
 app.use('/leitura', leituraRoutes);
 app.use('/insights', insightRoutes);
+app.use('/conquistas', conquistaRoutes);
 
 app.get('/', (req, res) => {
     res.json({
@@ -37,7 +39,7 @@ app.get('/health', async (req, res) => {
     try {
         const [resultado] = await pool.query('SELECT NOW() AS horario');
 
-        res.json({
+        return res.json({
             api: 'online',
             banco: 'conectado',
             horario: resultado[0].horario
@@ -45,7 +47,7 @@ app.get('/health', async (req, res) => {
     } catch (error) {
         console.error(error);
 
-        res.status(500).json({
+        return res.status(500).json({
             api: 'online',
             banco: 'erro',
             erro: error.message

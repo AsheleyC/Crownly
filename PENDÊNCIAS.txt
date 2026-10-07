@@ -62,7 +62,7 @@
     - Dias lidos.
     - Sequência.
     - Tempo e páginas por dia.
-12. Conquistas
+12. Conquistas — CONCLUÍDO
     - Criar mais conquistas.
     - Critérios e desbloqueios automáticos.
 13. Meu caderno de leitura
@@ -110,3 +110,6 @@
 
 ------------------------
 
+- Quando você está na parte de prateleiras e clica no mais (+), ele te leva para a tela do catálogo, quero que leve para uma tela que mostre os meus livros salvos, e de lá, a pessoa decide se quer adicionar na prateleira algum livro que ela já tem salvo ou se quer ver mais no catálogo
+- Quando eu vou na parte de leitura, se eu não estou com nenhum livro lendo ele me dá um alerta toda hora, não quero esse alerta.
+- Adicionar em cada livro, uma categoria de "Lendo" "Quero ler" e tals, para na parte da "Sua Biblioteca", nos filtros, ele separar para mim
