@@ -84,7 +84,7 @@ Crownly — Pendências atualizadas
     - Cadastro.
     - Demais telas com input.
     - Garantir que teclado não cubra campos.
-15. Home
+15. Home — CONCLUÍDO
     - Dashboard.
     - Meta.
     - Streak.
