@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,19 +10,48 @@ export default function CadastroScreen({ navigation }) {
     const theme = useTheme();
     const { cadastrar } = useAuth();
 
+    const usernameRef = useRef(null);
+    const emailRef = useRef(null);
+    const senhaRef = useRef(null);
+    const confirmarSenhaRef = useRef(null);
+
     const [nome, setNome] = useState('');
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
     const [senha, setSenha] = useState('');
     const [confirmarSenha, setConfirmarSenha] = useState('');
-    const [erro, setErro] = useState('');
     const [carregando, setCarregando] = useState(false);
 
+    const [dialog, setDialog] = useState({
+        visible: false,
+        titulo: '',
+        mensagem: ''
+    });
+
+    function mostrarDialog(titulo, mensagem) {
+        setDialog({
+            visible: true,
+            titulo,
+            mensagem
+        });
+    }
+
+    function fecharDialog() {
+        setDialog({
+            visible: false,
+            titulo: '',
+            mensagem: ''
+        });
+    }
+
     async function criarConta() {
-        if (carregando) return;
+        if (carregando) {
+            return;
+        }
+
+        Keyboard.dismiss();
 
         try {
-            setErro('');
             setCarregando(true);
 
             await cadastrar({
@@ -32,82 +62,287 @@ export default function CadastroScreen({ navigation }) {
                 confirmarSenha
             });
         } catch (error) {
-            setErro(error?.message || 'Não foi possível criar sua conta.');
+            mostrarDialog(
+                'Não foi possível criar sua conta',
+                error?.message ||
+                'Ocorreu um erro ao realizar o cadastro.'
+            );
         } finally {
             setCarregando(false);
         }
     }
 
     return (
-        <KeyboardAvoidingView style={[styles.container, { backgroundColor: theme.colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-            <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-                <View style={styles.header}>
-                    <Button compact onPress={() => navigation.goBack()} style={styles.backButton}>
-                        <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
-                    </Button>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor:
+                        theme.colors.background
+                }
+            ]}
+        >
+            <KeyboardAvoidingView
+                style={styles.keyboard}
+                behavior={
+                    Platform.OS === 'ios'
+                        ? 'padding'
+                        : 'height'
+                }
+            >
+                <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode={
+                        Platform.OS === 'ios'
+                            ? 'interactive'
+                            : 'on-drag'
+                    }
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.content}
+                >
+                    <View style={styles.header}>
+                        <Pressable
+                            onPress={() =>
+                                navigation.goBack()
+                            }
+                            style={({ pressed }) => [
+                                styles.backButton,
+                                {
+                                    backgroundColor:
+                                        theme.colors.surface,
+                                    opacity:
+                                        pressed
+                                            ? 0.7
+                                            : 1
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name="chevron-back"
+                                size={27}
+                                color={
+                                    theme.colors.text
+                                }
+                            />
+                        </Pressable>
 
-                    <View style={styles.headerCenter}>
-                        <View style={[styles.iconContainer, { backgroundColor: theme.colors.surfaceVariant }]}>
-                            <MaterialCommunityIcons name="crown-outline" size={35} color={theme.colors.primary} />
+                        <View style={styles.headerCenter}>
+                            <View
+                                style={[
+                                    styles.iconContainer,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.surfaceVariant
+                                    }
+                                ]}
+                            >
+                                <MaterialCommunityIcons
+                                    name="crown-outline"
+                                    size={35}
+                                    color={
+                                        theme.colors.primary
+                                    }
+                                />
+                            </View>
+
+                            <Text
+                                variant="headlineMedium"
+                                style={[
+                                    styles.title,
+                                    {
+                                        color:
+                                            theme.colors.text
+                                    }
+                                ]}
+                            >
+                                Crie sua conta
+                            </Text>
+
+                            <Text
+                                style={[
+                                    styles.subtitle,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Comece a organizar seu reino de leitura
+                            </Text>
                         </View>
 
-                        <Text variant="headlineMedium" style={[styles.title, { color: theme.colors.text }]}>
-                            Crie sua conta
-                        </Text>
-
-                        <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-                            Comece a organizar seu reino de leitura
-                        </Text>
+                        <View style={styles.headerSpace} />
                     </View>
 
-                    <View style={styles.headerSpace} />
-                </View>
+                    <View style={styles.form}>
+                        <CrownlyInput
+                            label="Nome"
+                            value={nome}
+                            onChangeText={setNome}
+                            placeholder="Como podemos te chamar?"
+                            icon="person-outline"
+                            autoComplete="name"
+                            textContentType="name"
+                            editable={!carregando}
+                            returnKeyType="next"
+                            blurOnSubmit={false}
+                            onSubmitEditing={() =>
+                                usernameRef.current?.focus()
+                            }
+                        />
 
-                <View style={styles.form}>
-                    <CrownlyInput label="Nome" value={nome} onChangeText={setNome} placeholder="Como podemos te chamar?" icon="person-outline" returnKeyType="next" />
+                        <CrownlyInput
+                            ref={usernameRef}
+                            label="Nome de usuário"
+                            value={username}
+                            onChangeText={setUsername}
+                            placeholder="Escolha seu @"
+                            icon="at-outline"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="username"
+                            textContentType="username"
+                            editable={!carregando}
+                            returnKeyType="next"
+                            blurOnSubmit={false}
+                            onSubmitEditing={() =>
+                                emailRef.current?.focus()
+                            }
+                        />
 
-                    <CrownlyInput label="Nome de usuário" value={username} onChangeText={setUsername} placeholder="Escolha seu @" icon="at-outline" autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
+                        <CrownlyInput
+                            ref={emailRef}
+                            label="E-mail"
+                            value={email}
+                            onChangeText={setEmail}
+                            placeholder="seu@email.com"
+                            icon="mail-outline"
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="email"
+                            textContentType="emailAddress"
+                            editable={!carregando}
+                            returnKeyType="next"
+                            blurOnSubmit={false}
+                            onSubmitEditing={() =>
+                                senhaRef.current?.focus()
+                            }
+                        />
 
-                    <CrownlyInput label="E-mail" value={email} onChangeText={setEmail} placeholder="seu@email.com" icon="mail-outline" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
+                        <CrownlyInput
+                            ref={senhaRef}
+                            label="Senha"
+                            value={senha}
+                            onChangeText={setSenha}
+                            placeholder="Pelo menos 6 caracteres"
+                            icon="lock-closed-outline"
+                            password
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            editable={!carregando}
+                            returnKeyType="next"
+                            blurOnSubmit={false}
+                            onSubmitEditing={() =>
+                                confirmarSenhaRef.current?.focus()
+                            }
+                        />
 
-                    <CrownlyInput label="Senha" value={senha} onChangeText={setSenha} placeholder="Pelo menos 6 caracteres" icon="lock-closed-outline" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="next" />
+                        <CrownlyInput
+                            ref={confirmarSenhaRef}
+                            label="Confirmar senha"
+                            value={confirmarSenha}
+                            onChangeText={setConfirmarSenha}
+                            placeholder="Digite novamente"
+                            icon="shield-checkmark-outline"
+                            password
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            editable={!carregando}
+                            returnKeyType="done"
+                            onSubmitEditing={criarConta}
+                        />
 
-                    <CrownlyInput label="Confirmar senha" value={confirmarSenha} onChangeText={setConfirmarSenha} placeholder="Digite novamente" icon="shield-checkmark-outline" secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={criarConta} />
-
-                    <Button mode="contained" onPress={criarConta} loading={carregando} disabled={carregando} style={styles.createButton} contentStyle={styles.buttonContent}>
-                        Criar conta
-                    </Button>
-
-                    <View style={styles.loginArea}>
-                        <Text style={{ color: theme.colors.textSecondary }}>Já tem uma conta?</Text>
-
-                        <Button compact onPress={() => navigation.goBack()}>
-                            Entrar
+                        <Button
+                            mode="contained"
+                            onPress={criarConta}
+                            loading={carregando}
+                            disabled={carregando}
+                            style={styles.createButton}
+                            contentStyle={styles.buttonContent}
+                        >
+                            Criar conta
                         </Button>
+
+                        <View style={styles.loginArea}>
+                            <Text
+                                style={{
+                                    color:
+                                        theme.colors.textSecondary
+                                }}
+                            >
+                                Já tem uma conta?
+                            </Text>
+
+                            <Button
+                                compact
+                                onPress={() =>
+                                    navigation.goBack()
+                                }
+                            >
+                                Entrar
+                            </Button>
+                        </View>
                     </View>
-                </View>
-            </ScrollView>
+                </ScrollView>
+            </KeyboardAvoidingView>
 
             <Portal>
-                <Dialog visible={Boolean(erro)} onDismiss={() => setErro('')} style={{ backgroundColor: theme.colors.surface }}>
-                    <Dialog.Title style={{ color: theme.colors.text }}>
-                        Não foi possível criar sua conta
+                <Dialog
+                    visible={dialog.visible}
+                    onDismiss={fecharDialog}
+                    style={{
+                        backgroundColor:
+                            theme.colors.surface
+                    }}
+                >
+                    <Dialog.Title
+                        style={{
+                            color:
+                                theme.colors.text
+                        }}
+                    >
+                        {dialog.titulo}
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text variant="bodyMedium" style={{ color: theme.colors.textSecondary }}>
-                            {erro}
+                        <Text
+                            style={{
+                                color:
+                                    theme.colors.textSecondary
+                            }}
+                        >
+                            {dialog.mensagem}
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
-                        <Button onPress={() => setErro('')} textColor={theme.colors.primary}>
+                        <Button
+                            onPress={fecharDialog}
+                            textColor={
+                                theme.colors.primary
+                            }
+                        >
                             OK
                         </Button>
                     </Dialog.Actions>
                 </Dialog>
             </Portal>
-        </KeyboardAvoidingView>
+        </SafeAreaView>
     );
 }
 
@@ -116,11 +351,15 @@ const styles = StyleSheet.create({
         flex: 1
     },
 
+    keyboard: {
+        flex: 1
+    },
+
     content: {
         flexGrow: 1,
         paddingHorizontal: 28,
-        paddingTop: 25,
-        paddingBottom: 45
+        paddingTop: 20,
+        paddingBottom: 50
     },
 
     header: {
@@ -129,8 +368,12 @@ const styles = StyleSheet.create({
     },
 
     backButton: {
-        width: 45,
-        marginTop: 5
+        width: 46,
+        height: 46,
+        borderRadius: 17,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 4
     },
 
     headerCenter: {
@@ -139,7 +382,7 @@ const styles = StyleSheet.create({
     },
 
     headerSpace: {
-        width: 45
+        width: 46
     },
 
     iconContainer: {
@@ -153,7 +396,7 @@ const styles = StyleSheet.create({
 
     title: {
         textAlign: 'center',
-        fontWeight: 'bold'
+        fontWeight: '700'
     },
 
     subtitle: {
@@ -163,11 +406,11 @@ const styles = StyleSheet.create({
     },
 
     form: {
-        marginTop: 20
+        marginTop: 25
     },
 
     createButton: {
-        marginTop: 24,
+        marginTop: 10,
         borderRadius: 18
     },
 

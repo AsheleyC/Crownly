@@ -1,9 +1,24 @@
-import React, { useState } from 'react';
+import React, { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 
-export default function CrownlyInput({ label, icon, password = false, secureTextEntry = false, value, onChangeText, placeholder, multiline = false, numberOfLines, style, inputStyle, ...props }) {
+const CrownlyInput = forwardRef(function CrownlyInput({
+    label,
+    icon,
+    password = false,
+    secureTextEntry = false,
+    value,
+    onChangeText,
+    placeholder,
+    multiline = false,
+    numberOfLines,
+    style,
+    inputStyle,
+    onFocus,
+    onBlur,
+    ...props
+}, ref) {
     const theme = useTheme();
 
     const [focado, setFocado] = useState(false);
@@ -59,6 +74,8 @@ export default function CrownlyInput({ label, icon, password = false, secureText
                 )}
 
                 <TextInput
+                    ref={ref}
+                    {...props}
                     value={value}
                     onChangeText={onChangeText}
                     placeholder={placeholder}
@@ -67,18 +84,19 @@ export default function CrownlyInput({ label, icon, password = false, secureText
                     multiline={multiline}
                     numberOfLines={numberOfLines}
                     textAlignVertical={multiline ? 'top' : 'center'}
+                    selectionColor={theme.colors.primary}
                     onFocus={event => {
                         setFocado(true);
 
-                        if (props.onFocus) {
-                            props.onFocus(event);
+                        if (onFocus) {
+                            onFocus(event);
                         }
                     }}
                     onBlur={event => {
                         setFocado(false);
 
-                        if (props.onBlur) {
-                            props.onBlur(event);
+                        if (onBlur) {
+                            onBlur(event);
                         }
                     }}
                     style={[
@@ -90,17 +108,22 @@ export default function CrownlyInput({ label, icon, password = false, secureText
                         password && styles.passwordInput,
                         inputStyle
                     ]}
-                    {...props}
                 />
 
                 {password && (
                     <Pressable
-                        onPress={() => setMostrarSenha(valor => !valor)}
+                        onPress={() =>
+                            setMostrarSenha(valor => !valor)
+                        }
                         hitSlop={10}
                         style={styles.eyeButton}
                     >
                         <Ionicons
-                            name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'}
+                            name={
+                                mostrarSenha
+                                    ? 'eye-off-outline'
+                                    : 'eye-outline'
+                            }
                             size={21}
                             color={theme.colors.textSecondary}
                         />
@@ -109,7 +132,9 @@ export default function CrownlyInput({ label, icon, password = false, secureText
             </View>
         </View>
     );
-}
+});
+
+export default CrownlyInput;
 
 const styles = StyleSheet.create({
     wrapper: {

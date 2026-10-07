@@ -72,14 +72,14 @@ Crownly — Pendências atualizadas
     - Critérios e desbloqueios automáticos.
     - Tokens recebidos ao desbloquear conquistas.
     - Saldo de tokens no perfil.
-13. Meu caderno de leitura
+13. Meu caderno de leitura — CONCLUÍDO
     - Trechos.
     - Observações.
     - Notas por livro.
     - Organizar registros por livro.
     - Página opcional em trechos e observações.
     - Criar, editar e excluir registros.
-14. Teclado e formulários
+14. Teclado e formulários — CONCLUÍDO
     - Login.
     - Cadastro.
     - Demais telas com input.
