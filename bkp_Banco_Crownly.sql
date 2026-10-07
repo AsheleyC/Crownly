@@ -37,10 +37,12 @@ CREATE TABLE IF NOT EXISTS `anotacoes` (
   KEY `fk_anotacao_livro` (`livro_id`),
   CONSTRAINT `fk_anotacao_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_anotacao_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Copiando dados para a tabela crownly.anotacoes: ~0 rows (aproximadamente)
 DELETE FROM `anotacoes`;
+INSERT INTO `anotacoes` (`id`, `usuario_id`, `livro_id`, `pagina`, `tipo`, `texto`, `spoiler`, `favorita`, `criada_em`) VALUES
+	(1, 2, 2, NULL, 'trecho', '"jdkensksna"', 0, 0, '2026-10-07 22:45:48');
 
 -- Copiando estrutura para tabela crownly.biblioteca
 DROP TABLE IF EXISTS `biblioteca`;
@@ -70,7 +72,7 @@ CREATE TABLE IF NOT EXISTS `biblioteca` (
 -- Copiando dados para a tabela crownly.biblioteca: ~2 rows (aproximadamente)
 DELETE FROM `biblioteca`;
 INSERT INTO `biblioteca` (`id`, `usuario_id`, `livro_id`, `status`, `pagina_atual`, `favorito`, `nota`, `formato`, `data_inicio`, `data_fim`, `criado_em`, `atualizado_em`, `capitulo_atual`, `capa_personalizada_url`, `lombada_personalizada_url`) VALUES
-	(2, 2, 2, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-03 23:46:55', '2026-10-04 13:18:47', 0, NULL, NULL);
+	(2, 2, 2, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-03 23:46:55', '2026-10-07 23:02:49', 0, NULL, NULL);
 
 -- Copiando estrutura para tabela crownly.conquistas
 DROP TABLE IF EXISTS `conquistas`;
@@ -93,7 +95,7 @@ CREATE TABLE IF NOT EXISTS `conquistas` (
   UNIQUE KEY `codigo` (`codigo`)
 ) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.conquistas: ~5 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.conquistas: ~17 rows (aproximadamente)
 DELETE FROM `conquistas`;
 INSERT INTO `conquistas` (`id`, `codigo`, `nome`, `descricao`, `icone`, `categoria`, `criterio`, `nivel`, `meta`, `recompensa_tokens`, `ordem`, `ativa`, `criado_em`, `atualizado_em`) VALUES
 	(1, 'PRIMEIRA_COROA', 'Primeira Coroa', 'Finalize seu primeiro livro.', NULL, 'livros', NULL, 1, 1, 0, 0, 0, '2026-10-07 22:13:03', '2026-10-07 22:13:03'),
@@ -129,7 +131,7 @@ CREATE TABLE IF NOT EXISTS `estantes` (
   CONSTRAINT `fk_estante_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.estantes: ~1 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.estantes: ~0 rows (aproximadamente)
 DELETE FROM `estantes`;
 
 -- Copiando estrutura para tabela crownly.estante_livros
@@ -217,6 +219,26 @@ CREATE TABLE IF NOT EXISTS `metas` (
 -- Copiando dados para a tabela crownly.metas: ~0 rows (aproximadamente)
 DELETE FROM `metas`;
 
+-- Copiando estrutura para tabela crownly.movimentos_tokens
+DROP TABLE IF EXISTS `movimentos_tokens`;
+CREATE TABLE IF NOT EXISTS `movimentos_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `usuario_id` int(11) NOT NULL,
+  `tipo` varchar(20) NOT NULL,
+  `quantidade` int(11) NOT NULL,
+  `origem` varchar(40) NOT NULL,
+  `referencia_id` int(11) DEFAULT NULL,
+  `descricao` varchar(150) DEFAULT NULL,
+  `criado_em` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_movimento_origem` (`usuario_id`,`origem`,`referencia_id`),
+  KEY `fk_movimentos_tokens_usuario` (`usuario_id`),
+  CONSTRAINT `fk_movimentos_tokens_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Copiando dados para a tabela crownly.movimentos_tokens: ~0 rows (aproximadamente)
+DELETE FROM `movimentos_tokens`;
+
 -- Copiando estrutura para tabela crownly.sessoes_leitura
 DROP TABLE IF EXISTS `sessoes_leitura`;
 CREATE TABLE IF NOT EXISTS `sessoes_leitura` (
@@ -224,6 +246,8 @@ CREATE TABLE IF NOT EXISTS `sessoes_leitura` (
   `usuario_id` int(11) NOT NULL,
   `livro_id` int(11) NOT NULL,
   `iniciado_em` datetime NOT NULL,
+  `pausada_em` datetime DEFAULT NULL,
+  `tempo_pausado_segundos` int(11) NOT NULL DEFAULT 0,
   `finalizado_em` datetime DEFAULT NULL,
   `duracao_segundos` int(11) DEFAULT 0,
   `pagina_inicial` int(11) DEFAULT 0,
@@ -280,10 +304,23 @@ CREATE TABLE IF NOT EXISTS `usuario_conquistas` (
   KEY `fk_usuario_conquista_conquista` (`conquista_id`),
   CONSTRAINT `fk_usuario_conquista_conquista` FOREIGN KEY (`conquista_id`) REFERENCES `conquistas` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_usuario_conquista_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.usuario_conquistas: ~0 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.usuario_conquistas: ~12 rows (aproximadamente)
 DELETE FROM `usuario_conquistas`;
+INSERT INTO `usuario_conquistas` (`id`, `usuario_id`, `conquista_id`, `progresso`, `desbloqueada`, `favorita`, `desbloqueada_em`, `atualizado_em`) VALUES
+	(1, 2, 6, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(2, 2, 7, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(3, 2, 8, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(4, 2, 9, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(5, 2, 10, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(6, 2, 11, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(7, 2, 12, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(8, 2, 13, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(9, 2, 14, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(10, 2, 15, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(11, 2, 16, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
+	(12, 2, 17, 0, 0, 0, NULL, '2026-10-07 22:22:37');
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
