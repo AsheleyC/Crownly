@@ -39,11 +39,15 @@ export default function CadernoLeituraScreen({ navigation }) {
             setErro('');
             setCarregando(true);
 
-            const dados = await api('/anotacoes', {
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const dados = await api(
+                '/anotacoes',
+                {
+                    headers: {
+                        Authorization:
+                            `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             setLivros(dados || []);
         } catch (error) {
@@ -57,82 +61,228 @@ export default function CadernoLeituraScreen({ navigation }) {
     }
 
     const livrosFiltrados = useMemo(() => {
-        const termo = busca.trim().toLowerCase();
+        const termo = busca
+            .trim()
+            .toLowerCase();
 
-        if (!termo) return livros;
+        if (!termo) {
+            return livros;
+        }
 
-        return livros.filter(livro =>
-            livro.titulo?.toLowerCase().includes(termo) ||
-            livro.autor?.toLowerCase().includes(termo)
+        return livros.filter(
+            livro =>
+                livro.titulo
+                    ?.toLowerCase()
+                    .includes(termo) ||
+                livro.autor
+                    ?.toLowerCase()
+                    .includes(termo)
         );
     }, [livros, busca]);
+
+    function formatarNota(valor) {
+        return String(
+            Number(valor)
+        ).replace('.', ',');
+    }
 
     function renderEstrelas(nota) {
         const valor = Number(nota) || 0;
 
         return (
-            <View style={styles.stars}>
-                {Array.from({ length: 5 }, (_, index) => (
-                    <Ionicons
-                        key={index}
-                        name={index < valor ? 'star' : 'star-outline'}
-                        size={14}
-                        color={theme.colors.secondary}
-                    />
-                ))}
+            <View style={styles.ratingMini}>
+                <View style={styles.stars}>
+                    {Array.from(
+                        {
+                            length: 5
+                        },
+                        (_, index) => {
+                            const posicao =
+                                index + 1;
+
+                            let icone =
+                                'star-outline';
+
+                            if (
+                                valor >=
+                                posicao
+                            ) {
+                                icone =
+                                    'star';
+                            } else if (
+                                valor >=
+                                posicao - 0.5
+                            ) {
+                                icone =
+                                    'star-half';
+                            }
+
+                            return (
+                                <Ionicons
+                                    key={
+                                        index
+                                    }
+                                    name={
+                                        icone
+                                    }
+                                    size={14}
+                                    color={
+                                        theme
+                                            .colors
+                                            .secondary
+                                    }
+                                />
+                            );
+                        }
+                    )}
+                </View>
+
+                <Text
+                    style={[
+                        styles.ratingMiniText,
+                        {
+                            color:
+                                theme.colors.textSecondary
+                        }
+                    ]}
+                >
+                    {formatarNota(nota)}
+                </Text>
             </View>
         );
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor:
+                        theme.colors.background
+                }
+            ]}
+        >
+            <KeyboardAvoidingView
+                style={styles.keyboard}
+                behavior={
+                    Platform.OS === 'ios'
+                        ? 'padding'
+                        : 'height'
+                }
+            >
                 <ScrollView
-                    showsVerticalScrollIndicator={false}
+                    showsVerticalScrollIndicator={
+                        false
+                    }
                     keyboardShouldPersistTaps="handled"
                     keyboardDismissMode="on-drag"
-                    contentContainerStyle={styles.content}
+                    contentContainerStyle={
+                        styles.content
+                    }
                 >
                     <View style={styles.header}>
                         <Pressable
-                            onPress={() => navigation.goBack()}
-                            style={({ pressed }) => [
-                                styles.headerButton,
+                            onPress={() =>
+                                navigation.goBack()
+                            }
+                            style={({
+                                pressed
+                            }) => [
+                                    styles.headerButton,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.surface,
+                                        opacity:
+                                            pressed
+                                                ? 0.7
+                                                : 1
+                                    }
+                                ]}
+                        >
+                            <Ionicons
+                                name="chevron-back"
+                                size={27}
+                                color={
+                                    theme.colors.text
+                                }
+                            />
+                        </Pressable>
+
+                        <Text
+                            variant="headlineSmall"
+                            style={[
+                                styles.title,
                                 {
-                                    backgroundColor: theme.colors.surface,
-                                    opacity: pressed ? 0.7 : 1
+                                    color:
+                                        theme.colors.text
                                 }
                             ]}
                         >
-                            <Ionicons name="chevron-back" size={27} color={theme.colors.text} />
-                        </Pressable>
-
-                        <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
                             Meu caderno
                         </Text>
 
-                        <View style={styles.headerSpace} />
+                        <View
+                            style={
+                                styles.headerSpace
+                            }
+                        />
                     </View>
 
                     <View
                         style={[
                             styles.hero,
                             {
-                                backgroundColor: theme.colors.surface,
-                                borderColor: theme.colors.outline
+                                backgroundColor:
+                                    theme.colors.surface,
+                                borderColor:
+                                    theme.colors.outline
                             }
                         ]}
                     >
-                        <View style={[styles.heroIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                            <Ionicons name="journal-outline" size={29} color={theme.colors.primary} />
+                        <View
+                            style={[
+                                styles.heroIcon,
+                                {
+                                    backgroundColor:
+                                        theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name="journal-outline"
+                                size={29}
+                                color={
+                                    theme.colors.primary
+                                }
+                            />
                         </View>
 
-                        <View style={styles.heroText}>
-                            <Text style={[styles.heroTitle, { color: theme.colors.text }]}>
+                        <View
+                            style={
+                                styles.heroText
+                            }
+                        >
+                            <Text
+                                style={[
+                                    styles.heroTitle,
+                                    {
+                                        color:
+                                            theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Seu caderno de leitura
                             </Text>
 
-                            <Text style={[styles.heroDescription, { color: theme.colors.textSecondary }]}>
+                            <Text
+                                style={[
+                                    styles.heroDescription,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
                                 Guarde trechos, observações e suas notas de cada livro.
                             </Text>
                         </View>
@@ -141,128 +291,325 @@ export default function CadernoLeituraScreen({ navigation }) {
                     <View style={styles.search}>
                         <CrownlyInput
                             value={busca}
-                            onChangeText={setBusca}
+                            onChangeText={
+                                setBusca
+                            }
                             placeholder="Buscar nos seus livros..."
                             icon="search-outline"
                         />
                     </View>
 
                     {carregando ? (
-                        <View style={styles.loading}>
-                            <ActivityIndicator size="large" color={theme.colors.primary} />
+                        <View
+                            style={
+                                styles.loading
+                            }
+                        >
+                            <ActivityIndicator
+                                size="large"
+                                color={
+                                    theme.colors.primary
+                                }
+                            />
                         </View>
                     ) : livrosFiltrados.length ? (
                         <View style={styles.books}>
-                            {livrosFiltrados.map(livro => (
-                                <Pressable
-                                    key={livro.livroId}
-                                    onPress={() =>
-                                        navigation.navigate('CadernoLivro', {
-                                            livroId: livro.livroId
-                                        })
-                                    }
-                                    style={({ pressed }) => [
-                                        styles.bookCard,
-                                        {
-                                            backgroundColor: theme.colors.surface,
-                                            borderColor: theme.colors.outline,
-                                            opacity: pressed ? 0.75 : 1
+                            {livrosFiltrados.map(
+                                livro => (
+                                    <Pressable
+                                        key={
+                                            livro.livroId
                                         }
-                                    ]}
-                                >
-                                    <BookCover
-                                        uri={livro.capa_url}
-                                        isbn={livro.isbn}
-                                        titulo={livro.titulo}
-                                        style={styles.cover}
-                                        iconSize={24}
-                                    />
+                                        onPress={() =>
+                                            navigation.navigate(
+                                                'CadernoLivro',
+                                                {
+                                                    livroId:
+                                                        livro.livroId
+                                                }
+                                            )
+                                        }
+                                        style={({
+                                            pressed
+                                        }) => [
+                                                styles.bookCard,
+                                                {
+                                                    backgroundColor:
+                                                        theme.colors.surface,
+                                                    borderColor:
+                                                        theme.colors.outline,
+                                                    opacity:
+                                                        pressed
+                                                            ? 0.75
+                                                            : 1
+                                                }
+                                            ]}
+                                    >
+                                        <BookCover
+                                            uri={
+                                                livro.capa_url
+                                            }
+                                            isbn={
+                                                livro.isbn
+                                            }
+                                            titulo={
+                                                livro.titulo
+                                            }
+                                            style={
+                                                styles.cover
+                                            }
+                                            iconSize={
+                                                24
+                                            }
+                                        />
 
-                                    <View style={styles.bookInfo}>
-                                        <Text numberOfLines={2} style={[styles.bookTitle, { color: theme.colors.text }]}>
-                                            {livro.titulo}
-                                        </Text>
-
-                                        <Text numberOfLines={1} style={[styles.bookAuthor, { color: theme.colors.textSecondary }]}>
-                                            {livro.autor || 'Autor não informado'}
-                                        </Text>
-
-                                        <View style={styles.bookMeta}>
-                                            <View
+                                        <View
+                                            style={
+                                                styles.bookInfo
+                                            }
+                                        >
+                                            <Text
+                                                numberOfLines={
+                                                    2
+                                                }
                                                 style={[
-                                                    styles.status,
+                                                    styles.bookTitle,
                                                     {
-                                                        backgroundColor:
-                                                            theme.colors.surfaceVariant
+                                                        color:
+                                                            theme.colors.text
                                                     }
                                                 ]}
                                             >
-                                                <Text style={[styles.statusText, { color: theme.colors.textSecondary }]}>
-                                                    {nomesStatus[livro.status] || livro.status}
-                                                </Text>
+                                                {
+                                                    livro.titulo
+                                                }
+                                            </Text>
+
+                                            <Text
+                                                numberOfLines={
+                                                    1
+                                                }
+                                                style={[
+                                                    styles.bookAuthor,
+                                                    {
+                                                        color:
+                                                            theme.colors.textSecondary
+                                                    }
+                                                ]}
+                                            >
+                                                {livro.autor ||
+                                                    'Autor não informado'}
+                                            </Text>
+
+                                            <View
+                                                style={
+                                                    styles.bookMeta
+                                                }
+                                            >
+                                                <View
+                                                    style={[
+                                                        styles.status,
+                                                        {
+                                                            backgroundColor:
+                                                                theme.colors.surfaceVariant
+                                                        }
+                                                    ]}
+                                                >
+                                                    <Text
+                                                        style={[
+                                                            styles.statusText,
+                                                            {
+                                                                color:
+                                                                    theme.colors.textSecondary
+                                                            }
+                                                        ]}
+                                                    >
+                                                        {nomesStatus[
+                                                            livro
+                                                                .status
+                                                        ] ||
+                                                            livro.status}
+                                                    </Text>
+                                                </View>
+
+                                                {livro.nota !==
+                                                    null &&
+                                                    renderEstrelas(
+                                                        livro.nota
+                                                    )}
                                             </View>
 
-                                            {livro.nota !== null && renderEstrelas(livro.nota)}
+                                            <View
+                                                style={
+                                                    styles.counts
+                                                }
+                                            >
+                                                <View
+                                                    style={
+                                                        styles.countItem
+                                                    }
+                                                >
+                                                    <Ionicons
+                                                        name="bookmark-outline"
+                                                        size={
+                                                            14
+                                                        }
+                                                        color={
+                                                            theme.colors.primary
+                                                        }
+                                                    />
+
+                                                    <Text
+                                                        style={[
+                                                            styles.countText,
+                                                            {
+                                                                color:
+                                                                    theme.colors.textSecondary
+                                                            }
+                                                        ]}
+                                                    >
+                                                        {
+                                                            livro.totalTrechos
+                                                        }{' '}
+                                                        trechos
+                                                    </Text>
+                                                </View>
+
+                                                <View
+                                                    style={
+                                                        styles.countItem
+                                                    }
+                                                >
+                                                    <Ionicons
+                                                        name="document-text-outline"
+                                                        size={
+                                                            14
+                                                        }
+                                                        color={
+                                                            theme.colors.primary
+                                                        }
+                                                    />
+
+                                                    <Text
+                                                        style={[
+                                                            styles.countText,
+                                                            {
+                                                                color:
+                                                                    theme.colors.textSecondary
+                                                            }
+                                                        ]}
+                                                    >
+                                                        {
+                                                            livro.totalObservacoes
+                                                        }{' '}
+                                                        observações
+                                                    </Text>
+                                                </View>
+                                            </View>
                                         </View>
 
-                                        <View style={styles.counts}>
-                                            <View style={styles.countItem}>
-                                                <Ionicons name="bookmark-outline" size={14} color={theme.colors.primary} />
-
-                                                <Text style={[styles.countText, { color: theme.colors.textSecondary }]}>
-                                                    {livro.totalTrechos} trechos
-                                                </Text>
-                                            </View>
-
-                                            <View style={styles.countItem}>
-                                                <Ionicons name="document-text-outline" size={14} color={theme.colors.primary} />
-
-                                                <Text style={[styles.countText, { color: theme.colors.textSecondary }]}>
-                                                    {livro.totalObservacoes} observações
-                                                </Text>
-                                            </View>
-                                        </View>
-                                    </View>
-
-                                    <Ionicons name="chevron-forward" size={21} color={theme.colors.textSecondary} />
-                                </Pressable>
-                            ))}
+                                        <Ionicons
+                                            name="chevron-forward"
+                                            size={21}
+                                            color={
+                                                theme.colors.textSecondary
+                                            }
+                                        />
+                                    </Pressable>
+                                )
+                            )}
                         </View>
                     ) : livros.length === 0 ? (
                         <View
                             style={[
                                 styles.empty,
                                 {
-                                    backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
+                                    backgroundColor:
+                                        theme.colors.surface,
+                                    borderColor:
+                                        theme.colors.outline
                                 }
                             ]}
                         >
-                            <View style={[styles.emptyIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                                <Ionicons name="books-outline" size={31} color={theme.colors.primary} />
+                            <View
+                                style={[
+                                    styles.emptyIcon,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.surfaceVariant
+                                    }
+                                ]}
+                            >
+                                <Ionicons
+                                    name="books-outline"
+                                    size={31}
+                                    color={
+                                        theme.colors.primary
+                                    }
+                                />
                             </View>
 
-                            <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.emptyTitle,
+                                    {
+                                        color:
+                                            theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Sua biblioteca está vazia
                             </Text>
 
-                            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                            <Text
+                                style={[
+                                    styles.emptyText,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
                                 Adicione um livro para começar seu caderno de leitura.
                             </Text>
 
                             <Button
                                 mode="contained"
-                                onPress={() => navigation.navigate('AdicionarLivro')}
-                                style={styles.emptyButton}
+                                onPress={() =>
+                                    navigation.navigate(
+                                        'AdicionarLivro'
+                                    )
+                                }
+                                style={
+                                    styles.emptyButton
+                                }
                             >
                                 Adicionar livro
                             </Button>
                         </View>
                     ) : (
-                        <View style={styles.noResult}>
-                            <Ionicons name="search-outline" size={32} color={theme.colors.textSecondary} />
+                        <View
+                            style={
+                                styles.noResult
+                            }
+                        >
+                            <Ionicons
+                                name="search-outline"
+                                size={32}
+                                color={
+                                    theme.colors.textSecondary
+                                }
+                            />
 
-                            <Text style={[styles.noResultText, { color: theme.colors.textSecondary }]}>
+                            <Text
+                                style={[
+                                    styles.noResultText,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
                                 Nenhum livro encontrado.
                             </Text>
                         </View>
@@ -273,21 +620,40 @@ export default function CadernoLeituraScreen({ navigation }) {
             <Portal>
                 <Dialog
                     visible={Boolean(erro)}
-                    onDismiss={() => setErro('')}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    onDismiss={() =>
+                        setErro('')
+                    }
+                    style={{
+                        backgroundColor:
+                            theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
+                    <Dialog.Title
+                        style={{
+                            color:
+                                theme.colors.text
+                        }}
+                    >
                         Não foi possível carregar o caderno
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text
+                            style={{
+                                color:
+                                    theme.colors.textSecondary
+                            }}
+                        >
                             {erro}
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
-                        <Button onPress={() => setErro('')}>
+                        <Button
+                            onPress={() =>
+                                setErro('')
+                            }
+                        >
                             OK
                         </Button>
                     </Dialog.Actions>
@@ -431,9 +797,20 @@ const styles = StyleSheet.create({
         fontWeight: '700'
     },
 
+    ratingMini: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4
+    },
+
     stars: {
         flexDirection: 'row',
         gap: 1
+    },
+
+    ratingMiniText: {
+        fontSize: 9,
+        fontWeight: '700'
     },
 
     counts: {

@@ -67,6 +67,8 @@ async function buscarLivroBiblioteca(usuarioId, livroId) {
             b.status,
             b.pagina_atual,
             b.nota,
+            b.data_inicio,
+            b.data_fim,
             l.titulo,
             l.autor,
             l.isbn,
@@ -238,4 +240,88 @@ async function atualizarNota(usuarioId, livroId, nota) {
     return true;
 }
 
-module.exports = { listarCaderno, listarPorLivro, criar, atualizar, excluir, atualizarNota };
+async function atualizarStatus(usuarioId, livroId, status) {
+    const livro = await buscarLivroBiblioteca(usuarioId, livroId);
+
+    if (!livro) return false;
+
+    if (status === 'lido') {
+        await pool.query(
+            `UPDATE biblioteca b
+             INNER JOIN livros l ON l.id = b.livro_id
+             SET
+                b.status = 'lido',
+                b.data_inicio = COALESCE(b.data_inicio, CURDATE()),
+                b.data_fim = CURDATE(),
+                b.pagina_atual = CASE
+                    WHEN COALESCE(l.total_paginas, 0) > 0
+                    THEN l.total_paginas
+                    ELSE b.pagina_atual
+                END
+             WHERE b.usuario_id = ?
+             AND b.livro_id = ?`,
+            [usuarioId, livroId]
+        );
+
+        return true;
+    }
+
+    if (status === 'lendo') {
+        await pool.query(
+            `UPDATE biblioteca
+             SET
+                status = 'lendo',
+                data_inicio = COALESCE(data_inicio, CURDATE()),
+                data_fim = NULL
+             WHERE usuario_id = ?
+             AND livro_id = ?`,
+            [usuarioId, livroId]
+        );
+
+        return true;
+    }
+
+    if (status === 'quero_ler') {
+        await pool.query(
+            `UPDATE biblioteca
+             SET
+                status = 'quero_ler',
+                data_inicio = NULL,
+                data_fim = NULL
+             WHERE usuario_id = ?
+             AND livro_id = ?`,
+            [usuarioId, livroId]
+        );
+
+        return true;
+    }
+
+    if (status === 'pausado') {
+        await pool.query(
+            `UPDATE biblioteca
+             SET
+                status = 'pausado',
+                data_inicio = COALESCE(data_inicio, CURDATE()),
+                data_fim = NULL
+             WHERE usuario_id = ?
+             AND livro_id = ?`,
+            [usuarioId, livroId]
+        );
+
+        return true;
+    }
+
+    await pool.query(
+        `UPDATE biblioteca
+         SET
+            status = 'abandonado',
+            data_fim = NULL
+         WHERE usuario_id = ?
+         AND livro_id = ?`,
+        [usuarioId, livroId]
+    );
+
+    return true;
+}
+
+module.exports = { listarCaderno, listarPorLivro, criar, atualizar, excluir, atualizarNota, atualizarStatus };

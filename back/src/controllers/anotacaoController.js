@@ -264,11 +264,18 @@ async function atualizarNota(req, res) {
         ) {
             nota = Number(valorRecebido);
 
-            if (!Number.isInteger(nota) || nota < 1 || nota > 5) {
+            if (
+                !Number.isFinite(nota) ||
+                nota < 0 ||
+                nota > 5 ||
+                !Number.isInteger(nota * 2)
+            ) {
                 return res.status(400).json({
-                    mensagem: 'A nota deve estar entre 1 e 5.'
+                    mensagem: 'A nota deve estar entre 0 e 5, de 0,5 em 0,5.'
                 });
             }
+
+            nota = Math.round(nota * 2) / 2;
         }
 
         const atualizado = await AnotacaoModel.atualizarNota(
@@ -285,9 +292,9 @@ async function atualizarNota(req, res) {
 
         return res.json({
             nota,
-            mensagem: nota
-                ? 'Nota atualizada.'
-                : 'Nota removida.'
+            mensagem: nota === null
+                ? 'Nota removida.'
+                : 'Nota atualizada.'
         });
     } catch (error) {
         console.error('Erro ao atualizar nota:', error);
@@ -298,4 +305,54 @@ async function atualizarNota(req, res) {
     }
 }
 
-module.exports = { listarCaderno, listarPorLivro, criar, atualizar, excluir, atualizarNota };
+async function atualizarStatus(req, res) {
+    try {
+        const livroId = Number(req.params.livroId);
+        const status = String(req.body?.status || '').trim();
+
+        const statusPermitidos = [
+            'quero_ler',
+            'lendo',
+            'pausado',
+            'lido',
+            'abandonado'
+        ];
+
+        if (!Number.isInteger(livroId) || livroId <= 0) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        if (!statusPermitidos.includes(status)) {
+            return res.status(400).json({
+                mensagem: 'Status de leitura inválido.'
+            });
+        }
+
+        const atualizado = await AnotacaoModel.atualizarStatus(
+            req.usuarioId,
+            livroId,
+            status
+        );
+
+        if (!atualizado) {
+            return res.status(404).json({
+                mensagem: 'Esse livro não está na sua biblioteca.'
+            });
+        }
+
+        return res.json({
+            status,
+            mensagem: 'Status atualizado.'
+        });
+    } catch (error) {
+        console.error('Erro ao atualizar status:', error);
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível atualizar o status do livro.'
+        });
+    }
+}
+
+module.exports = { listarCaderno, listarPorLivro, criar, atualizar, excluir, atualizarNota, atualizarStatus };

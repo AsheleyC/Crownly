@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,14 @@ const filtros = [
     { id: 'observacao', label: 'Observações' }
 ];
 
+const statusLeitura = [
+    { id: 'quero_ler', label: 'Quero ler' },
+    { id: 'lendo', label: 'Lendo' },
+    { id: 'pausado', label: 'Pausado' },
+    { id: 'lido', label: 'Lido' },
+    { id: 'abandonado', label: 'Abandonado' }
+];
+
 export default function CadernoLivroScreen({ route, navigation }) {
     const theme = useTheme();
     const { token } = useAuth();
@@ -24,7 +32,6 @@ export default function CadernoLivroScreen({ route, navigation }) {
     const [anotacoes, setAnotacoes] = useState([]);
     const [filtro, setFiltro] = useState('todos');
     const [carregando, setCarregando] = useState(true);
-    const [salvando, setSalvando] = useState(false);
     const [erro, setErro] = useState('');
 
     const [modalRegistro, setModalRegistro] = useState(false);
@@ -33,7 +40,57 @@ export default function CadernoLivroScreen({ route, navigation }) {
     const [texto, setTexto] = useState('');
     const [pagina, setPagina] = useState('');
 
+    const [salvandoRegistro, setSalvandoRegistro] = useState(false);
+    const [salvandoNota, setSalvandoNota] = useState(false);
+    const [salvandoStatus, setSalvandoStatus] = useState(false);
+    const [excluindo, setExcluindo] = useState(false);
     const [registroExcluir, setRegistroExcluir] = useState(null);
+
+    const sheetTranslateY = useRef(new Animated.Value(0)).current;
+
+    const panResponder = useMemo(
+        () =>
+            PanResponder.create({
+                onMoveShouldSetPanResponder: (_, gesture) => {
+                    return !salvandoRegistro && gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
+                },
+
+                onPanResponderMove: (_, gesture) => {
+                    if (gesture.dy > 0) {
+                        sheetTranslateY.setValue(gesture.dy);
+                    }
+                },
+
+                onPanResponderRelease: (_, gesture) => {
+                    if (gesture.dy > 110 || gesture.vy > 1.1) {
+                        Animated.timing(sheetTranslateY, {
+                            toValue: 650,
+                            duration: 190,
+                            useNativeDriver: true
+                        }).start(() => {
+                            fecharModal(true);
+                        });
+
+                        return;
+                    }
+
+                    Animated.spring(sheetTranslateY, {
+                        toValue: 0,
+                        useNativeDriver: true,
+                        tension: 75,
+                        friction: 10
+                    }).start();
+                },
+
+                onPanResponderTerminate: () => {
+                    Animated.spring(sheetTranslateY, {
+                        toValue: 0,
+                        useNativeDriver: true
+                    }).start();
+                }
+            }),
+        [salvandoRegistro, sheetTranslateY]
+    );
 
     useFocusEffect(
         useCallback(() => {
@@ -57,22 +114,22 @@ export default function CadernoLivroScreen({ route, navigation }) {
             setLivro(dados.livro);
             setAnotacoes(dados.anotacoes || []);
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível carregar o caderno deste livro.'
-            );
+            setErro(error?.message || 'Não foi possível carregar o caderno deste livro.');
         } finally {
             setCarregando(false);
         }
     }
 
     const anotacoesFiltradas = useMemo(() => {
-        if (filtro === 'todos') return anotacoes;
+        if (filtro === 'todos') {
+            return anotacoes;
+        }
 
         return anotacoes.filter(item => item.tipo === filtro);
     }, [anotacoes, filtro]);
 
     function abrirNovo(tipoInicial = 'trecho') {
+        sheetTranslateY.setValue(0);
         setRegistroEditando(null);
         setTipo(tipoInicial);
         setTexto('');
@@ -81,26 +138,29 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     function abrirEdicao(registro) {
+        sheetTranslateY.setValue(0);
         setRegistroEditando(registro);
         setTipo(registro.tipo);
         setTexto(registro.texto);
         setPagina(
-            registro.pagina === null ||
-                registro.pagina === undefined
+            registro.pagina === null || registro.pagina === undefined
                 ? ''
                 : String(registro.pagina)
         );
         setModalRegistro(true);
     }
 
-    function fecharModal() {
-        if (salvando) return;
+    function fecharModal(forcar = false) {
+        if (salvandoRegistro && !forcar) {
+            return;
+        }
 
         setModalRegistro(false);
         setRegistroEditando(null);
         setTexto('');
         setPagina('');
         setTipo('trecho');
+        sheetTranslateY.setValue(0);
     }
 
     async function salvarRegistro() {
@@ -110,7 +170,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
         }
 
         try {
-            setSalvando(true);
+            setSalvandoRegistro(true);
             setErro('');
 
             const corpo = {
@@ -137,15 +197,12 @@ export default function CadernoLivroScreen({ route, navigation }) {
                 });
             }
 
-            fecharModal();
+            fecharModal(true);
             await carregar();
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível salvar o registro.'
-            );
+            setErro(error?.message || 'Não foi possível salvar o registro.');
         } finally {
-            setSalvando(false);
+            setSalvandoRegistro(false);
         }
     }
 
@@ -153,7 +210,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
         if (!registroExcluir) return;
 
         try {
-            setSalvando(true);
+            setExcluindo(true);
             setErro('');
 
             await api(`/anotacoes/${registroExcluir.id}`, {
@@ -166,20 +223,19 @@ export default function CadernoLivroScreen({ route, navigation }) {
             setRegistroExcluir(null);
             await carregar();
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível excluir o registro.'
-            );
+            setErro(error?.message || 'Não foi possível excluir o registro.');
         } finally {
-            setSalvando(false);
+            setExcluindo(false);
         }
     }
 
     async function salvarNota(valor) {
-        if (!livro || salvando) return;
+        if (!livro || salvandoNota) {
+            return;
+        }
 
         try {
-            setSalvando(true);
+            setSalvandoNota(true);
             setErro('');
 
             await api(`/anotacoes/livro/${livroId}/nota`, {
@@ -197,12 +253,36 @@ export default function CadernoLivroScreen({ route, navigation }) {
                 nota: valor
             }));
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível atualizar sua nota.'
-            );
+            setErro(error?.message || 'Não foi possível atualizar sua nota.');
         } finally {
-            setSalvando(false);
+            setSalvandoNota(false);
+        }
+    }
+
+    async function salvarStatus(valor) {
+        if (!livro || salvandoStatus || livro.status === valor) {
+            return;
+        }
+
+        try {
+            setSalvandoStatus(true);
+            setErro('');
+
+            await api(`/anotacoes/livro/${livroId}/status`, {
+                method: 'PUT',
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    status: valor
+                })
+            });
+
+            await carregar();
+        } catch (error) {
+            setErro(error?.message || 'Não foi possível atualizar o status do livro.');
+        } finally {
+            setSalvandoStatus(false);
         }
     }
 
@@ -211,13 +291,65 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
         const data = new Date(valor);
 
-        if (Number.isNaN(data.getTime())) return '';
+        if (Number.isNaN(data.getTime())) {
+            return '';
+        }
 
         return data.toLocaleDateString('pt-BR', {
             day: '2-digit',
             month: 'short',
             year: 'numeric'
         });
+    }
+
+    function formatarNota(valor) {
+        if (valor === null || valor === undefined) {
+            return 'Sem avaliação';
+        }
+
+        return String(Number(valor)).replace('.', ',');
+    }
+
+    function iconeEstrela(posicao) {
+        const nota = Number(livro?.nota);
+
+        if (livro?.nota === null || livro?.nota === undefined) {
+            return 'star-outline';
+        }
+
+        if (nota >= posicao) {
+            return 'star';
+        }
+
+        if (nota >= posicao - 0.5) {
+            return 'star-half';
+        }
+
+        return 'star-outline';
+    }
+
+    function EstrelaAvaliacao({ posicao }) {
+        return (
+            <View style={styles.starTouch}>
+                <Ionicons
+                    name={iconeEstrela(posicao)}
+                    size={32}
+                    color={theme.colors.secondary}
+                />
+
+                <Pressable
+                    disabled={salvandoNota}
+                    onPress={() => salvarNota(posicao - 0.5)}
+                    style={styles.starLeft}
+                />
+
+                <Pressable
+                    disabled={salvandoNota}
+                    onPress={() => salvarNota(posicao)}
+                    style={styles.starRight}
+                />
+            </View>
+        );
     }
 
     function RegistroCard({ registro }) {
@@ -238,17 +370,12 @@ export default function CadernoLivroScreen({ route, navigation }) {
                         style={[
                             styles.recordType,
                             {
-                                backgroundColor:
-                                    theme.colors.surfaceVariant
+                                backgroundColor: theme.colors.surfaceVariant
                             }
                         ]}
                     >
                         <Ionicons
-                            name={
-                                trecho
-                                    ? 'bookmark-outline'
-                                    : 'document-text-outline'
-                            }
+                            name={trecho ? 'bookmark-outline' : 'document-text-outline'}
                             size={16}
                             color={theme.colors.primary}
                         />
@@ -285,9 +412,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
                 <Text
                     style={[
-                        trecho
-                            ? styles.quoteText
-                            : styles.noteText,
+                        trecho ? styles.quoteText : styles.noteText,
                         {
                             color: theme.colors.text
                         }
@@ -323,15 +448,35 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
     if (carregando && !livro) {
         return (
-            <SafeAreaView style={[styles.loadingScreen, { backgroundColor: theme.colors.background }]}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
+            <SafeAreaView
+                style={[
+                    styles.loadingScreen,
+                    {
+                        backgroundColor: theme.colors.background
+                    }
+                ]}
+            >
+                <ActivityIndicator
+                    size="large"
+                    color={theme.colors.primary}
+                />
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor: theme.colors.background
+                }
+            ]}
+        >
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.content}
+            >
                 <View style={styles.header}>
                     <Pressable
                         onPress={() => navigation.goBack()}
@@ -343,10 +488,22 @@ export default function CadernoLivroScreen({ route, navigation }) {
                             }
                         ]}
                     >
-                        <Ionicons name="chevron-back" size={27} color={theme.colors.text} />
+                        <Ionicons
+                            name="chevron-back"
+                            size={27}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
 
-                    <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
+                    <Text
+                        variant="headlineSmall"
+                        style={[
+                            styles.title,
+                            {
+                                color: theme.colors.text
+                            }
+                        ]}
+                    >
                         Caderno
                     </Text>
 
@@ -360,7 +517,11 @@ export default function CadernoLivroScreen({ route, navigation }) {
                             }
                         ]}
                     >
-                        <Ionicons name="add" size={27} color={theme.colors.onPrimary} />
+                        <Ionicons
+                            name="add"
+                            size={27}
+                            color={theme.colors.onPrimary}
+                        />
                     </Pressable>
                 </View>
 
@@ -384,19 +545,120 @@ export default function CadernoLivroScreen({ route, navigation }) {
                             />
 
                             <View style={styles.bookInfo}>
-                                <Text numberOfLines={3} style={[styles.bookTitle, { color: theme.colors.text }]}>
+                                <Text
+                                    numberOfLines={3}
+                                    style={[
+                                        styles.bookTitle,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     {livro.titulo}
                                 </Text>
 
-                                <Text style={[styles.bookAuthor, { color: theme.colors.textSecondary }]}>
+                                <Text
+                                    style={[
+                                        styles.bookAuthor,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
                                     {livro.autor || 'Autor não informado'}
                                 </Text>
 
                                 {!!livro.totalPaginas && (
-                                    <Text style={[styles.bookProgress, { color: theme.colors.textSecondary }]}>
+                                    <Text
+                                        style={[
+                                            styles.bookProgress,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
                                         Página {livro.paginaAtual} de {livro.totalPaginas}
                                     </Text>
                                 )}
+                            </View>
+                        </View>
+
+                        <View
+                            style={[
+                                styles.statusCard,
+                                {
+                                    backgroundColor: theme.colors.surface,
+                                    borderColor: theme.colors.outline
+                                }
+                            ]}
+                        >
+                            <View style={styles.statusHeader}>
+                                <View>
+                                    <Text
+                                        style={[
+                                            styles.statusTitle,
+                                            {
+                                                color: theme.colors.text
+                                            }
+                                        ]}
+                                    >
+                                        Status de leitura
+                                    </Text>
+
+                                    <Text
+                                        style={[
+                                            styles.statusDescription,
+                                            {
+                                                color: theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
+                                        Altere manualmente quando quiser.
+                                    </Text>
+                                </View>
+
+                                {salvandoStatus && (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color={theme.colors.primary}
+                                    />
+                                )}
+                            </View>
+
+                            <View style={styles.statusOptions}>
+                                {statusLeitura.map(item => {
+                                    const ativo = livro.status === item.id;
+
+                                    return (
+                                        <Pressable
+                                            key={item.id}
+                                            disabled={salvandoStatus}
+                                            onPress={() => salvarStatus(item.id)}
+                                            style={[
+                                                styles.statusButton,
+                                                {
+                                                    backgroundColor: ativo
+                                                        ? theme.colors.primary
+                                                        : theme.colors.surfaceVariant,
+                                                    opacity: salvandoStatus ? 0.65 : 1
+                                                }
+                                            ]}
+                                        >
+                                            <Text
+                                                style={[
+                                                    styles.statusButtonText,
+                                                    {
+                                                        color: ativo
+                                                            ? theme.colors.onPrimary
+                                                            : theme.colors.textSecondary
+                                                    }
+                                                ]}
+                                            >
+                                                {item.label}
+                                            </Text>
+                                        </Pressable>
+                                    );
+                                })}
                             </View>
                         </View>
 
@@ -410,44 +672,76 @@ export default function CadernoLivroScreen({ route, navigation }) {
                             ]}
                         >
                             <View>
-                                <Text style={[styles.ratingTitle, { color: theme.colors.text }]}>
+                                <Text
+                                    style={[
+                                        styles.ratingTitle,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     Sua nota
                                 </Text>
 
-                                <Text style={[styles.ratingDescription, { color: theme.colors.textSecondary }]}>
-                                    Como está sendo sua experiência com este livro?
+                                <Text
+                                    style={[
+                                        styles.ratingDescription,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
+                                    Toque na metade esquerda ou direita de cada estrela.
                                 </Text>
                             </View>
 
                             <View style={styles.ratingArea}>
                                 <View style={styles.stars}>
-                                    {Array.from({ length: 5 }, (_, index) => {
-                                        const valor = index + 1;
-                                        const selecionada = valor <= Number(livro.nota || 0);
+                                    {Array.from({ length: 5 }, (_, index) => (
+                                        <EstrelaAvaliacao
+                                            key={index}
+                                            posicao={index + 1}
+                                        />
+                                    ))}
+                                </View>
 
-                                        return (
-                                            <Pressable
-                                                key={valor}
-                                                onPress={() => salvarNota(valor)}
-                                                hitSlop={5}
-                                            >
-                                                <Ionicons
-                                                    name={selecionada ? 'star' : 'star-outline'}
-                                                    size={31}
-                                                    color={theme.colors.secondary}
-                                                />
-                                            </Pressable>
-                                        );
-                                    })}
+                                <View style={styles.ratingInfo}>
+                                    <Text
+                                        style={[
+                                            styles.ratingValue,
+                                            {
+                                                color: theme.colors.text
+                                            }
+                                        ]}
+                                    >
+                                        {livro.nota === null
+                                            ? 'Sem avaliação'
+                                            : `${formatarNota(livro.nota)} / 5`}
+                                    </Text>
+
+                                    {salvandoNota && (
+                                        <ActivityIndicator
+                                            size="small"
+                                            color={theme.colors.primary}
+                                        />
+                                    )}
                                 </View>
 
                                 {livro.nota !== null && (
                                     <Pressable
+                                        disabled={salvandoNota}
                                         onPress={() => salvarNota(null)}
                                         style={styles.removeRating}
                                     >
-                                        <Text style={[styles.removeRatingText, { color: theme.colors.textSecondary }]}>
-                                            Remover nota
+                                        <Text
+                                            style={[
+                                                styles.removeRatingText,
+                                                {
+                                                    color: theme.colors.textSecondary
+                                                }
+                                            ]}
+                                        >
+                                            Remover avaliação
                                         </Text>
                                     </Pressable>
                                 )}
@@ -455,7 +749,14 @@ export default function CadernoLivroScreen({ route, navigation }) {
                         </View>
 
                         <View style={styles.sectionHeader}>
-                            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.sectionTitle,
+                                    {
+                                        color: theme.colors.text
+                                    }
+                                ]}
+                            >
                                 Seus registros
                             </Text>
 
@@ -526,7 +827,14 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                     }
                                 ]}
                             >
-                                <View style={[styles.emptyIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                <View
+                                    style={[
+                                        styles.emptyIcon,
+                                        {
+                                            backgroundColor: theme.colors.surfaceVariant
+                                        }
+                                    ]}
+                                >
                                     <Ionicons
                                         name={
                                             filtro === 'trecho'
@@ -540,11 +848,25 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                     />
                                 </View>
 
-                                <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
+                                <Text
+                                    style={[
+                                        styles.emptyTitle,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     Nenhum registro ainda
                                 </Text>
 
-                                <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                                <Text
+                                    style={[
+                                        styles.emptyText,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
                                     Salve um trecho que gostou ou escreva uma observação sobre sua leitura.
                                 </Text>
 
@@ -570,50 +892,73 @@ export default function CadernoLivroScreen({ route, navigation }) {
             <Modal
                 transparent
                 visible={modalRegistro}
-                animationType="slide"
-                onRequestClose={fecharModal}
+                animationType="fade"
+                onRequestClose={() => fecharModal()}
             >
                 <View style={styles.modalRoot}>
                     <Pressable
                         style={styles.modalOverlay}
-                        onPress={fecharModal}
+                        onPress={() => fecharModal()}
                     />
 
                     <KeyboardAvoidingView
                         style={styles.modalKeyboard}
                         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     >
-                        <View
+                        <Animated.View
                             style={[
                                 styles.bottomSheet,
                                 {
-                                    backgroundColor:
-                                        theme.colors.background
+                                    backgroundColor: theme.colors.background,
+                                    transform: [
+                                        {
+                                            translateY: sheetTranslateY
+                                        }
+                                    ]
                                 }
                             ]}
                         >
                             <View
-                                style={[
-                                    styles.handle,
-                                    {
-                                        backgroundColor:
-                                            theme.colors.outline
-                                    }
-                                ]}
-                            />
+                                style={styles.dragArea}
+                                {...panResponder.panHandlers}
+                            >
+                                <View
+                                    style={[
+                                        styles.handle,
+                                        {
+                                            backgroundColor: theme.colors.outline
+                                        }
+                                    ]}
+                                />
+                            </View>
 
                             <ScrollView
                                 showsVerticalScrollIndicator={false}
                                 keyboardShouldPersistTaps="handled"
                                 keyboardDismissMode="on-drag"
                             >
-                                <Text variant="titleLarge" style={[styles.modalTitle, { color: theme.colors.text }]}>
+                                <Text
+                                    variant="titleLarge"
+                                    style={[
+                                        styles.modalTitle,
+                                        {
+                                            color: theme.colors.text
+                                        }
+                                    ]}
+                                >
                                     {registroEditando
                                         ? 'Editar registro'
                                         : 'Novo registro'}
                                 </Text>
 
-                                <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+                                <Text
+                                    style={[
+                                        styles.modalDescription,
+                                        {
+                                            color: theme.colors.textSecondary
+                                        }
+                                    ]}
+                                >
                                     Registre algo que chamou sua atenção durante a leitura.
                                 </Text>
 
@@ -623,10 +968,9 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                         style={[
                                             styles.typeButton,
                                             {
-                                                backgroundColor:
-                                                    tipo === 'trecho'
-                                                        ? theme.colors.primary
-                                                        : theme.colors.surfaceVariant
+                                                backgroundColor: tipo === 'trecho'
+                                                    ? theme.colors.primary
+                                                    : theme.colors.surfaceVariant
                                             }
                                         ]}
                                     >
@@ -644,10 +988,9 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                             style={[
                                                 styles.typeText,
                                                 {
-                                                    color:
-                                                        tipo === 'trecho'
-                                                            ? theme.colors.onPrimary
-                                                            : theme.colors.textSecondary
+                                                    color: tipo === 'trecho'
+                                                        ? theme.colors.onPrimary
+                                                        : theme.colors.textSecondary
                                                 }
                                             ]}
                                         >
@@ -660,10 +1003,9 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                         style={[
                                             styles.typeButton,
                                             {
-                                                backgroundColor:
-                                                    tipo === 'observacao'
-                                                        ? theme.colors.primary
-                                                        : theme.colors.surfaceVariant
+                                                backgroundColor: tipo === 'observacao'
+                                                    ? theme.colors.primary
+                                                    : theme.colors.surfaceVariant
                                             }
                                         ]}
                                     >
@@ -681,10 +1023,9 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                             style={[
                                                 styles.typeText,
                                                 {
-                                                    color:
-                                                        tipo === 'observacao'
-                                                            ? theme.colors.onPrimary
-                                                            : theme.colors.textSecondary
+                                                    color: tipo === 'observacao'
+                                                        ? theme.colors.onPrimary
+                                                        : theme.colors.textSecondary
                                                 }
                                             ]}
                                         >
@@ -716,12 +1057,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                     label="Página"
                                     value={pagina}
                                     onChangeText={valor =>
-                                        setPagina(
-                                            valor.replace(
-                                                /[^0-9]/g,
-                                                ''
-                                            )
-                                        )
+                                        setPagina(valor.replace(/[^0-9]/g, ''))
                                     }
                                     placeholder="Opcional"
                                     icon="book-outline"
@@ -732,8 +1068,8 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                 <Button
                                     mode="contained"
                                     onPress={salvarRegistro}
-                                    loading={salvando}
-                                    disabled={salvando}
+                                    loading={salvandoRegistro}
+                                    disabled={salvandoRegistro}
                                     style={styles.saveButton}
                                     contentStyle={styles.saveButtonContent}
                                 >
@@ -742,7 +1078,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
                                         : 'Salvar registro'}
                                 </Button>
                             </ScrollView>
-                        </View>
+                        </Animated.View>
                     </KeyboardAvoidingView>
                 </View>
             </Modal>
@@ -751,33 +1087,43 @@ export default function CadernoLivroScreen({ route, navigation }) {
                 <Dialog
                     visible={Boolean(registroExcluir)}
                     onDismiss={() => {
-                        if (!salvando) {
+                        if (!excluindo) {
                             setRegistroExcluir(null);
                         }
                     }}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
                         Excluir registro?
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
                             Esse trecho ou observação será removido do seu caderno.
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
                         <Button
-                            disabled={salvando}
+                            disabled={excluindo}
                             onPress={() => setRegistroExcluir(null)}
                         >
                             Cancelar
                         </Button>
 
                         <Button
-                            loading={salvando}
-                            disabled={salvando}
+                            loading={excluindo}
+                            disabled={excluindo}
                             textColor={theme.colors.error}
                             onPress={excluirRegistro}
                         >
@@ -789,14 +1135,24 @@ export default function CadernoLivroScreen({ route, navigation }) {
                 <Dialog
                     visible={Boolean(erro)}
                     onDismiss={() => setErro('')}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
+                    <Dialog.Title
+                        style={{
+                            color: theme.colors.text
+                        }}
+                    >
                         Não foi possível concluir
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
                             {erro}
                         </Text>
                     </Dialog.Content>
@@ -885,6 +1241,49 @@ const styles = StyleSheet.create({
         marginTop: 13
     },
 
+    statusCard: {
+        borderWidth: 1,
+        borderRadius: 24,
+        padding: 18,
+        marginTop: 14
+    },
+
+    statusHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between'
+    },
+
+    statusTitle: {
+        fontSize: 17,
+        fontWeight: '700'
+    },
+
+    statusDescription: {
+        fontSize: 11,
+        marginTop: 4
+    },
+
+    statusOptions: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+        marginTop: 16
+    },
+
+    statusButton: {
+        minHeight: 36,
+        borderRadius: 18,
+        paddingHorizontal: 13,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    statusButtonText: {
+        fontSize: 10,
+        fontWeight: '700'
+    },
+
     ratingCard: {
         borderWidth: 1,
         borderRadius: 24,
@@ -910,11 +1309,50 @@ const styles = StyleSheet.create({
 
     stars: {
         flexDirection: 'row',
-        gap: 9
+        gap: 5
+    },
+
+    starTouch: {
+        width: 36,
+        height: 36,
+        position: 'relative',
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    starLeft: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        width: '50%'
+    },
+
+    starRight: {
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        right: 0,
+        width: '50%'
+    },
+
+    ratingInfo: {
+        minHeight: 28,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 10
+    },
+
+    ratingValue: {
+        fontSize: 12,
+        fontWeight: '700'
     },
 
     removeRating: {
-        marginTop: 12
+        minHeight: 30,
+        justifyContent: 'center',
+        marginTop: 5
     },
 
     removeRatingText: {
@@ -1079,6 +1517,7 @@ const styles = StyleSheet.create({
     },
 
     modalKeyboard: {
+        flex: 1,
         justifyContent: 'flex-end'
     },
 
@@ -1087,16 +1526,19 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
         paddingHorizontal: 22,
-        paddingTop: 11,
         paddingBottom: 30
+    },
+
+    dragArea: {
+        height: 34,
+        alignItems: 'center',
+        justifyContent: 'center'
     },
 
     handle: {
         width: 42,
         height: 5,
-        borderRadius: 5,
-        alignSelf: 'center',
-        marginBottom: 20
+        borderRadius: 5
     },
 
     modalTitle: {
