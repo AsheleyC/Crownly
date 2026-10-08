@@ -4,40 +4,40 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 
+function ItemConfiguracao({ icon, titulo, descricao, onPress, theme }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.item,
+                {
+                    backgroundColor: theme.colors.surface,
+                    borderColor: theme.colors.outline,
+                    opacity: pressed ? 0.7 : 1
+                }
+            ]}
+        >
+            <View style={[styles.itemIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                <Ionicons name={icon} size={23} color={theme.colors.primary} />
+            </View>
+
+            <View style={styles.itemText}>
+                <Text style={[styles.itemTitle, { color: theme.colors.text }]}>
+                    {titulo}
+                </Text>
+
+                <Text style={[styles.itemDescription, { color: theme.colors.textSecondary }]}>
+                    {descricao}
+                </Text>
+            </View>
+
+            <Ionicons name="chevron-forward" size={22} color={theme.colors.textSecondary} />
+        </Pressable>
+    );
+}
+
 export default function ConfiguracoesScreen({ navigation }) {
     const theme = useTheme();
-
-    function ItemConfiguracao({ icon, titulo, descricao, onPress }) {
-        return (
-            <Pressable
-                onPress={onPress}
-                style={({ pressed }) => [
-                    styles.item,
-                    {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outline,
-                        opacity: pressed ? 0.7 : 1
-                    }
-                ]}
-            >
-                <View style={[styles.itemIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
-                    <Ionicons name={icon} size={23} color={theme.colors.primary} />
-                </View>
-
-                <View style={styles.itemText}>
-                    <Text style={[styles.itemTitle, { color: theme.colors.text }]}>
-                        {titulo}
-                    </Text>
-
-                    <Text style={[styles.itemDescription, { color: theme.colors.textSecondary }]}>
-                        {descricao}
-                    </Text>
-                </View>
-
-                <Ionicons name="chevron-forward" size={22} color={theme.colors.textSecondary} />
-            </Pressable>
-        );
-    }
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
@@ -72,6 +72,19 @@ export default function ConfiguracoesScreen({ navigation }) {
                     titulo="Conta"
                     descricao="Dados da conta, sessão e segurança"
                     onPress={() => navigation.navigate('ConfiguracoesConta')}
+                    theme={theme}
+                />
+
+                <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
+                    SUAS LEITURAS
+                </Text>
+
+                <ItemConfiguracao
+                    icon="book-outline"
+                    titulo="Preferências de leitura"
+                    descricao="Gêneros favoritos e recomendações"
+                    onPress={() => navigation.navigate('PreferenciasLeitura')}
+                    theme={theme}
                 />
 
                 <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary }]}>
@@ -83,6 +96,7 @@ export default function ConfiguracoesScreen({ navigation }) {
                     titulo="Aparência"
                     descricao="Tema claro ou escuro"
                     onPress={() => navigation.navigate('Aparencia')}
+                    theme={theme}
                 />
             </ScrollView>
         </SafeAreaView>

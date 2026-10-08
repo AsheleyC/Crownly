@@ -19,7 +19,8 @@ function usuarioSeguro(usuario, req) {
         username: usuario.username,
         email: usuario.email,
         foto_url: fotoPublica(req, usuario.foto_url),
-        tema: usuario.tema || 'light'
+        tema: usuario.tema || 'light',
+        onboarding_concluido: Boolean(usuario.onboarding_concluido)
     };
 }
 

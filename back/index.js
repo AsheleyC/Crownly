@@ -1,3 +1,4 @@
+
 require('dotenv').config();
 
 const ip = require('ip');
@@ -15,6 +16,7 @@ const insightRoutes = require('./src/routes/insightRoutes');
 const conquistaRoutes = require('./src/routes/conquistaRoutes');
 const anotacaoRoutes = require('./src/routes/anotacaoRoutes');
 const homeRoutes = require('./src/routes/homeRoutes');
+const preferenciasRoutes = require('./src/routes/preferenciasRoutes');
 
 const app = express();
 
@@ -32,6 +34,7 @@ app.use('/insights', insightRoutes);
 app.use('/conquistas', conquistaRoutes);
 app.use('/anotacoes', anotacaoRoutes);
 app.use('/home', homeRoutes);
+app.use('/preferencias', preferenciasRoutes);
 
 app.get('/', (req, res) => {
     res.json({

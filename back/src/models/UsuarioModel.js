@@ -1,3 +1,4 @@
+
 const pool = require('../database/connection');
 
 async function buscarPorEmail(email) {
@@ -6,7 +7,7 @@ async function buscarPorEmail(email) {
     if (!valor) return null;
 
     const [usuarios] = await pool.query(
-        `SELECT id, nome, username, email, senha_hash, foto_url, tema, criado_em, atualizado_em
+        `SELECT id, nome, username, email, senha_hash, foto_url, tema, onboarding_concluido, criado_em, atualizado_em
          FROM usuarios
          WHERE LOWER(email) = LOWER(?)
          LIMIT 1`,
@@ -22,7 +23,7 @@ async function buscarPorUsername(username) {
     if (!valor) return null;
 
     const [usuarios] = await pool.query(
-        `SELECT id, nome, username, email, senha_hash, foto_url, tema, criado_em, atualizado_em
+        `SELECT id, nome, username, email, senha_hash, foto_url, tema, onboarding_concluido, criado_em, atualizado_em
          FROM usuarios
          WHERE LOWER(username) = LOWER(?)
          LIMIT 1`,
@@ -38,7 +39,7 @@ async function buscarPorEmailOuUsername(identificador) {
     if (!valor) return null;
 
     const [usuarios] = await pool.query(
-        `SELECT id, nome, username, email, senha_hash, foto_url, tema, criado_em, atualizado_em
+        `SELECT id, nome, username, email, senha_hash, foto_url, tema, onboarding_concluido, criado_em, atualizado_em
          FROM usuarios
          WHERE LOWER(email) = LOWER(?) OR LOWER(username) = LOWER(?)
          LIMIT 1`,
@@ -50,8 +51,8 @@ async function buscarPorEmailOuUsername(identificador) {
 
 async function criar({ nome, username, email, senha_hash }) {
     const [resultado] = await pool.query(
-        `INSERT INTO usuarios (nome, username, email, senha_hash)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT INTO usuarios (nome, username, email, senha_hash, onboarding_concluido)
+         VALUES (?, ?, ?, ?, 0)`,
         [nome, username, email, senha_hash]
     );
 
@@ -60,7 +61,7 @@ async function criar({ nome, username, email, senha_hash }) {
 
 async function buscarPorId(id) {
     const [usuarios] = await pool.query(
-        `SELECT id, nome, username, email, foto_url, tema, criado_em, atualizado_em
+        `SELECT id, nome, username, email, foto_url, tema, onboarding_concluido, criado_em, atualizado_em
          FROM usuarios
          WHERE id = ?
          LIMIT 1`,
@@ -72,7 +73,7 @@ async function buscarPorId(id) {
 
 async function buscarPorIdComSenha(id) {
     const [usuarios] = await pool.query(
-        `SELECT id, nome, username, email, senha_hash, foto_url, tema, criado_em, atualizado_em
+        `SELECT id, nome, username, email, senha_hash, foto_url, tema, onboarding_concluido, criado_em, atualizado_em
          FROM usuarios
          WHERE id = ?
          LIMIT 1`,

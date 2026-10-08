@@ -4,6 +4,7 @@ import { useTheme } from 'react-native-paper';
 import { useAuth } from '../contexts/AuthContext';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
+import BoasVindasScreen from '../screens/BoasVindasScreen';
 
 export default function AppNavigator() {
     const theme = useTheme();
@@ -17,5 +18,13 @@ export default function AppNavigator() {
         );
     }
 
-    return usuario ? <MainNavigator /> : <AuthNavigator />;
+    if (!usuario) {
+        return <AuthNavigator />;
+    }
+
+    if (!usuario.onboarding_concluido) {
+        return <BoasVindasScreen />;
+    }
+
+    return <MainNavigator />;
 }

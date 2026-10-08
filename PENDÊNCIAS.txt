@@ -91,7 +91,7 @@ Crownly — Pendências atualizadas
     - Páginas.
     - Livro atual.
     - Insights rápidos.
-16. Widgets do celular
+16. Widgets do celular — FALTA TESTAR
     - Sequência.
     - Livro atual.
     - Meta diária.
