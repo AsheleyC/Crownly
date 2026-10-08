@@ -96,7 +96,7 @@ Crownly — Pendências atualizadas
     - Livro atual.
     - Meta diária.
     - Progresso.
-17. Configurações
+17. Configurações — CONCLUÍDO
     - Conta.
     - Tema.
     - Preferências de leitura.

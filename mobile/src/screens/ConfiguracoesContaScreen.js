@@ -461,6 +461,14 @@ export default function ConfiguracoesContaScreen({ navigation }) {
                         descricao="Encerrar a sessão neste dispositivo"
                         onPress={() => setDialogLogout(true)}
                     />
+
+                    <ItemConfiguracao
+                        icon="trash-outline"
+                        titulo="Excluir minha conta"
+                        descricao="Apagar permanentemente seus dados"
+                        onPress={() => navigation.navigate('ExcluirConta')}
+                    />
+
                 </ScrollView>
             </KeyboardAvoidingView>
 
