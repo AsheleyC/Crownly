@@ -16,7 +16,11 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "package": "com.anonymous.Crownly"
     },
     "plugins": [
       [
@@ -25,6 +29,26 @@
           "cameraPermission": "Permitir que o Crownly use a câmera para escanear ISBNs.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "CrownlyWidget",
+              "label": "Crownly - Minha leitura",
+              "description": "Acompanhe sua sequência, livro atual, meta diária e progresso de leitura.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "maxResizeWidth": "500dp",
+              "maxResizeHeight": "600dp",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],
