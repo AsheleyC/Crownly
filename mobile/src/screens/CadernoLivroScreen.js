@@ -1,6 +1,9 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
+import BottomSheet, { BottomSheetBackdrop, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,6 +25,94 @@ const statusLeitura = [
     { id: 'lido', label: 'Lido' },
     { id: 'abandonado', label: 'Abandonado' }
 ];
+
+const LARGURA_ACOES = 132;
+
+function RegistroCardDeslizavel({ registro, theme, aberto, onAbrir, onFechar, onEditar, onExcluir, formatarData }) {
+    const swipeRef = useRef(null);
+    const trecho = registro.tipo === 'trecho';
+
+    useEffect(() => {
+        if (!aberto) {
+            swipeRef.current?.close();
+        }
+    }, [aberto]);
+
+    function editar() {
+        swipeRef.current?.close();
+        onFechar();
+        onEditar(registro);
+    }
+
+    function excluir() {
+        swipeRef.current?.close();
+        onFechar();
+        onExcluir(registro);
+    }
+
+    function renderAcoes() {
+        return (
+            <View style={[styles.swipeActions, { backgroundColor: theme.colors.surfaceVariant }]}>
+                <Pressable onPress={editar} style={styles.swipeAction}>
+                    <Ionicons name="pencil-outline" size={21} color={theme.colors.primary} />
+                    <Text style={[styles.swipeActionText, { color: theme.colors.primary }]}>Editar</Text>
+                </Pressable>
+
+                <View style={[styles.swipeDivider, { backgroundColor: theme.colors.outline }]} />
+
+                <Pressable onPress={excluir} style={styles.swipeAction}>
+                    <Ionicons name="trash-outline" size={21} color={theme.colors.error} />
+                    <Text style={[styles.swipeActionText, { color: theme.colors.error }]}>Excluir</Text>
+                </Pressable>
+            </View>
+        );
+    }
+
+    return (
+        <Swipeable
+            ref={swipeRef}
+            renderRightActions={renderAcoes}
+            rightThreshold={45}
+            friction={1.5}
+            overshootRight={false}
+            onSwipeableWillOpen={onAbrir}
+            onSwipeableClose={onFechar}
+            containerStyle={styles.swipeWrapper}
+        >
+            <View style={[styles.recordCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                <View style={styles.recordHeader}>
+                    <View style={[styles.recordType, { backgroundColor: theme.colors.surfaceVariant }]}>
+                        <Ionicons name={trecho ? 'bookmark-outline' : 'document-text-outline'} size={16} color={theme.colors.primary} />
+                        <Text style={[styles.recordTypeText, { color: theme.colors.primary }]}>
+                            {trecho ? 'Trecho' : 'Observação'}
+                        </Text>
+                    </View>
+
+                    <Ionicons name="chevron-back-outline" size={17} color={theme.colors.textSecondary} />
+                </View>
+
+                <Text style={[trecho ? styles.quoteText : styles.noteText, { color: theme.colors.text }]}>
+                    {trecho ? `“${registro.texto}”` : registro.texto}
+                </Text>
+
+                <View style={styles.recordFooter}>
+                    {registro.pagina !== null && registro.pagina !== undefined ? (
+                        <View style={styles.page}>
+                            <Ionicons name="book-outline" size={13} color={theme.colors.textSecondary} />
+                            <Text style={[styles.pageText, { color: theme.colors.textSecondary }]}>
+                                Página {registro.pagina}
+                            </Text>
+                        </View>
+                    ) : <View />}
+
+                    <Text style={[styles.dateText, { color: theme.colors.textSecondary }]}>
+                        {formatarData(registro.criadaEm)}
+                    </Text>
+                </View>
+            </View>
+        </Swipeable>
+    );
+}
 
 export default function CadernoLivroScreen({ route, navigation }) {
     const theme = useTheme();
@@ -45,58 +136,15 @@ export default function CadernoLivroScreen({ route, navigation }) {
     const [salvandoStatus, setSalvandoStatus] = useState(false);
     const [excluindo, setExcluindo] = useState(false);
     const [registroExcluir, setRegistroExcluir] = useState(null);
+    const [cardAbertoId, setCardAbertoId] = useState(null);
 
-    const sheetTranslateY = useRef(new Animated.Value(0)).current;
+    const bottomSheetRef = useRef(null);
+    const salvandoRegistroRef = useRef(false);
+    const snapPoints = useMemo(() => ['65%', '90%'], []);
 
-    const panResponder = useMemo(
-        () =>
-            PanResponder.create({
-                onMoveShouldSetPanResponder: (_, gesture) => {
-                    return !salvandoRegistro && gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx);
-                },
-
-                onPanResponderMove: (_, gesture) => {
-                    if (gesture.dy > 0) {
-                        sheetTranslateY.setValue(gesture.dy);
-                    }
-                },
-
-                onPanResponderRelease: (_, gesture) => {
-                    if (gesture.dy > 110 || gesture.vy > 1.1) {
-                        Animated.timing(sheetTranslateY, {
-                            toValue: 650,
-                            duration: 190,
-                            useNativeDriver: true
-                        }).start(() => {
-                            fecharModal(true);
-                        });
-
-                        return;
-                    }
-
-                    Animated.spring(sheetTranslateY, {
-                        toValue: 0,
-                        useNativeDriver: true,
-                        tension: 75,
-                        friction: 10
-                    }).start();
-                },
-
-                onPanResponderTerminate: () => {
-                    Animated.spring(sheetTranslateY, {
-                        toValue: 0,
-                        useNativeDriver: true
-                    }).start();
-                }
-            }),
-        [salvandoRegistro, sheetTranslateY]
-    );
-
-    useFocusEffect(
-        useCallback(() => {
-            carregar();
-        }, [token, livroId])
-    );
+    useFocusEffect(useCallback(() => {
+        carregar();
+    }, [token, livroId]));
 
     async function carregar() {
         if (!token) return;
@@ -106,9 +154,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
             setCarregando(true);
 
             const dados = await api(`/anotacoes/livro/${livroId}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                headers: { Authorization: `Bearer ${token}` }
             });
 
             setLivro(dados.livro);
@@ -121,15 +167,13 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     const anotacoesFiltradas = useMemo(() => {
-        if (filtro === 'todos') {
-            return anotacoes;
-        }
-
+        if (filtro === 'todos') return anotacoes;
         return anotacoes.filter(item => item.tipo === filtro);
     }, [anotacoes, filtro]);
 
     function abrirNovo(tipoInicial = 'trecho') {
-        sheetTranslateY.setValue(0);
+        Keyboard.dismiss();
+        setCardAbertoId(null);
         setRegistroEditando(null);
         setTipo(tipoInicial);
         setTexto('');
@@ -138,29 +182,41 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     function abrirEdicao(registro) {
-        sheetTranslateY.setValue(0);
+        Keyboard.dismiss();
+        setCardAbertoId(null);
         setRegistroEditando(registro);
         setTipo(registro.tipo);
         setTexto(registro.texto);
-        setPagina(
-            registro.pagina === null || registro.pagina === undefined
-                ? ''
-                : String(registro.pagina)
-        );
+        setPagina(registro.pagina === null || registro.pagina === undefined ? '' : String(registro.pagina));
         setModalRegistro(true);
     }
 
-    function fecharModal(forcar = false) {
-        if (salvandoRegistro && !forcar) {
-            return;
-        }
-
+    function limparModal() {
+        Keyboard.dismiss();
         setModalRegistro(false);
         setRegistroEditando(null);
+        setTipo('trecho');
         setTexto('');
         setPagina('');
-        setTipo('trecho');
-        sheetTranslateY.setValue(0);
+    }
+
+    function fecharModal() {
+        if (salvandoRegistroRef.current) return;
+
+        Keyboard.dismiss();
+        bottomSheetRef.current?.close();
+    }
+
+    function renderBackdrop(props) {
+        return (
+            <BottomSheetBackdrop
+                {...props}
+                appearsOnIndex={0}
+                disappearsOnIndex={-1}
+                pressBehavior="close"
+                opacity={0.45}
+            />
+        );
     }
 
     async function salvarRegistro() {
@@ -169,10 +225,13 @@ export default function CadernoLivroScreen({ route, navigation }) {
             return;
         }
 
-        try {
-            setSalvandoRegistro(true);
-            setErro('');
+        if (salvandoRegistroRef.current) return;
 
+        salvandoRegistroRef.current = true;
+        setSalvandoRegistro(true);
+        setErro('');
+
+        try {
             const corpo = {
                 tipo,
                 texto: texto.trim(),
@@ -182,26 +241,23 @@ export default function CadernoLivroScreen({ route, navigation }) {
             if (registroEditando) {
                 await api(`/anotacoes/${registroEditando.id}`, {
                     method: 'PUT',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
+                    headers: { Authorization: `Bearer ${token}` },
                     body: JSON.stringify(corpo)
                 });
             } else {
                 await api(`/anotacoes/livro/${livroId}`, {
                     method: 'POST',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
+                    headers: { Authorization: `Bearer ${token}` },
                     body: JSON.stringify(corpo)
                 });
             }
 
-            fecharModal(true);
+            limparModal();
             await carregar();
         } catch (error) {
             setErro(error?.message || 'Não foi possível salvar o registro.');
         } finally {
+            salvandoRegistroRef.current = false;
             setSalvandoRegistro(false);
         }
     }
@@ -215,12 +271,11 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
             await api(`/anotacoes/${registroExcluir.id}`, {
                 method: 'DELETE',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                headers: { Authorization: `Bearer ${token}` }
             });
 
             setRegistroExcluir(null);
+            setCardAbertoId(null);
             await carregar();
         } catch (error) {
             setErro(error?.message || 'Não foi possível excluir o registro.');
@@ -230,9 +285,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     async function salvarNota(valor) {
-        if (!livro || salvandoNota) {
-            return;
-        }
+        if (!livro || salvandoNota) return;
 
         try {
             setSalvandoNota(true);
@@ -240,18 +293,11 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
             await api(`/anotacoes/livro/${livroId}/nota`, {
                 method: 'PUT',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    nota: valor
-                })
+                headers: { Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ nota: valor })
             });
 
-            setLivro(atual => ({
-                ...atual,
-                nota: valor
-            }));
+            setLivro(atual => ({ ...atual, nota: valor }));
         } catch (error) {
             setErro(error?.message || 'Não foi possível atualizar sua nota.');
         } finally {
@@ -260,9 +306,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     async function salvarStatus(valor) {
-        if (!livro || salvandoStatus || livro.status === valor) {
-            return;
-        }
+        if (!livro || salvandoStatus || livro.status === valor) return;
 
         try {
             setSalvandoStatus(true);
@@ -270,12 +314,8 @@ export default function CadernoLivroScreen({ route, navigation }) {
 
             await api(`/anotacoes/livro/${livroId}/status`, {
                 method: 'PUT',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    status: valor
-                })
+                headers: { Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ status: valor })
             });
 
             await carregar();
@@ -290,10 +330,7 @@ export default function CadernoLivroScreen({ route, navigation }) {
         if (!valor) return '';
 
         const data = new Date(valor);
-
-        if (Number.isNaN(data.getTime())) {
-            return '';
-        }
+        if (Number.isNaN(data.getTime())) return '';
 
         return data.toLocaleDateString('pt-BR', {
             day: '2-digit',
@@ -303,868 +340,381 @@ export default function CadernoLivroScreen({ route, navigation }) {
     }
 
     function formatarNota(valor) {
-        if (valor === null || valor === undefined) {
-            return 'Sem avaliação';
-        }
-
+        if (valor === null || valor === undefined) return 'Sem avaliação';
         return String(Number(valor)).replace('.', ',');
     }
 
     function iconeEstrela(posicao) {
-        const nota = Number(livro?.nota);
+        if (livro?.nota === null || livro?.nota === undefined) return 'star-outline';
 
-        if (livro?.nota === null || livro?.nota === undefined) {
-            return 'star-outline';
-        }
-
-        if (nota >= posicao) {
-            return 'star';
-        }
-
-        if (nota >= posicao - 0.5) {
-            return 'star-half';
-        }
-
+        const nota = Number(livro.nota);
+        if (nota >= posicao) return 'star';
+        if (nota >= posicao - 0.5) return 'star-half';
         return 'star-outline';
     }
 
-    function EstrelaAvaliacao({ posicao }) {
-        return (
-            <View style={styles.starTouch}>
-                <Ionicons
-                    name={iconeEstrela(posicao)}
-                    size={32}
-                    color={theme.colors.secondary}
-                />
-
-                <Pressable
-                    disabled={salvandoNota}
-                    onPress={() => salvarNota(posicao - 0.5)}
-                    style={styles.starLeft}
-                />
-
-                <Pressable
-                    disabled={salvandoNota}
-                    onPress={() => salvarNota(posicao)}
-                    style={styles.starRight}
-                />
-            </View>
-        );
+    function alterarFiltro(valor) {
+        setCardAbertoId(null);
+        setFiltro(valor);
     }
 
-    function RegistroCard({ registro }) {
-        const trecho = registro.tipo === 'trecho';
-
+    function renderFormulario() {
         return (
-            <View
-                style={[
-                    styles.recordCard,
-                    {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outline
-                    }
-                ]}
+            <BottomSheetScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                contentContainerStyle={styles.sheetContent}
             >
-                <View style={styles.recordHeader}>
-                    <View
-                        style={[
-                            styles.recordType,
-                            {
-                                backgroundColor: theme.colors.surfaceVariant
-                            }
-                        ]}
-                    >
-                        <Ionicons
-                            name={trecho ? 'bookmark-outline' : 'document-text-outline'}
-                            size={16}
-                            color={theme.colors.primary}
-                        />
-
-                        <Text style={[styles.recordTypeText, { color: theme.colors.primary }]}>
-                            {trecho ? 'Trecho' : 'Observação'}
-                        </Text>
-                    </View>
-
-                    <View style={styles.recordActions}>
-                        <Pressable
-                            onPress={() => abrirEdicao(registro)}
-                            style={styles.actionButton}
-                        >
-                            <Ionicons
-                                name="pencil-outline"
-                                size={18}
-                                color={theme.colors.textSecondary}
-                            />
-                        </Pressable>
-
-                        <Pressable
-                            onPress={() => setRegistroExcluir(registro)}
-                            style={styles.actionButton}
-                        >
-                            <Ionicons
-                                name="trash-outline"
-                                size={18}
-                                color={theme.colors.error}
-                            />
-                        </Pressable>
-                    </View>
-                </View>
-
-                <Text
-                    style={[
-                        trecho ? styles.quoteText : styles.noteText,
-                        {
-                            color: theme.colors.text
-                        }
-                    ]}
-                >
-                    {trecho ? `“${registro.texto}”` : registro.texto}
+                <Text variant="titleLarge" style={[styles.modalTitle, { color: theme.colors.text }]}>
+                    {registroEditando ? 'Editar registro' : 'Novo registro'}
                 </Text>
 
-                <View style={styles.recordFooter}>
-                    {registro.pagina !== null ? (
-                        <View style={styles.page}>
-                            <Ionicons
-                                name="book-outline"
-                                size={13}
-                                color={theme.colors.textSecondary}
-                            />
+                <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+                    Registre algo que chamou sua atenção durante a leitura.
+                </Text>
 
-                            <Text style={[styles.pageText, { color: theme.colors.textSecondary }]}>
-                                Página {registro.pagina}
-                            </Text>
-                        </View>
-                    ) : (
-                        <View />
-                    )}
+                <View style={styles.typeSelector}>
+                    {[
+                        { id: 'trecho', label: 'Trecho', icon: 'bookmark-outline' },
+                        { id: 'observacao', label: 'Observação', icon: 'document-text-outline' }
+                    ].map(item => {
+                        const ativo = tipo === item.id;
 
-                    <Text style={[styles.dateText, { color: theme.colors.textSecondary }]}>
-                        {formatarData(registro.criadaEm)}
-                    </Text>
+                        return (
+                            <Pressable
+                                key={item.id}
+                                onPress={() => setTipo(item.id)}
+                                style={[styles.typeButton, { backgroundColor: ativo ? theme.colors.primary : theme.colors.surfaceVariant }]}
+                            >
+                                <Ionicons name={item.icon} size={18} color={ativo ? theme.colors.onPrimary : theme.colors.textSecondary} />
+
+                                <Text style={[styles.typeText, { color: ativo ? theme.colors.onPrimary : theme.colors.textSecondary }]}>
+                                    {item.label}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
                 </View>
-            </View>
-        );
-    }
 
-    if (carregando && !livro) {
-        return (
-            <SafeAreaView
-                style={[
-                    styles.loadingScreen,
-                    {
-                        backgroundColor: theme.colors.background
-                    }
-                ]}
-            >
-                <ActivityIndicator
-                    size="large"
-                    color={theme.colors.primary}
+                <CrownlyInput
+                    label={tipo === 'trecho' ? 'Trecho' : 'Observação'}
+                    value={texto}
+                    onChangeText={setTexto}
+                    placeholder={tipo === 'trecho' ? 'Digite o trecho que deseja guardar...' : 'Escreva sua observação...'}
+                    icon={tipo === 'trecho' ? 'bookmark-outline' : 'document-text-outline'}
+                    multiline
+                    numberOfLines={6}
+                    style={styles.input}
                 />
-            </SafeAreaView>
+
+                <CrownlyInput
+                    label="Página"
+                    value={pagina}
+                    onChangeText={valor => setPagina(valor.replace(/[^0-9]/g, ''))}
+                    placeholder="Opcional"
+                    icon="book-outline"
+                    keyboardType="number-pad"
+                    style={styles.input}
+                />
+
+                <Button
+                    mode="contained"
+                    onPress={salvarRegistro}
+                    loading={salvandoRegistro}
+                    disabled={salvandoRegistro}
+                    style={styles.saveButton}
+                    contentStyle={styles.saveButtonContent}
+                >
+                    {registroEditando ? 'Salvar alterações' : 'Salvar registro'}
+                </Button>
+            </BottomSheetScrollView>
         );
     }
 
     return (
-        <SafeAreaView
-            style={[
-                styles.container,
-                {
-                    backgroundColor: theme.colors.background
-                }
-            ]}
-        >
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.content}
-            >
-                <View style={styles.header}>
-                    <Pressable
-                        onPress={() => navigation.goBack()}
-                        style={({ pressed }) => [
-                            styles.headerButton,
-                            {
-                                backgroundColor: theme.colors.surface,
-                                opacity: pressed ? 0.7 : 1
-                            }
-                        ]}
-                    >
-                        <Ionicons
-                            name="chevron-back"
-                            size={27}
-                            color={theme.colors.text}
-                        />
-                    </Pressable>
+        <GestureHandlerRootView style={styles.container}>
+            <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
+                {carregando && !livro ? (
+                    <View style={styles.loadingScreen}>
+                        <ActivityIndicator size="large" color={theme.colors.primary} />
+                    </View>
+                ) : (
+                    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+                        <View style={styles.header}>
+                            <Pressable onPress={() => navigation.goBack()} style={[styles.headerButton, { backgroundColor: theme.colors.surface }]}>
+                                <Ionicons name="chevron-back" size={27} color={theme.colors.text} />
+                            </Pressable>
 
-                    <Text
-                        variant="headlineSmall"
-                        style={[
-                            styles.title,
-                            {
-                                color: theme.colors.text
-                            }
-                        ]}
-                    >
-                        Caderno
-                    </Text>
+                            <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>Caderno</Text>
 
-                    <Pressable
-                        onPress={() => abrirNovo()}
-                        style={({ pressed }) => [
-                            styles.headerButton,
-                            {
-                                backgroundColor: theme.colors.primary,
-                                opacity: pressed ? 0.75 : 1
-                            }
-                        ]}
-                    >
-                        <Ionicons
-                            name="add"
-                            size={27}
-                            color={theme.colors.onPrimary}
-                        />
-                    </Pressable>
-                </View>
-
-                {livro && (
-                    <>
-                        <View
-                            style={[
-                                styles.bookCard,
-                                {
-                                    backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
-                                }
-                            ]}
-                        >
-                            <BookCover
-                                uri={livro.capa_url}
-                                isbn={livro.isbn}
-                                titulo={livro.titulo}
-                                style={styles.cover}
-                                iconSize={25}
-                            />
-
-                            <View style={styles.bookInfo}>
-                                <Text
-                                    numberOfLines={3}
-                                    style={[
-                                        styles.bookTitle,
-                                        {
-                                            color: theme.colors.text
-                                        }
-                                    ]}
-                                >
-                                    {livro.titulo}
-                                </Text>
-
-                                <Text
-                                    style={[
-                                        styles.bookAuthor,
-                                        {
-                                            color: theme.colors.textSecondary
-                                        }
-                                    ]}
-                                >
-                                    {livro.autor || 'Autor não informado'}
-                                </Text>
-
-                                {!!livro.totalPaginas && (
-                                    <Text
-                                        style={[
-                                            styles.bookProgress,
-                                            {
-                                                color: theme.colors.textSecondary
-                                            }
-                                        ]}
-                                    >
-                                        Página {livro.paginaAtual} de {livro.totalPaginas}
-                                    </Text>
-                                )}
-                            </View>
+                            <Pressable onPress={() => abrirNovo()} style={[styles.headerButton, { backgroundColor: theme.colors.primary }]}>
+                                <Ionicons name="add" size={27} color={theme.colors.onPrimary} />
+                            </Pressable>
                         </View>
 
-                        <View
-                            style={[
-                                styles.statusCard,
-                                {
-                                    backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
-                                }
-                            ]}
-                        >
-                            <View style={styles.statusHeader}>
-                                <View>
-                                    <Text
-                                        style={[
-                                            styles.statusTitle,
-                                            {
-                                                color: theme.colors.text
-                                            }
-                                        ]}
-                                    >
-                                        Status de leitura
-                                    </Text>
+                        {livro && (
+                            <>
+                                <View style={[styles.bookCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                    <BookCover uri={livro.capa_url} isbn={livro.isbn} titulo={livro.titulo} style={styles.cover} iconSize={25} />
 
-                                    <Text
-                                        style={[
-                                            styles.statusDescription,
-                                            {
-                                                color: theme.colors.textSecondary
-                                            }
-                                        ]}
-                                    >
-                                        Altere manualmente quando quiser.
-                                    </Text>
-                                </View>
+                                    <View style={styles.bookInfo}>
+                                        <Text numberOfLines={3} style={[styles.bookTitle, { color: theme.colors.text }]}>{livro.titulo}</Text>
 
-                                {salvandoStatus && (
-                                    <ActivityIndicator
-                                        size="small"
-                                        color={theme.colors.primary}
-                                    />
-                                )}
-                            </View>
+                                        <Text style={[styles.bookAuthor, { color: theme.colors.textSecondary }]}>
+                                            {livro.autor || 'Autor não informado'}
+                                        </Text>
 
-                            <View style={styles.statusOptions}>
-                                {statusLeitura.map(item => {
-                                    const ativo = livro.status === item.id;
-
-                                    return (
-                                        <Pressable
-                                            key={item.id}
-                                            disabled={salvandoStatus}
-                                            onPress={() => salvarStatus(item.id)}
-                                            style={[
-                                                styles.statusButton,
-                                                {
-                                                    backgroundColor: ativo
-                                                        ? theme.colors.primary
-                                                        : theme.colors.surfaceVariant,
-                                                    opacity: salvandoStatus ? 0.65 : 1
-                                                }
-                                            ]}
-                                        >
-                                            <Text
-                                                style={[
-                                                    styles.statusButtonText,
-                                                    {
-                                                        color: ativo
-                                                            ? theme.colors.onPrimary
-                                                            : theme.colors.textSecondary
-                                                    }
-                                                ]}
-                                            >
-                                                {item.label}
+                                        {!!livro.totalPaginas && (
+                                            <Text style={[styles.bookProgress, { color: theme.colors.textSecondary }]}>
+                                                Página {livro.paginaAtual} de {livro.totalPaginas}
                                             </Text>
-                                        </Pressable>
-                                    );
-                                })}
-                            </View>
-                        </View>
-
-                        <View
-                            style={[
-                                styles.ratingCard,
-                                {
-                                    backgroundColor: theme.colors.surface,
-                                    borderColor: theme.colors.outline
-                                }
-                            ]}
-                        >
-                            <View>
-                                <Text
-                                    style={[
-                                        styles.ratingTitle,
-                                        {
-                                            color: theme.colors.text
-                                        }
-                                    ]}
-                                >
-                                    Sua nota
-                                </Text>
-
-                                <Text
-                                    style={[
-                                        styles.ratingDescription,
-                                        {
-                                            color: theme.colors.textSecondary
-                                        }
-                                    ]}
-                                >
-                                    Toque na metade esquerda ou direita de cada estrela.
-                                </Text>
-                            </View>
-
-                            <View style={styles.ratingArea}>
-                                <View style={styles.stars}>
-                                    {Array.from({ length: 5 }, (_, index) => (
-                                        <EstrelaAvaliacao
-                                            key={index}
-                                            posicao={index + 1}
-                                        />
-                                    ))}
+                                        )}
+                                    </View>
                                 </View>
 
-                                <View style={styles.ratingInfo}>
-                                    <Text
-                                        style={[
-                                            styles.ratingValue,
-                                            {
-                                                color: theme.colors.text
-                                            }
-                                        ]}
-                                    >
-                                        {livro.nota === null
-                                            ? 'Sem avaliação'
-                                            : `${formatarNota(livro.nota)} / 5`}
+                                <View style={[styles.statusCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                    <View style={styles.statusHeader}>
+                                        <View>
+                                            <Text style={[styles.statusTitle, { color: theme.colors.text }]}>Status de leitura</Text>
+                                            <Text style={[styles.statusDescription, { color: theme.colors.textSecondary }]}>
+                                                Altere manualmente quando quiser.
+                                            </Text>
+                                        </View>
+
+                                        {salvandoStatus && <ActivityIndicator size="small" color={theme.colors.primary} />}
+                                    </View>
+
+                                    <View style={styles.statusOptions}>
+                                        {statusLeitura.map(item => {
+                                            const ativo = livro.status === item.id;
+
+                                            return (
+                                                <Pressable
+                                                    key={item.id}
+                                                    disabled={salvandoStatus}
+                                                    onPress={() => salvarStatus(item.id)}
+                                                    style={[
+                                                        styles.statusButton,
+                                                        {
+                                                            backgroundColor: ativo ? theme.colors.primary : theme.colors.surfaceVariant,
+                                                            opacity: salvandoStatus ? 0.65 : 1
+                                                        }
+                                                    ]}
+                                                >
+                                                    <Text style={[styles.statusButtonText, { color: ativo ? theme.colors.onPrimary : theme.colors.textSecondary }]}>
+                                                        {item.label}
+                                                    </Text>
+                                                </Pressable>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+
+                                <View style={[styles.ratingCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                    <Text style={[styles.ratingTitle, { color: theme.colors.text }]}>Sua nota</Text>
+
+                                    <Text style={[styles.ratingDescription, { color: theme.colors.textSecondary }]}>
+                                        Toque na metade esquerda ou direita de cada estrela.
                                     </Text>
 
-                                    {salvandoNota && (
-                                        <ActivityIndicator
-                                            size="small"
-                                            color={theme.colors.primary}
-                                        />
-                                    )}
+                                    <View style={styles.ratingArea}>
+                                        <View style={styles.stars}>
+                                            {Array.from({ length: 5 }, (_, index) => {
+                                                const posicao = index + 1;
+
+                                                return (
+                                                    <View key={posicao} style={styles.starTouch}>
+                                                        <Ionicons name={iconeEstrela(posicao)} size={32} color={theme.colors.secondary} />
+
+                                                        <Pressable
+                                                            disabled={salvandoNota}
+                                                            onPress={() => salvarNota(posicao - 0.5)}
+                                                            style={styles.starLeft}
+                                                        />
+
+                                                        <Pressable
+                                                            disabled={salvandoNota}
+                                                            onPress={() => salvarNota(posicao)}
+                                                            style={styles.starRight}
+                                                        />
+                                                    </View>
+                                                );
+                                            })}
+                                        </View>
+
+                                        <View style={styles.ratingInfo}>
+                                            <Text style={[styles.ratingValue, { color: theme.colors.text }]}>
+                                                {livro.nota === null || livro.nota === undefined ? 'Sem avaliação' : `${formatarNota(livro.nota)} / 5`}
+                                            </Text>
+
+                                            {salvandoNota && <ActivityIndicator size="small" color={theme.colors.primary} />}
+                                        </View>
+
+                                        {livro.nota !== null && livro.nota !== undefined && (
+                                            <Pressable disabled={salvandoNota} onPress={() => salvarNota(null)} style={styles.removeRating}>
+                                                <Text style={[styles.removeRatingText, { color: theme.colors.textSecondary }]}>
+                                                    Remover avaliação
+                                                </Text>
+                                            </Pressable>
+                                        )}
+                                    </View>
                                 </View>
 
-                                {livro.nota !== null && (
-                                    <Pressable
-                                        disabled={salvandoNota}
-                                        onPress={() => salvarNota(null)}
-                                        style={styles.removeRating}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.removeRatingText,
-                                                {
-                                                    color: theme.colors.textSecondary
-                                                }
-                                            ]}
-                                        >
-                                            Remover avaliação
+                                <View style={styles.sectionHeader}>
+                                    <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>Seus registros</Text>
+
+                                    <Button mode="contained-tonal" icon="plus" onPress={() => abrirNovo()} style={styles.newButton}>
+                                        Novo
+                                    </Button>
+                                </View>
+
+                                <Text style={[styles.swipeHint, { color: theme.colors.textSecondary }]}>
+                                    Deslize um registro para a esquerda para ver as ações.
+                                </Text>
+
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+                                    {filtros.map(item => {
+                                        const ativo = filtro === item.id;
+
+                                        return (
+                                            <Pressable
+                                                key={item.id}
+                                                onPress={() => alterarFiltro(item.id)}
+                                                style={[styles.filter, { backgroundColor: ativo ? theme.colors.primary : theme.colors.surfaceVariant }]}
+                                            >
+                                                <Text style={[styles.filterText, { color: ativo ? theme.colors.onPrimary : theme.colors.textSecondary }]}>
+                                                    {item.label}
+                                                </Text>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </ScrollView>
+
+                                {anotacoesFiltradas.length ? (
+                                    <View style={styles.records}>
+                                        {anotacoesFiltradas.map(registro => (
+                                            <RegistroCardDeslizavel
+                                                key={registro.id}
+                                                registro={registro}
+                                                theme={theme}
+                                                aberto={cardAbertoId === registro.id}
+                                                onAbrir={() => setCardAbertoId(registro.id)}
+                                                onFechar={() => setCardAbertoId(atual => atual === registro.id ? null : atual)}
+                                                onEditar={abrirEdicao}
+                                                onExcluir={setRegistroExcluir}
+                                                formatarData={formatarData}
+                                            />
+                                        ))}
+                                    </View>
+                                ) : (
+                                    <View style={[styles.empty, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
+                                        <View style={[styles.emptyIcon, { backgroundColor: theme.colors.surfaceVariant }]}>
+                                            <Ionicons
+                                                name={filtro === 'trecho' ? 'bookmark-outline' : filtro === 'observacao' ? 'document-text-outline' : 'journal-outline'}
+                                                size={30}
+                                                color={theme.colors.primary}
+                                            />
+                                        </View>
+
+                                        <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
+                                            Nenhum registro ainda
                                         </Text>
-                                    </Pressable>
+
+                                        <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                                            Salve um trecho que gostou ou escreva uma observação sobre sua leitura.
+                                        </Text>
+
+                                        <Button
+                                            mode="contained"
+                                            onPress={() => abrirNovo(filtro === 'observacao' ? 'observacao' : 'trecho')}
+                                            style={styles.emptyButton}
+                                        >
+                                            Criar registro
+                                        </Button>
+                                    </View>
                                 )}
-                            </View>
-                        </View>
-
-                        <View style={styles.sectionHeader}>
-                            <Text
-                                style={[
-                                    styles.sectionTitle,
-                                    {
-                                        color: theme.colors.text
-                                    }
-                                ]}
-                            >
-                                Seus registros
-                            </Text>
-
-                            <Button
-                                mode="contained-tonal"
-                                icon="plus"
-                                onPress={() => abrirNovo()}
-                                style={styles.newButton}
-                            >
-                                Novo
-                            </Button>
-                        </View>
-
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            contentContainerStyle={styles.filters}
-                        >
-                            {filtros.map(item => {
-                                const ativo = filtro === item.id;
-
-                                return (
-                                    <Pressable
-                                        key={item.id}
-                                        onPress={() => setFiltro(item.id)}
-                                        style={[
-                                            styles.filter,
-                                            {
-                                                backgroundColor: ativo
-                                                    ? theme.colors.primary
-                                                    : theme.colors.surfaceVariant
-                                            }
-                                        ]}
-                                    >
-                                        <Text
-                                            style={[
-                                                styles.filterText,
-                                                {
-                                                    color: ativo
-                                                        ? theme.colors.onPrimary
-                                                        : theme.colors.textSecondary
-                                                }
-                                            ]}
-                                        >
-                                            {item.label}
-                                        </Text>
-                                    </Pressable>
-                                );
-                            })}
-                        </ScrollView>
-
-                        {anotacoesFiltradas.length ? (
-                            <View style={styles.records}>
-                                {anotacoesFiltradas.map(registro => (
-                                    <RegistroCard
-                                        key={registro.id}
-                                        registro={registro}
-                                    />
-                                ))}
-                            </View>
-                        ) : (
-                            <View
-                                style={[
-                                    styles.empty,
-                                    {
-                                        backgroundColor: theme.colors.surface,
-                                        borderColor: theme.colors.outline
-                                    }
-                                ]}
-                            >
-                                <View
-                                    style={[
-                                        styles.emptyIcon,
-                                        {
-                                            backgroundColor: theme.colors.surfaceVariant
-                                        }
-                                    ]}
-                                >
-                                    <Ionicons
-                                        name={
-                                            filtro === 'trecho'
-                                                ? 'bookmark-outline'
-                                                : filtro === 'observacao'
-                                                    ? 'document-text-outline'
-                                                    : 'journal-outline'
-                                        }
-                                        size={30}
-                                        color={theme.colors.primary}
-                                    />
-                                </View>
-
-                                <Text
-                                    style={[
-                                        styles.emptyTitle,
-                                        {
-                                            color: theme.colors.text
-                                        }
-                                    ]}
-                                >
-                                    Nenhum registro ainda
-                                </Text>
-
-                                <Text
-                                    style={[
-                                        styles.emptyText,
-                                        {
-                                            color: theme.colors.textSecondary
-                                        }
-                                    ]}
-                                >
-                                    Salve um trecho que gostou ou escreva uma observação sobre sua leitura.
-                                </Text>
-
-                                <Button
-                                    mode="contained"
-                                    onPress={() =>
-                                        abrirNovo(
-                                            filtro === 'observacao'
-                                                ? 'observacao'
-                                                : 'trecho'
-                                        )
-                                    }
-                                    style={styles.emptyButton}
-                                >
-                                    Criar registro
-                                </Button>
-                            </View>
+                            </>
                         )}
-                    </>
+                    </ScrollView>
                 )}
-            </ScrollView>
 
-            <Modal
-                transparent
-                visible={modalRegistro}
-                animationType="fade"
-                onRequestClose={() => fecharModal()}
-            >
-                <View style={styles.modalRoot}>
-                    <Pressable
-                        style={styles.modalOverlay}
-                        onPress={() => fecharModal()}
-                    />
-
-                    <KeyboardAvoidingView
-                        style={styles.modalKeyboard}
-                        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                {modalRegistro && (
+                    <BottomSheet
+                        ref={bottomSheetRef}
+                        index={0}
+                        snapPoints={snapPoints}
+                        enableDynamicSizing={false}
+                        enablePanDownToClose={!salvandoRegistro}
+                        enableHandlePanningGesture={!salvandoRegistro}
+                        enableContentPanningGesture={!salvandoRegistro}
+                        enableOverDrag={false}
+                        keyboardBehavior="interactive"
+                        keyboardBlurBehavior="restore"
+                        android_keyboardInputMode="adjustResize"
+                        backgroundStyle={[styles.bottomSheet, { backgroundColor: theme.colors.background }]}
+                        handleIndicatorStyle={[styles.handle, { backgroundColor: theme.colors.outline }]}
+                        backdropComponent={renderBackdrop}
+                        onClose={limparModal}
+                        style={styles.bottomSheetContainer}
                     >
-                        <Animated.View
-                            style={[
-                                styles.bottomSheet,
-                                {
-                                    backgroundColor: theme.colors.background,
-                                    transform: [
-                                        {
-                                            translateY: sheetTranslateY
-                                        }
-                                    ]
-                                }
-                            ]}
-                        >
-                            <View
-                                style={styles.dragArea}
-                                {...panResponder.panHandlers}
-                            >
-                                <View
-                                    style={[
-                                        styles.handle,
-                                        {
-                                            backgroundColor: theme.colors.outline
-                                        }
-                                    ]}
-                                />
-                            </View>
+                        {renderFormulario()}
+                    </BottomSheet>
+                )}
 
-                            <ScrollView
-                                showsVerticalScrollIndicator={false}
-                                keyboardShouldPersistTaps="handled"
-                                keyboardDismissMode="on-drag"
-                            >
-                                <Text
-                                    variant="titleLarge"
-                                    style={[
-                                        styles.modalTitle,
-                                        {
-                                            color: theme.colors.text
-                                        }
-                                    ]}
-                                >
-                                    {registroEditando
-                                        ? 'Editar registro'
-                                        : 'Novo registro'}
-                                </Text>
-
-                                <Text
-                                    style={[
-                                        styles.modalDescription,
-                                        {
-                                            color: theme.colors.textSecondary
-                                        }
-                                    ]}
-                                >
-                                    Registre algo que chamou sua atenção durante a leitura.
-                                </Text>
-
-                                <View style={styles.typeSelector}>
-                                    <Pressable
-                                        onPress={() => setTipo('trecho')}
-                                        style={[
-                                            styles.typeButton,
-                                            {
-                                                backgroundColor: tipo === 'trecho'
-                                                    ? theme.colors.primary
-                                                    : theme.colors.surfaceVariant
-                                            }
-                                        ]}
-                                    >
-                                        <Ionicons
-                                            name="bookmark-outline"
-                                            size={18}
-                                            color={
-                                                tipo === 'trecho'
-                                                    ? theme.colors.onPrimary
-                                                    : theme.colors.textSecondary
-                                            }
-                                        />
-
-                                        <Text
-                                            style={[
-                                                styles.typeText,
-                                                {
-                                                    color: tipo === 'trecho'
-                                                        ? theme.colors.onPrimary
-                                                        : theme.colors.textSecondary
-                                                }
-                                            ]}
-                                        >
-                                            Trecho
-                                        </Text>
-                                    </Pressable>
-
-                                    <Pressable
-                                        onPress={() => setTipo('observacao')}
-                                        style={[
-                                            styles.typeButton,
-                                            {
-                                                backgroundColor: tipo === 'observacao'
-                                                    ? theme.colors.primary
-                                                    : theme.colors.surfaceVariant
-                                            }
-                                        ]}
-                                    >
-                                        <Ionicons
-                                            name="document-text-outline"
-                                            size={18}
-                                            color={
-                                                tipo === 'observacao'
-                                                    ? theme.colors.onPrimary
-                                                    : theme.colors.textSecondary
-                                            }
-                                        />
-
-                                        <Text
-                                            style={[
-                                                styles.typeText,
-                                                {
-                                                    color: tipo === 'observacao'
-                                                        ? theme.colors.onPrimary
-                                                        : theme.colors.textSecondary
-                                                }
-                                            ]}
-                                        >
-                                            Observação
-                                        </Text>
-                                    </Pressable>
-                                </View>
-
-                                <CrownlyInput
-                                    label={tipo === 'trecho' ? 'Trecho' : 'Observação'}
-                                    value={texto}
-                                    onChangeText={setTexto}
-                                    placeholder={
-                                        tipo === 'trecho'
-                                            ? 'Digite o trecho que deseja guardar...'
-                                            : 'Escreva sua observação...'
-                                    }
-                                    icon={
-                                        tipo === 'trecho'
-                                            ? 'bookmark-outline'
-                                            : 'document-text-outline'
-                                    }
-                                    multiline
-                                    numberOfLines={6}
-                                    style={styles.input}
-                                />
-
-                                <CrownlyInput
-                                    label="Página"
-                                    value={pagina}
-                                    onChangeText={valor =>
-                                        setPagina(valor.replace(/[^0-9]/g, ''))
-                                    }
-                                    placeholder="Opcional"
-                                    icon="book-outline"
-                                    keyboardType="number-pad"
-                                    style={styles.input}
-                                />
-
-                                <Button
-                                    mode="contained"
-                                    onPress={salvarRegistro}
-                                    loading={salvandoRegistro}
-                                    disabled={salvandoRegistro}
-                                    style={styles.saveButton}
-                                    contentStyle={styles.saveButtonContent}
-                                >
-                                    {registroEditando
-                                        ? 'Salvar alterações'
-                                        : 'Salvar registro'}
-                                </Button>
-                            </ScrollView>
-                        </Animated.View>
-                    </KeyboardAvoidingView>
-                </View>
-            </Modal>
-
-            <Portal>
-                <Dialog
-                    visible={Boolean(registroExcluir)}
-                    onDismiss={() => {
-                        if (!excluindo) {
-                            setRegistroExcluir(null);
-                        }
-                    }}
-                    style={{
-                        backgroundColor: theme.colors.surface
-                    }}
-                >
-                    <Dialog.Title
-                        style={{
-                            color: theme.colors.text
+                <Portal>
+                    <Dialog
+                        visible={Boolean(registroExcluir)}
+                        onDismiss={() => {
+                            if (!excluindo) setRegistroExcluir(null);
                         }}
+                        style={{ backgroundColor: theme.colors.surface }}
                     >
-                        Excluir registro?
-                    </Dialog.Title>
+                        <Dialog.Title style={{ color: theme.colors.text }}>
+                            Excluir registro?
+                        </Dialog.Title>
 
-                    <Dialog.Content>
-                        <Text
-                            style={{
-                                color: theme.colors.textSecondary
-                            }}
-                        >
-                            Esse trecho ou observação será removido do seu caderno.
-                        </Text>
-                    </Dialog.Content>
+                        <Dialog.Content>
+                            <Text style={{ color: theme.colors.textSecondary }}>
+                                Esse trecho ou observação será removido do seu caderno.
+                            </Text>
+                        </Dialog.Content>
 
-                    <Dialog.Actions>
-                        <Button
-                            disabled={excluindo}
-                            onPress={() => setRegistroExcluir(null)}
-                        >
-                            Cancelar
-                        </Button>
+                        <Dialog.Actions>
+                            <Button disabled={excluindo} onPress={() => setRegistroExcluir(null)}>
+                                Cancelar
+                            </Button>
 
-                        <Button
-                            loading={excluindo}
-                            disabled={excluindo}
-                            textColor={theme.colors.error}
-                            onPress={excluirRegistro}
-                        >
-                            Excluir
-                        </Button>
-                    </Dialog.Actions>
-                </Dialog>
+                            <Button loading={excluindo} disabled={excluindo} textColor={theme.colors.error} onPress={excluirRegistro}>
+                                Excluir
+                            </Button>
+                        </Dialog.Actions>
+                    </Dialog>
 
-                <Dialog
-                    visible={Boolean(erro)}
-                    onDismiss={() => setErro('')}
-                    style={{
-                        backgroundColor: theme.colors.surface
-                    }}
-                >
-                    <Dialog.Title
-                        style={{
-                            color: theme.colors.text
-                        }}
+                    <Dialog
+                        visible={Boolean(erro)}
+                        onDismiss={() => setErro('')}
+                        style={{ backgroundColor: theme.colors.surface }}
                     >
-                        Não foi possível concluir
-                    </Dialog.Title>
+                        <Dialog.Title style={{ color: theme.colors.text }}>
+                            Não foi possível concluir
+                        </Dialog.Title>
 
-                    <Dialog.Content>
-                        <Text
-                            style={{
-                                color: theme.colors.textSecondary
-                            }}
-                        >
-                            {erro}
-                        </Text>
-                    </Dialog.Content>
+                        <Dialog.Content>
+                            <Text style={{ color: theme.colors.textSecondary }}>
+                                {erro}
+                            </Text>
+                        </Dialog.Content>
 
-                    <Dialog.Actions>
-                        <Button onPress={() => setErro('')}>
-                            OK
-                        </Button>
-                    </Dialog.Actions>
-                </Dialog>
-            </Portal>
-        </SafeAreaView>
+                        <Dialog.Actions>
+                            <Button onPress={() => setErro('')}>
+                                OK
+                            </Button>
+                        </Dialog.Actions>
+                    </Dialog>
+                </Portal>
+            </SafeAreaView>
+        </GestureHandlerRootView>
     );
 }
 
@@ -1376,9 +926,14 @@ const styles = StyleSheet.create({
         borderRadius: 15
     },
 
+    swipeHint: {
+        fontSize: 9,
+        marginTop: 6
+    },
+
     filters: {
         gap: 8,
-        marginTop: 17,
+        marginTop: 13,
         paddingRight: 10
     },
 
@@ -1400,7 +955,36 @@ const styles = StyleSheet.create({
         marginTop: 17
     },
 
+    swipeWrapper: {
+        borderRadius: 22,
+        overflow: 'hidden'
+    },
+
+    swipeActions: {
+        width: LARGURA_ACOES,
+        flexDirection: 'row',
+        height: '100%'
+    },
+
+    swipeAction: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5
+    },
+
+    swipeActionText: {
+        fontSize: 9,
+        fontWeight: '700'
+    },
+
+    swipeDivider: {
+        width: StyleSheet.hairlineWidth,
+        marginVertical: 14
+    },
+
     recordCard: {
+        minHeight: 125,
         borderWidth: 1,
         borderRadius: 22,
         padding: 16
@@ -1424,18 +1008,6 @@ const styles = StyleSheet.create({
     recordTypeText: {
         fontSize: 10,
         fontWeight: '700'
-    },
-
-    recordActions: {
-        flexDirection: 'row',
-        gap: 3
-    },
-
-    actionButton: {
-        width: 34,
-        height: 34,
-        alignItems: 'center',
-        justifyContent: 'center'
     },
 
     quoteText: {
@@ -1506,39 +1078,26 @@ const styles = StyleSheet.create({
         marginTop: 18
     },
 
-    modalRoot: {
-        flex: 1,
-        justifyContent: 'flex-end'
-    },
-
-    modalOverlay: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: 'rgba(0,0,0,0.45)'
-    },
-
-    modalKeyboard: {
-        flex: 1,
-        justifyContent: 'flex-end'
+    bottomSheetContainer: {
+        zIndex: 10,
+        elevation: 10
     },
 
     bottomSheet: {
-        maxHeight: '88%',
         borderTopLeftRadius: 30,
-        borderTopRightRadius: 30,
-        paddingHorizontal: 22,
-        paddingBottom: 30
-    },
-
-    dragArea: {
-        height: 34,
-        alignItems: 'center',
-        justifyContent: 'center'
+        borderTopRightRadius: 30
     },
 
     handle: {
         width: 42,
         height: 5,
         borderRadius: 5
+    },
+
+    sheetContent: {
+        paddingHorizontal: 22,
+        paddingTop: 8,
+        paddingBottom: 45
     },
 
     modalTitle: {
