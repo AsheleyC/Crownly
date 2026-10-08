@@ -540,13 +540,7 @@ export default function CadernoLeituraScreen({ navigation }) {
                                     }
                                 ]}
                             >
-                                <Ionicons
-                                    name="books-outline"
-                                    size={31}
-                                    color={
-                                        theme.colors.primary
-                                    }
-                                />
+                                <Ionicons name="book-outline" size={31} color={theme.colors.primary} />
                             </View>
 
                             <Text
