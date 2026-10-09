@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS `anotacoes` (
   CONSTRAINT `fk_anotacao_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.anotacoes: ~0 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.anotacoes: ~1 rows (aproximadamente)
 DELETE FROM `anotacoes`;
 INSERT INTO `anotacoes` (`id`, `usuario_id`, `livro_id`, `pagina`, `tipo`, `texto`, `spoiler`, `favorita`, `criada_em`) VALUES
 	(1, 2, 2, NULL, 'trecho', '"jdkensksna"', 0, 0, '2026-10-07 22:45:48');
@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS `biblioteca` (
   CONSTRAINT `fk_biblioteca_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.biblioteca: ~2 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.biblioteca: ~1 rows (aproximadamente)
 DELETE FROM `biblioteca`;
 INSERT INTO `biblioteca` (`id`, `usuario_id`, `livro_id`, `status`, `pagina_atual`, `favorito`, `nota`, `formato`, `data_inicio`, `data_fim`, `criado_em`, `atualizado_em`, `capitulo_atual`, `capa_personalizada_url`, `lombada_personalizada_url`) VALUES
 	(2, 2, 2, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-03 23:46:55', '2026-10-07 23:02:49', 0, NULL, NULL);
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS `livros` (
   KEY `idx_livros_open_library_edition` (`open_library_edition_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.livros: ~2 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.livros: ~3 rows (aproximadamente)
 DELETE FROM `livros`;
 INSERT INTO `livros` (`id`, `titulo`, `titulo_original`, `autor`, `capa_url`, `lombada_url`, `total_paginas`, `genero`, `descricao`, `isbn`, `criado_em`, `editora`, `ano_publicacao`, `idioma`, `origem`, `isbn_10`, `isbn_13`, `total_capitulos`, `google_books_id`, `open_library_id`, `capa_fonte`, `dados_atualizados_em`, `open_library_work_id`, `open_library_edition_id`, `capa_status`, `dados_fonte`) VALUES
 	(1, 'O Príncipe Cruel', 'The Cruel Prince', 'Holly Black', 'https://covers.openlibrary.org/b/id/8361789-L.jpg?default=false', NULL, 370, 'Fairies--Fiction.', '**GUARD YOUR MORTAL HEART.**\r\n\r\nJUDE WAS SEVEN WHEN HER PARENTS were murdered and she and her two sisters were stolen away to live in the treacherous High Court of Faerie. Ten years later, Jude wants nothing more than to belong there, despite her mortality. But many of the fey despise humans. Especially Prince Cardan, the youngest and wickedest son of the High King.\r\n\r\nTo win a place at the Court, she must defy him--and face the consequences.\r\n\r\nAs Jude becomes more deeply embroiled in palace intrigues and deceptions, she discovers her own capacity for tricker and bloodshed. But as betrayal threatens to drown the Courts of Faerie in violence, Jude will need to risk her life in a dangerous alliance to save her sisters, and Faerie itself.\r\n\r\nFrom #1 *New York Times* bestselling author Holly Black comes the first book in a stunning new trilogy filled with twists and enchantment, as one girl learns the meaning of true power when she finds herself caught in a web of royal faerie intrigue.\r\n\r\nThis description comes from the publisher. *The Cruel Prince* is the first book of the Folk of the Air trilogy.', '9780316310277', '2026-10-03 01:45:58', 'Little, Brown Books for Young Readers', 2018, NULL, 'open_library', NULL, '9780316310277', NULL, NULL, NULL, 'open_library', '2026-10-02 22:45:58', 'OL17850410W', 'OL26694821M', 'encontrada', 'open_library'),
@@ -277,6 +277,7 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
   `saldo_tokens` int(11) NOT NULL DEFAULT 0,
   `criado_em` timestamp NULL DEFAULT current_timestamp(),
   `atualizado_em` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `onboarding_concluido` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   UNIQUE KEY `email` (`email`)
@@ -284,9 +285,9 @@ CREATE TABLE IF NOT EXISTS `usuarios` (
 
 -- Copiando dados para a tabela crownly.usuarios: ~2 rows (aproximadamente)
 DELETE FROM `usuarios`;
-INSERT INTO `usuarios` (`id`, `nome`, `username`, `email`, `senha_hash`, `foto_url`, `tema`, `saldo_tokens`, `criado_em`, `atualizado_em`) VALUES
-	(1, 'Asheley', 'asheley', 'asheley@email.com', '$2b$10$ivdTrhvDHVolW.UB6PxJ0.tjdu.i0TErDZxHtqy6BDW4bZZpfC8Aq', NULL, 'light', 0, '2026-10-01 23:12:02', '2026-10-01 23:12:02'),
-	(2, 'Teste1', 'teste1', 'teste1@gmail.com', '$2b$10$./i5Tlu9GhnDefwBGLAT3eSZNQvj.2LY7nshqGnGcv3IbRxStosii', NULL, 'light', 0, '2026-10-01 23:26:10', '2026-10-01 23:26:10');
+INSERT INTO `usuarios` (`id`, `nome`, `username`, `email`, `senha_hash`, `foto_url`, `tema`, `saldo_tokens`, `criado_em`, `atualizado_em`, `onboarding_concluido`) VALUES
+	(1, 'Asheley', 'asheley', 'asheley@email.com', '$2b$10$ivdTrhvDHVolW.UB6PxJ0.tjdu.i0TErDZxHtqy6BDW4bZZpfC8Aq', NULL, 'light', 0, '2026-10-01 23:12:02', '2026-10-01 23:12:02', 0),
+	(2, 'Teste1', 'teste1', 'teste1@gmail.com', '$2b$10$./i5Tlu9GhnDefwBGLAT3eSZNQvj.2LY7nshqGnGcv3IbRxStosii', NULL, 'light', 0, '2026-10-01 23:26:10', '2026-10-09 18:13:30', 1);
 
 -- Copiando estrutura para tabela crownly.usuario_conquistas
 DROP TABLE IF EXISTS `usuario_conquistas`;
