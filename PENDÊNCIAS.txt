@@ -1,137 +1,317 @@
-Crownly — Pendências atualizadas
-1. Biblioteca e prateleiras — CONCLUÍDO
-   - Todos os meus livros.
-   - Livro pode ficar sem prateleira.
-   - Tirar da prateleira.
-   - Mover entre prateleiras.
-   - Criar, renomear, reordenar e excluir prateleiras.
-   - Excluir prateleira sem excluir o livro da biblioteca.
-   - Remover livro da biblioteca.
-   - AJUSTE PENDENTE: ao tocar no botão (+) de uma prateleira, abrir primeiro uma tela com os livros já salvos na biblioteca.
-   - AJUSTE PENDENTE: nessa tela, permitir adicionar um livro já salvo à prateleira ou escolher “Ver catálogo” para procurar outro.
-   - AJUSTE PENDENTE: nos filtros de “Sua Biblioteca”, permitir separar por status: Lendo, Quero ler, Lido, Pausado e Abandonado.
-2. Capas e lombadas personalizadas — CONCLUÍDO
-   - Capa personalizada por usuário.
-   - Capa enviada vira global quando o livro não possui nenhuma.
-   - Lombada personalizada.
-   - Lombada global quando ainda não existe.
-   - Restaurar capa/lombada original.
-   - Usar lombada real nas visualizações lombada e deitado.
-   - Aplicar imagem personalizada em Detalhes, Biblioteca, Todos os livros e leitura.
-3. Catálogo
-   - Melhorar livros em português/edições brasileiras.
-   - Capas e autores corretos.
-   - Busca geral.
-   - Gêneros principais.
-   - Evitar duplicados.
-   - Melhorar velocidade.
-   - Cancelar busca quando sair da tela.
-   - Cache e carregamento progressivo.
-4. Scanner ISBN
-   - Corrigir câmera.
-   - Ler ISBN/EAN-13.
-   - Buscar edição correta.
-5. Fluxo de adicionar livro
-   - Catálogo, scanner e manual.
-   - Salvar primeiro na biblioteca.
-   - Prateleira opcional.
-   - Avisar quando livro já existir.
-6. Detalhes do livro
-   - Completar informações.
-   - Edição das informações pessoais.
-   - Aparência personalizada.
-   - Avaliação.
-   - Status e progresso.
-7. Sessão de leitura estilo Ziggur — CONCLUÍDO
-   - Ao tocar em Começar, abrir uma tela própria de leitura.
-   - Mostrar capa/livro selecionado.
-   - Cronômetro grande.
-   - Pausar/continuar.
-   - Finalizar sessão.
-   - Informar página em que parou.
-   - Calcular páginas lidas.
-   - Salvar duração da sessão.
-   - Atualizar o progresso do livro.
-   - Atualizar automaticamente a tela Ler, calendário, sequência e insights depois da sessão.
-8. Meta diária personalizada — CONCLUÍDO
-   - Cada usuário escolhe quantos minutos/páginas quer ler por dia.
-9. Tela Ler — CONCLUÍDO
-   - Deixar a experiência mais próxima do Ziggur, mantendo a identidade visual do Crownly.
-   - Mostrar meta diária, progresso e livros atuais.
-   - Encaminhar para a nova tela de sessão com cronômetro.
-   - AJUSTE PENDENTE: se o usuário não tiver nenhum livro com status “Lendo”, mostrar um estado vazio normal, sem abrir alerta repetidamente.
-10. Insights — CONCLUÍDO
-    - Semana/mês/ano.
-    - Tempo, páginas, ritmo, sessões e livros concluídos.
-11. Calendário e streak — CONCLUÍDO
-    - Dias lidos.
-    - Sequência.
-    - Tempo e páginas por dia.
-12. Conquistas — CONCLUÍDO
-    - Criar mais conquistas.
-    - Critérios e desbloqueios automáticos.
-    - Tokens recebidos ao desbloquear conquistas.
-    - Saldo de tokens no perfil.
-13. Meu caderno de leitura — CONCLUÍDO
-    - Trechos.
-    - Observações.
-    - Notas por livro.
-    - Organizar registros por livro.
-    - Página opcional em trechos e observações.
-    - Criar, editar e excluir registros.
-14. Teclado e formulários — CONCLUÍDO
-    - Login.
-    - Cadastro.
-    - Demais telas com input.
-    - Garantir que teclado não cubra campos.
-15. Home — CONCLUÍDO
-    - Dashboard.
-    - Meta.
-    - Streak.
-    - Páginas.
-    - Livro atual.
-    - Insights rápidos.
-16. Widgets do celular — FALTA TESTAR
-    - Sequência.
-    - Livro atual.
-    - Meta diária.
-    - Progresso.
-17. Configurações — CONCLUÍDO
-    - Conta.
-    - Tema.
-    - Preferências de leitura.
-18. Identidade visual
-    - Trocar mais para frente o símbolo atual da coroa por um símbolo/logo melhor para o Crownly.
-    - Revisar ícones e pequenos detalhes visuais.
-19. Backend e modelo de dados
-    - Consolidar personalizações por usuário.
-    - Revisar consultas.
-    - Preparar migração de armazenamento de imagens.
-20. Hospedagem
-    - MySQL → Supabase/PostgreSQL.
-    - Imagens → Supabase Storage.
-    - Backend hospedado/publicado.
-21. Finalização
-    - Segurança.
-    - Performance.
-    - Build Android.
-    - Testes finais.
-    
-Futuro — Loja e recompensas
-- Usar os tokens das conquistas.
-- Molduras de perfil.
-- Temas e estilos visuais.
-- Estilos de prateleira.
-- Variações da coroa.
-- Personagens cosméticos.
-- Outras recompensas de personalização.
+CROWNLY — PENDÊNCIAS OFICIAIS ATUALIZADAS
+Atualização: 12/10/2026
 
-------------------
-Nos "Todos os meus livros", se eu adiciono dois livros ele fica com um espaço no meio e cada livro fica de um lado, quero que eles fiquem um do lado do outro.
-Ainda em Todos meus livros, cada livro está com um tamanho diferente, quero eles do mesmo tamanho.
+1. BIBLIOTECA E PRATELEIRAS — CONCLUÍDO, COM AJUSTES PENDENTES
 
-Na parte da prateleira, quando eu clico em mais ele me joga pro catálogo, quero que me jogue para "Todos os meus livros" quando eu clicar em "+".
-Ainda na parte da prateleira, quero que os livros ficam um pouco menor, querendo que caiba (com a capa para frente") seis livros. E também, que, que o livro estiver deitado (por de lado) eu consiga arrastar eles e colocar um em cima do outro, com no máximo 4. 
-Essa parte de arrastar quero que valha também para qualquer outro formato, me deixando colocar os livros em qualquer lugar que eu quiser na parte de editar.
+Funcionalidades concluídas:
+• Todos os meus livros.
+• Livro pode ficar sem prateleira.
+• Tirar livros de uma prateleira.
+• Mover livros entre prateleiras.
+• Criar, renomear, reordenar e excluir prateleiras.
+• Excluir prateleira sem excluir os livros da biblioteca.
+• Remover livros da biblioteca.
 
-Na parte de "Arrumar estante", quando eu clico no livro e aparece o card de "Opções do Livro" quero que esse card deslize também, igual da parte do catálogo.
+Ajustes pendentes — Todos os meus livros:
+• Corrigir o espaçamento: quando houver apenas dois livros, eles devem ficar lado a lado, sem um espaço grande no meio.
+• Padronizar o tamanho dos livros, mantendo todas as capas e cards com as mesmas dimensões.
+• Implementar filtros por status: Lendo, Quero ler, Lido, Pausado e Abandonado.
+• Manter o alinhamento correto independentemente da quantidade de livros.
+
+Ajustes pendentes — Prateleiras:
+• Ao clicar no botão (+) de uma prateleira, abrir primeiro a tela com os livros já salvos na biblioteca.
+• Permitir selecionar livros existentes para adicioná-los à prateleira.
+• Disponibilizar a opção “Ver catálogo” para encontrar outros livros.
+• Diminuir o tamanho dos livros no modo “Capa para frente”, permitindo visualizar seis livros por fileira.
+• Manter as capas e lombadas personalizadas.
+
+Ajustes pendentes — Arrumar estante:
+• Permitir arrastar livremente os livros durante a edição.
+• Permitir posicionar os livros em qualquer espaço disponível da prateleira.
+• Aplicar o posicionamento livre aos diferentes formatos de visualização.
+• Permitir empilhar livros deitados, com no máximo quatro livros por pilha.
+• Possibilitar mover pilhas completas e retirar livros individualmente.
+• Impedir sobreposições indevidas.
+• Salvar a organização personalizada no banco de dados.
+• Fazer o card “Opções do Livro” deslizar para baixo até desaparecer, como no catálogo.
+
+2. CAPAS E LOMBADAS PERSONALIZADAS — CONCLUÍDO
+
+• Capa personalizada por usuário.
+• Capa enviada torna-se global quando não existe capa original.
+• Lombada personalizada.
+• Lombada global quando não existe.
+• Restaurar capa ou lombada original.
+• Utilizar lombada real nas visualizações de lombada e deitado.
+• Aplicar as personalizações em Detalhes, Biblioteca, Todos os meus livros e leitura.
+
+3. CATÁLOGO — FUNCIONANDO, COM VALIDAÇÃO FINAL
+
+Funcionalidades implementadas:
+• Pesquisa geral de livros e autores.
+• Pesquisa em português e outros idiomas.
+• Priorização de edições brasileiras.
+• Gêneros e filtros.
+• Recomendações baseadas nas preferências literárias.
+• Redução de livros duplicados.
+• Cache de resultados.
+• Carregamento progressivo.
+• Botão “Carregar mais livros”.
+• Card de informações com gesto para deslizar e fechar.
+
+Verificações pendentes:
+• Confirmar que as capas e os autores estão corretos.
+• Melhorar a precisão das diferentes edições.
+• Testar pesquisas menos conhecidas.
+• Verificar a paginação.
+• Garantir que buscas antigas sejam canceladas ou ignoradas ao sair da tela.
+• Continuar otimizando o desempenho.
+
+4. SCANNER ISBN — FUNCIONANDO
+
+• Câmera corrigida no Expo Go.
+• Reconhecimento de códigos de barras EAN-13.
+• Identificação do ISBN.
+• Pesquisa da edição correspondente.
+• Abertura do card do livro.
+• Adição à biblioteca mediante confirmação.
+
+Observação: manter a versão anterior do ScannerIsbnCamera.js, que funcionou corretamente. A última alteração visual foi descartada.
+
+5. FLUXO DE ADICIONAR LIVROS — AJUSTES PENDENTES
+
+Funcionalidades existentes:
+• Catálogo.
+• Scanner ISBN.
+• Cadastro manual.
+• Verificação de livros já existentes.
+• Integração com a biblioteca e as prateleiras.
+
+Alterações solicitadas:
+• Substituir o botão único do card de detalhes por dois botões.
+
+Botão 1 — “Adicionar em Meus Livros”:
+• Adicionar o livro somente à biblioteca.
+• Não vincular automaticamente a uma prateleira.
+
+Botão 2 — “Adicionar na Prateleira”:
+• Abrir uma tela com as prateleiras existentes.
+• Permitir selecionar a prateleira de destino.
+• Oferecer a opção “Criar nova prateleira”.
+• Permitir criar a prateleira e adicionar o livro nela.
+• Garantir que o livro também faça parte da biblioteca.
+
+Regras:
+• Não cadastrar livros no banco durante pesquisas.
+• Evitar duplicidades.
+• Permitir colocar em uma prateleira um livro já existente na biblioteca.
+• Preservar o livro selecionado durante todo o processo.
+
+6. DETALHES DO LIVRO — REVISÃO PENDENTE
+
+• Completar informações bibliográficas.
+• Revisar edição das informações pessoais.
+• Revisar avaliação do livro.
+• Revisar status e progresso.
+• Melhorar detalhes da aparência.
+• Garantir a aplicação das capas e lombadas personalizadas.
+• Sincronizar corretamente os dados com biblioteca, sessões de leitura e insights.
+
+7. SESSÃO DE LEITURA ESTILO ZIGGUR — CONCLUÍDO
+
+• Tela própria de leitura.
+• Capa do livro selecionado.
+• Cronômetro grande.
+• Pausar e continuar.
+• Finalizar sessão.
+• Registrar página final.
+• Calcular páginas lidas.
+• Salvar duração.
+• Atualizar progresso.
+• Atualizar automaticamente Ler, calendário, sequência e insights.
+
+8. META DIÁRIA PERSONALIZADA — CONCLUÍDO
+
+• Cada usuário define suas próprias metas de minutos e páginas de leitura.
+
+9. TELA LER — CONCLUÍDO, COM AJUSTE PENDENTE
+
+Funcionalidades concluídas:
+• Meta diária.
+• Progresso.
+• Livros atuais.
+• Acesso à sessão de leitura.
+• Interface inspirada no Ziggur, mantendo a identidade do Crownly.
+
+Ajuste pendente:
+• Quando não houver livros com status “Lendo”, exibir um estado vazio normal.
+• Não apresentar alertas repetidos.
+• Oferecer um caminho para escolher ou adicionar um livro.
+
+10. INSIGHTS — CONCLUÍDO
+
+• Estatísticas por semana, mês e ano.
+• Tempo de leitura.
+• Páginas lidas.
+• Ritmo de leitura.
+• Sessões realizadas.
+• Livros concluídos.
+
+11. CALENDÁRIO E STREAK — CONCLUÍDO
+
+• Dias em que houve leitura.
+• Sequência de dias.
+• Tempo lido por dia.
+• Páginas lidas por dia.
+
+12. CONQUISTAS — CONCLUÍDO
+
+• Conquistas com critérios próprios.
+• Desbloqueio automático.
+• Recompensa em tokens.
+• Saldo de tokens no perfil.
+
+13. MEU CADERNO DE LEITURA — CONCLUÍDO
+
+• Trechos.
+• Observações.
+• Notas por livro.
+• Organização por livro.
+• Página opcional nos registros.
+• Criar, editar e excluir registros.
+
+14. TECLADO E FORMULÁRIOS — CONCLUÍDO
+
+• Login.
+• Cadastro.
+• Demais formulários.
+• Ajustes para impedir que o teclado cubra os campos.
+
+15. HOME — CONCLUÍDO
+
+• Dashboard.
+• Meta diária.
+• Streak.
+• Páginas.
+• Livro atual.
+• Insights rápidos.
+
+16. WIDGETS DO CELULAR — FALTA TESTAR
+
+• Sequência de leitura.
+• Livro atual.
+• Meta diária.
+• Progresso.
+
+17. CONFIGURAÇÕES — CONCLUÍDO
+
+• Conta.
+• Tema.
+• Preferências de leitura.
+
+18. IDENTIDADE VISUAL — PENDENTE PARA O FINAL
+
+• Substituir futuramente o símbolo atual da coroa por um logo melhor.
+• Desenvolver uma identidade visual mais marcante.
+• Revisar ícones.
+• Padronizar detalhes da interface.
+• Manter a identidade clara, minimalista e elegante do Crownly.
+
+19. BACKEND E MODELO DE DADOS — REVISÃO PENDENTE
+
+• Consolidar personalizações por usuário.
+• Revisar consultas.
+• Garantir consistência entre biblioteca e prateleiras.
+• Preparar armazenamento das posições personalizadas dos livros.
+• Preparar migração do armazenamento de imagens.
+• Revisar relacionamentos e integridade dos dados.
+
+20. HOSPEDAGEM — PENDENTE
+
+• Planejar migração de MySQL para Supabase/PostgreSQL.
+• Migrar imagens para Supabase Storage.
+• Hospedar o backend.
+• Configurar o ambiente de produção.
+• Testar conexões e permissões.
+
+21. FINALIZAÇÃO — PENDENTE
+
+• Segurança.
+• Performance.
+• Build Android.
+• Testes finais.
+• Revisão geral dos fluxos.
+• Preparação para distribuição.
+
+22. NAVEGAÇÃO POR GESTOS — NOVA PENDÊNCIA
+
+• Permitir trocar de aba deslizando horizontalmente com o dedo.
+• Deslizar para a esquerda para avançar.
+• Deslizar para a direita para voltar.
+• Manter a barra de navegação inferior.
+• Preservar os dados e o estado das telas.
+• Evitar conflitos com carrosséis, listas horizontais e gestos de movimentação de livros.
+
+23. RECONHECIMENTO DE LIVROS POR FOTO DA CAPA (OCR) — NOVA FUNCIONALIDADE
+
+• Tirar uma foto da capa.
+• Escolher uma imagem da galeria.
+• Reconhecer textos presentes na capa.
+• Identificar possíveis títulos e autores.
+• Pesquisar livros correspondentes no catálogo.
+• Apresentar sugestões para confirmação.
+• Permitir corrigir o texto reconhecido.
+• Não adicionar livros automaticamente.
+• Evitar armazenar fotografias desnecessariamente.
+
+FUTURO — LOJA E RECOMPENSAS
+
+• Loja utilizando tokens conquistados.
+• Molduras de perfil.
+• Temas e estilos visuais.
+• Estilos de prateleira.
+• Variações da coroa.
+• Personagens cosméticos.
+• Outras recompensas de personalização.
+
+ORDEM DE DESENVOLVIMENTO DEFINIDA
+
+ETAPA 1 — TODOS OS MEUS LIVROS
+• Corrigir o espaço entre dois livros.
+• Padronizar tamanho das capas.
+• Implementar filtros por status.
+
+ETAPA 2 — FLUXO DE ADICIONAR LIVROS
+• Botão (+) das prateleiras abrindo os livros existentes.
+• Opção “Ver catálogo”.
+• Dois botões de adição no card.
+• Tela para escolher ou criar uma prateleira.
+
+ETAPA 3 — ORGANIZAÇÃO DAS PRATELEIRAS
+• Seis capas por fileira.
+• Posicionamento livre.
+• Arrastar e reorganizar livros.
+• Empilhar até quatro livros deitados.
+• Salvar posições.
+• Card “Opções do Livro” com fechamento por gesto.
+
+ETAPA 4 — OCR
+• Foto da capa.
+• Imagem da galeria.
+• Reconhecimento de título e autor.
+• Pesquisa no catálogo.
+• Confirmação do livro.
+
+ETAPA 5 — NAVEGAÇÃO E AJUSTES
+• Navegação entre abas por gesto.
+• Estado vazio da tela Ler.
+• Revisão de Detalhes do Livro.
+• Teste dos widgets.
+
+ETAPA 6 — FINALIZAÇÃO DO CROWNLY
+• Backend e banco de dados.
+• Migração e hospedagem.
+• Identidade visual.
+• Segurança e desempenho.
+• Build Android.
+• Testes finais.

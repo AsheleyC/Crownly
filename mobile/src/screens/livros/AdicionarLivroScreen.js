@@ -29,6 +29,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { api } from '../../services/api';
 import CrownlyInput from '../../components/CrownlyInput';
 import BookCover from '../../components/BookCover';
+import ScannerIsbnCamera from '../../components/ScannerIsbnCamera';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.92;
@@ -1419,6 +1420,18 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         );
     }
 
+    if (cameraAberta) {
+        return (
+            <ScannerIsbnCamera
+                onClose={() => {
+                    setCameraAberta(false);
+                    setEscaneando(false);
+                }}
+                onScan={codigoEscaneado}
+            />
+        );
+    }
+
     return (
         <SafeAreaView style={[
             styles.container,
@@ -1584,43 +1597,6 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             )}
                         </Animated.View>
                     </KeyboardAvoidingView>
-                </View>
-            </Modal>
-
-            <Modal
-                visible={cameraAberta}
-                animationType="slide"
-                onRequestClose={() => setCameraAberta(false)}
-            >
-                <View style={styles.cameraContainer}>
-                    <CameraView
-                        style={StyleSheet.absoluteFillObject}
-                        facing="back"
-                        barcodeScannerSettings={{ barcodeTypes: ['ean13'] }}
-                        onBarcodeScanned={escaneando ? undefined : codigoEscaneado}
-                    />
-
-                    <SafeAreaView style={styles.cameraContent}>
-                        <View style={styles.cameraHeader}>
-                            <Pressable
-                                onPress={() => setCameraAberta(false)}
-                                style={styles.cameraClose}
-                            >
-                                <Ionicons name="close" size={29} color="#FFFFFF" />
-                            </Pressable>
-
-                            <Text style={styles.cameraTitle}>Escaneie o ISBN</Text>
-                            <View style={styles.cameraSpace} />
-                        </View>
-
-                        <View style={styles.scanArea}>
-                            <View style={styles.scanFrame} />
-                        </View>
-
-                        <Text style={styles.cameraInstruction}>
-                            Posicione o código de barras do livro dentro da área.
-                        </Text>
-                    </SafeAreaView>
                 </View>
             </Modal>
 
