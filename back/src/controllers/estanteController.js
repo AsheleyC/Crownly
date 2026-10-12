@@ -105,7 +105,11 @@ async function renomear(req, res) {
             });
         }
 
-        const alterada = await EstanteModel.renomear(req.usuarioId, Number(req.params.id), nome);
+        const alterada = await EstanteModel.renomear(
+            req.usuarioId,
+            Number(req.params.id),
+            nome
+        );
 
         if (!alterada) {
             return res.status(404).json({
@@ -127,7 +131,10 @@ async function renomear(req, res) {
 
 async function excluir(req, res) {
     try {
-        const excluida = await EstanteModel.excluir(req.usuarioId, Number(req.params.id));
+        const excluida = await EstanteModel.excluir(
+            req.usuarioId,
+            Number(req.params.id)
+        );
 
         if (!excluida) {
             return res.status(404).json({
@@ -157,7 +164,10 @@ async function reordenar(req, res) {
             });
         }
 
-        await EstanteModel.reordenar(req.usuarioId, ordem.map(Number));
+        await EstanteModel.reordenar(
+            req.usuarioId,
+            ordem.map(Number)
+        );
 
         return res.json({
             mensagem: 'Prateleiras reordenadas.'
@@ -167,6 +177,73 @@ async function reordenar(req, res) {
 
         return res.status(500).json({
             mensagem: 'Erro ao reordenar prateleiras.'
+        });
+    }
+}
+
+// Nova função: salva a ordem dos livros em uma prateleira.
+async function reordenarLivros(req, res) {
+    try {
+        const estanteId = Number(req.params.id);
+        const ordem = req.body?.ordem;
+
+        if (
+            !Number.isSafeInteger(estanteId) ||
+            estanteId <= 0
+        ) {
+            return res.status(400).json({
+                mensagem: 'Prateleira inválida.'
+            });
+        }
+
+        if (!Array.isArray(ordem)) {
+            return res.status(400).json({
+                mensagem: 'Envie um array com a ordem dos livros.'
+            });
+        }
+
+        const ids = ordem.map(Number);
+
+        const idsValidos = ids.every(
+            id => Number.isSafeInteger(id) && id > 0
+        );
+
+        const semRepeticoes = new Set(ids).size === ids.length;
+
+        if (!idsValidos || !semRepeticoes) {
+            return res.status(400).json({
+                mensagem: 'A ordem contém IDs inválidos ou repetidos.'
+            });
+        }
+
+        const resultado = await EstanteModel.reordenarLivros(
+            req.usuarioId,
+            estanteId,
+            ids
+        );
+
+        if (resultado === 'estante_nao_encontrada') {
+            return res.status(404).json({
+                mensagem: 'Prateleira não encontrada.'
+            });
+        }
+
+        if (resultado === 'ordem_invalida') {
+            return res.status(400).json({
+                mensagem:
+                    'A lista deve conter todos os livros da prateleira, sem faltar ou repetir nenhum.'
+            });
+        }
+
+        return res.json({
+            mensagem: 'Ordem dos livros salva com sucesso.',
+            ordem: ids
+        });
+    } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+            mensagem: 'Erro ao salvar a ordem dos livros.'
         });
     }
 }
@@ -256,7 +333,8 @@ async function removerLivro(req, res) {
         }
 
         return res.json({
-            mensagem: 'Livro removido da prateleira. Ele continua na sua biblioteca.'
+            mensagem:
+                'Livro removido da prateleira. Ele continua na sua biblioteca.'
         });
     } catch (error) {
         console.error(error);
@@ -274,6 +352,7 @@ module.exports = {
     renomear,
     excluir,
     reordenar,
+    reordenarLivros,
     adicionarLivro,
     alterarLivro,
     removerLivro

@@ -250,7 +250,83 @@ async function reordenar(usuarioId, ids) {
     }
 }
 
-async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'capa') {
+// Nova função: ordena os livros sem alterar a estante
+// à qual pertencem, nem a forma como são exibidos.
+async function reordenarLivros(usuarioId, estanteId, ids) {
+    const connection = await pool.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const [estantes] = await connection.query(
+            `SELECT id
+             FROM estantes
+             WHERE id = ?
+             AND usuario_id = ?
+             LIMIT 1
+             FOR UPDATE`,
+            [estanteId, usuarioId]
+        );
+
+        if (!estantes.length) {
+            await connection.rollback();
+            return 'estante_nao_encontrada';
+        }
+
+        const [livrosAtuais] = await connection.query(
+            `SELECT livro_id
+             FROM estante_livros
+             WHERE estante_id = ?
+             ORDER BY ordem, id
+             FOR UPDATE`,
+            [estanteId]
+        );
+
+        const atuais = livrosAtuais.map(
+            item => Number(item.livro_id)
+        );
+
+        const enviados = new Set(ids);
+        const atuaisSet = new Set(atuais);
+
+        const mesmaQuantidade = ids.length === atuais.length;
+
+        const mesmosLivros =
+            mesmaQuantidade &&
+            ids.every(id => atuaisSet.has(id)) &&
+            atuais.every(id => enviados.has(id));
+
+        if (!mesmosLivros) {
+            await connection.rollback();
+            return 'ordem_invalida';
+        }
+
+        for (let i = 0; i < ids.length; i++) {
+            await connection.query(
+                `UPDATE estante_livros
+                 SET ordem = ?
+                 WHERE estante_id = ?
+                 AND livro_id = ?`,
+                [i, estanteId, ids[i]]
+            );
+        }
+
+        await connection.commit();
+        return 'ok';
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
+async function adicionarLivro(
+    usuarioId,
+    estanteId,
+    livroId,
+    visualizacao = 'capa'
+) {
     const [estante] = await pool.query(
         `SELECT id
          FROM estantes
@@ -273,11 +349,13 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
 
     if (!biblioteca.length) return false;
 
+    // Preserva a regra atual do Crownly:
+    // um livro pertence a apenas uma prateleira por vez.
     await pool.query(
         `DELETE el
          FROM estante_livros el
          INNER JOIN estantes e
-            ON e.id = el.estante_id
+             ON e.id = el.estante_id
          WHERE e.usuario_id = ?
          AND el.livro_id = ?`,
         [usuarioId, livroId]
@@ -291,7 +369,8 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
     );
 
     await pool.query(
-        `INSERT INTO estante_livros (estante_id, livro_id, visualizacao, ordem)
+        `INSERT INTO estante_livros
+         (estante_id, livro_id, visualizacao, ordem)
          VALUES (?, ?, ?, ?)`,
         [
             estanteId,
@@ -304,11 +383,16 @@ async function adicionarLivro(usuarioId, estanteId, livroId, visualizacao = 'cap
     return true;
 }
 
-async function alterarVisualizacao(usuarioId, estanteId, livroId, visualizacao) {
+async function alterarVisualizacao(
+    usuarioId,
+    estanteId,
+    livroId,
+    visualizacao
+) {
     const [resultado] = await pool.query(
         `UPDATE estante_livros el
          INNER JOIN estantes e
-            ON e.id = el.estante_id
+             ON e.id = el.estante_id
          SET el.visualizacao = ?
          WHERE el.estante_id = ?
          AND el.livro_id = ?
@@ -329,7 +413,7 @@ async function removerLivro(usuarioId, estanteId, livroId) {
         `DELETE el
          FROM estante_livros el
          INNER JOIN estantes e
-            ON e.id = el.estante_id
+             ON e.id = el.estante_id
          WHERE el.estante_id = ?
          AND el.livro_id = ?
          AND e.usuario_id = ?`,
@@ -350,6 +434,7 @@ module.exports = {
     renomear,
     excluir,
     reordenar,
+    reordenarLivros,
     adicionarLivro,
     alterarVisualizacao,
     removerLivro
