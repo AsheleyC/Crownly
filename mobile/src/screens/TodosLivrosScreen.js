@@ -1,4 +1,9 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+    useCallback,
+    useMemo,
+    useRef,
+    useState
+} from 'react';
 import {
     Dimensions,
     FlatList,
@@ -30,9 +35,11 @@ const MARGEM_HORIZONTAL = 20;
 const ESPACO_LIVROS = 12;
 
 const LARGURA_LIVRO =
-    (SCREEN_WIDTH -
+    (
+        SCREEN_WIDTH -
         MARGEM_HORIZONTAL * 2 -
-        ESPACO_LIVROS * (NUM_COLUNAS - 1)) / NUM_COLUNAS;
+        ESPACO_LIVROS * (NUM_COLUNAS - 1)
+    ) / NUM_COLUNAS;
 
 const ALTURA_CAPA = LARGURA_LIVRO * 1.5;
 
@@ -62,9 +69,19 @@ function idLivro(livro) {
     return String(livro?.livro_id ?? '');
 }
 
-export default function TodosLivrosScreen({ navigation }) {
+export default function TodosLivrosScreen({
+    navigation,
+    route
+}) {
     const theme = useTheme();
     const { token } = useAuth();
+
+    const estanteId = route?.params?.estanteId ?? null;
+    const estanteNome = route?.params?.estanteNome ?? '';
+
+    const modoAdicionar = estanteId !== null &&
+        estanteId !== undefined &&
+        String(estanteId).length > 0;
 
     const [livros, setLivros] = useState([]);
     const [estantes, setEstantes] = useState([]);
@@ -78,13 +95,19 @@ export default function TodosLivrosScreen({ navigation }) {
     const [erro, setErro] = useState('');
     const [livroEstante, setLivroEstante] = useState(null);
 
-    // Exclusão múltipla de livros
+    // Mantém a exclusão múltipla existente.
     const [modoSelecao, setModoSelecao] = useState(false);
     const [selecionados, setSelecionados] = useState([]);
-    const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+    const [confirmarExclusao, setConfirmarExclusao] =
+        useState(false);
     const [removendo, setRemovendo] = useState(false);
 
+    // Novo estado para adicionar livros a uma prateleira.
+    const [adicionandoNaPrateleira, setAdicionandoNaPrateleira] =
+        useState(false);
+
     const removendoRef = useRef(false);
+    const adicionandoRef = useRef(false);
 
     useFocusEffect(
         useCallback(() => {
@@ -192,6 +215,22 @@ export default function TodosLivrosScreen({ navigation }) {
         }
     }
 
+    const estanteDestino = useMemo(() => {
+        if (!modoAdicionar) return null;
+
+        return estantes.find(
+            estante => String(estante.id) === String(estanteId)
+        ) || null;
+    }, [estantes, estanteId, modoAdicionar]);
+
+    const idsJaNaPrateleira = useMemo(() => {
+        return new Set(
+            (estanteDestino?.livros || [])
+                .map(idLivro)
+                .filter(Boolean)
+        );
+    }, [estanteDestino]);
+
     const livrosFiltrados = useMemo(() => {
         const termo = normalizarTexto(busca);
 
@@ -220,11 +259,15 @@ export default function TodosLivrosScreen({ navigation }) {
     const livrosSelecionados = useMemo(() => {
         const ids = new Set(selecionados);
 
-        return livros.filter(livro => ids.has(idLivro(livro)));
+        return livros.filter(livro =>
+            ids.has(idLivro(livro))
+        );
     }, [livros, selecionados]);
 
+    const quantidadeSelecionada = livrosSelecionados.length;
+
     function iniciarSelecao() {
-        if (removendoRef.current) return;
+        if (removendoRef.current || modoAdicionar) return;
 
         setLivroEstante(null);
         setSelecionados([]);
@@ -240,12 +283,21 @@ export default function TodosLivrosScreen({ navigation }) {
     }
 
     function alternarSelecao(livro) {
-        if (removendoRef.current) return;
+        if (
+            removendoRef.current ||
+            adicionandoRef.current
+        ) {
+            return;
+        }
 
         const id = idLivro(livro);
 
         if (!id) {
             setErro('Não foi possível identificar esse livro.');
+            return;
+        }
+
+        if (modoAdicionar && idsJaNaPrateleira.has(id)) {
             return;
         }
 
@@ -257,11 +309,20 @@ export default function TodosLivrosScreen({ navigation }) {
     }
 
     function selecionarVisiveis() {
-        if (removendoRef.current) return;
+        if (
+            removendoRef.current ||
+            adicionandoRef.current
+        ) {
+            return;
+        }
 
         const ids = livrosFiltrados
             .map(idLivro)
-            .filter(Boolean);
+            .filter(id =>
+                Boolean(id) &&
+                (!modoAdicionar ||
+                    !idsJaNaPrateleira.has(id))
+            );
 
         setSelecionados(anteriores =>
             [...new Set([...anteriores, ...ids])]
@@ -269,7 +330,12 @@ export default function TodosLivrosScreen({ navigation }) {
     }
 
     function solicitarExclusao() {
-        if (removendoRef.current || !livrosSelecionados.length) return;
+        if (
+            removendoRef.current ||
+            !livrosSelecionados.length
+        ) {
+            return;
+        }
 
         setConfirmarExclusao(true);
     }
@@ -277,6 +343,7 @@ export default function TodosLivrosScreen({ navigation }) {
     async function removerSelecionados() {
         if (
             removendoRef.current ||
+            modoAdicionar ||
             !token ||
             !livrosSelecionados.length
         ) {
@@ -297,7 +364,6 @@ export default function TodosLivrosScreen({ navigation }) {
         try {
             for (const id of removerIds) {
                 try {
-                    // Mesma rota de remoção usada em DetalhesLivroScreen.
                     await api(
                         `/livros/${encodeURIComponent(id)}/biblioteca`,
                         {
@@ -311,7 +377,7 @@ export default function TodosLivrosScreen({ navigation }) {
                     removidos.push(id);
                 } catch (error) {
                     console.warn(
-                        'Erro ao remover livro da biblioteca:',
+                        'Erro ao remover livro:',
                         id,
                         mensagemErro(error, 'Falha na remoção.')
                     );
@@ -320,38 +386,134 @@ export default function TodosLivrosScreen({ navigation }) {
                 }
             }
 
-            // Retira da tela somente os livros removidos com sucesso.
             if (removidos.length) {
                 const idsRemovidos = new Set(removidos);
 
                 setLivros(anteriores =>
                     anteriores.filter(
-                        livro => !idsRemovidos.has(idLivro(livro))
+                        livro =>
+                            !idsRemovidos.has(idLivro(livro))
                     )
                 );
             }
 
             if (falharam.length) {
-                // Mantém selecionados os livros que não foram removidos.
                 setSelecionados(falharam);
                 setModoSelecao(true);
 
                 setErro(
                     falharam.length === removerIds.length
-                        ? 'Não foi possível remover os livros selecionados. Nenhum deles foi removido.'
-                        : `${removidos.length} livro(s) removido(s). Não foi possível remover ${falharam.length} livro(s). Os que falharam continuam selecionados.`
+                        ? 'Não foi possível remover os livros selecionados.'
+                        : `${removidos.length} livro(s) removido(s). ${falharam.length} livro(s) não puderam ser removidos.`
                 );
             } else {
                 setSelecionados([]);
                 setModoSelecao(false);
             }
 
-            // Atualiza também os vínculos exibidos com as prateleiras.
             await carregar();
         } finally {
             removendoRef.current = false;
             setRemovendo(false);
         }
+    }
+
+    async function adicionarSelecionadosNaPrateleira() {
+        if (
+            !modoAdicionar ||
+            adicionandoRef.current ||
+            !token ||
+            !quantidadeSelecionada
+        ) {
+            return;
+        }
+
+        adicionandoRef.current = true;
+        setAdicionandoNaPrateleira(true);
+        setErro('');
+
+        const adicionados = [];
+        const falharam = [];
+
+        try {
+            for (const livro of livrosSelecionados) {
+                const id = idLivro(livro);
+
+                if (idsJaNaPrateleira.has(id)) continue;
+
+                try {
+                    await api(
+                        `/estantes/${estanteId}/livros`,
+                        {
+                            method: 'POST',
+                            headers: {
+                                Authorization: `Bearer ${token}`
+                            },
+                            body: JSON.stringify({
+                                livro_id: livro.livro_id,
+                                visualizacao:
+                                    livro.visualizacao || 'capa'
+                            })
+                        }
+                    );
+
+                    adicionados.push(id);
+                } catch (error) {
+                    console.warn(
+                        'Erro ao adicionar livro à prateleira:',
+                        id,
+                        mensagemErro(error, 'Falha na inclusão.')
+                    );
+
+                    falharam.push(id);
+                }
+            }
+
+            if (falharam.length) {
+                setSelecionados(falharam);
+
+                await carregar();
+
+                setErro(
+                    adicionados.length
+                        ? `${adicionados.length} livro(s) adicionado(s), mas ${falharam.length} não puderam ser adicionados.`
+                        : 'Não foi possível adicionar os livros selecionados à prateleira.'
+                );
+
+                return;
+            }
+
+            setSelecionados([]);
+
+            if (adicionados.length) {
+                // A biblioteca recarrega ao recuperar o foco.
+                navigation.goBack();
+            } else {
+                await carregar();
+            }
+        } catch (error) {
+            setErro(
+                mensagemErro(
+                    error,
+                    'Não foi possível concluir a operação.'
+                )
+            );
+        } finally {
+            adicionandoRef.current = false;
+            setAdicionandoNaPrateleira(false);
+        }
+    }
+
+    function abrirCatalogo() {
+        if (adicionandoRef.current) return;
+
+        navigation.navigate('AdicionarLivro', {
+            estanteId,
+            estanteNome:
+                estanteNome ||
+                estanteDestino?.nome ||
+                ''
+        });
     }
 
     async function colocarNaEstante(estante) {
@@ -368,7 +530,8 @@ export default function TodosLivrosScreen({ navigation }) {
                 },
                 body: JSON.stringify({
                     livro_id: livroEstante.livro_id,
-                    visualizacao: livroEstante.visualizacao || 'capa'
+                    visualizacao:
+                        livroEstante.visualizacao || 'capa'
                 })
             });
 
@@ -428,7 +591,7 @@ export default function TodosLivrosScreen({ navigation }) {
     }
 
     function abrirDetalhes(livro) {
-        if (modoSelecao) {
+        if (modoAdicionar || modoSelecao) {
             alternarSelecao(livro);
             return;
         }
@@ -439,29 +602,44 @@ export default function TodosLivrosScreen({ navigation }) {
     }
 
     function renderLivro({ item }) {
-        const selecionado = selecionados.includes(idLivro(item));
+        const id = idLivro(item);
+        const selecionado = selecionados.includes(id);
+        const jaNaPrateleira =
+            modoAdicionar && idsJaNaPrateleira.has(id);
+
+        const selecionando = modoSelecao || modoAdicionar;
 
         return (
             <View style={styles.bookCard}>
                 <Pressable
                     onPress={() => abrirDetalhes(item)}
+                    disabled={jaNaPrateleira || adicionandoNaPrateleira}
                     accessibilityRole="button"
                     accessibilityLabel={
-                        modoSelecao
-                            ? `${selecionado ? 'Desmarcar' : 'Selecionar'} ${item.titulo}`
-                            : `Abrir detalhes de ${item.titulo}`
+                        jaNaPrateleira
+                            ? `${item.titulo} já está na prateleira`
+                            : selecionando
+                                ? `${selecionado ? 'Desmarcar' : 'Selecionar'} ${item.titulo}`
+                                : `Abrir detalhes de ${item.titulo}`
                     }
                     style={({ pressed }) => [
                         styles.bookPress,
-                        { opacity: pressed ? 0.72 : 1 }
+                        {
+                            opacity: jaNaPrateleira
+                                ? 0.55
+                                : pressed
+                                    ? 0.72
+                                    : 1
+                        }
                     ]}
                 >
                     <View
                         style={[
                             styles.coverWrapper,
-                            modoSelecao &&
+                            selecionando &&
                                 selecionado && {
-                                    borderColor: theme.colors.primary,
+                                    borderColor:
+                                        theme.colors.primary,
                                     borderWidth: 3
                                 }
                         ]}
@@ -474,7 +652,7 @@ export default function TodosLivrosScreen({ navigation }) {
                             iconSize={28}
                         />
 
-                        {modoSelecao && (
+                        {selecionando && (
                             <View
                                 pointerEvents="none"
                                 style={[
@@ -490,16 +668,19 @@ export default function TodosLivrosScreen({ navigation }) {
                                     style={[
                                         styles.selectionIcon,
                                         {
-                                            backgroundColor: selecionado
-                                                ? theme.colors.primary
-                                                : 'rgba(0,0,0,0.50)',
+                                            backgroundColor:
+                                                selecionado ||
+                                                jaNaPrateleira
+                                                    ? theme.colors.primary
+                                                    : 'rgba(0,0,0,0.50)',
                                             borderColor: '#FFFFFF'
                                         }
                                     ]}
                                 >
                                     <Ionicons
                                         name={
-                                            selecionado
+                                            selecionado ||
+                                            jaNaPrateleira
                                                 ? 'checkmark'
                                                 : 'ellipse-outline'
                                         }
@@ -527,15 +708,23 @@ export default function TodosLivrosScreen({ navigation }) {
                         ellipsizeMode="tail"
                         style={[
                             styles.bookAuthor,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         {item.autor || 'Autor não informado'}
                     </Text>
                 </Pressable>
 
-                {modoSelecao ? (
+                {selecionando ? (
                     <Pressable
+                        disabled={
+                            jaNaPrateleira ||
+                            adicionandoNaPrateleira ||
+                            removendo
+                        }
                         onPress={() => alternarSelecao(item)}
                         style={[
                             styles.shelfButton,
@@ -546,13 +735,15 @@ export default function TodosLivrosScreen({ navigation }) {
                                     : theme.colors.surface,
                                 borderColor: selecionado
                                     ? theme.colors.primary
-                                    : theme.colors.outline
+                                    : theme.colors.outline,
+                                opacity: jaNaPrateleira ? 0.65 : 1
                             }
                         ]}
                     >
                         <Ionicons
                             name={
-                                selecionado
+                                selecionado ||
+                                jaNaPrateleira
                                     ? 'checkbox'
                                     : 'square-outline'
                             }
@@ -575,7 +766,11 @@ export default function TodosLivrosScreen({ navigation }) {
                                 }
                             ]}
                         >
-                            {selecionado ? 'Selecionado' : 'Selecionar'}
+                            {jaNaPrateleira
+                                ? 'Já está aqui'
+                                : selecionado
+                                    ? 'Selecionado'
+                                    : 'Selecionar'}
                         </Text>
                     </Pressable>
                 ) : (
@@ -584,8 +779,10 @@ export default function TodosLivrosScreen({ navigation }) {
                         style={({ pressed }) => [
                             styles.shelfButton,
                             {
-                                backgroundColor: theme.colors.surface,
-                                borderColor: theme.colors.outline,
+                                backgroundColor:
+                                    theme.colors.surface,
+                                borderColor:
+                                    theme.colors.outline,
                                 opacity: pressed ? 0.65 : 1
                             }
                         ]}
@@ -631,7 +828,7 @@ export default function TodosLivrosScreen({ navigation }) {
                         if (modoSelecao) cancelarSelecao();
                         else navigation.goBack();
                     }}
-                    disabled={removendo}
+                    disabled={removendo || adicionandoNaPrateleira}
                     style={({ pressed }) => [
                         styles.headerButton,
                         {
@@ -665,13 +862,15 @@ export default function TodosLivrosScreen({ navigation }) {
                             { color: theme.colors.text }
                         ]}
                     >
-                        {modoSelecao
-                            ? `${selecionados.length} selecionado(s)`
-                            : 'Todos os meus livros'}
+                        {modoAdicionar
+                            ? 'Adicionar à prateleira'
+                            : modoSelecao
+                                ? `${selecionados.length} selecionado(s)`
+                                : 'Todos os meus livros'}
                     </Text>
                 </View>
 
-                {!modoSelecao && (
+                {!modoSelecao && !modoAdicionar && (
                     <Pressable
                         onPress={iniciarSelecao}
                         disabled={carregando || !livros.length}
@@ -698,9 +897,11 @@ export default function TodosLivrosScreen({ navigation }) {
                     </Pressable>
                 )}
 
-                {!modoSelecao && (
+                {!modoSelecao && !modoAdicionar && (
                     <Pressable
-                        onPress={() => navigation.navigate('AdicionarLivro')}
+                        onPress={() =>
+                            navigation.navigate('AdicionarLivro')
+                        }
                         style={({ pressed }) => [
                             styles.headerButton,
                             {
@@ -716,6 +917,10 @@ export default function TodosLivrosScreen({ navigation }) {
                         />
                     </Pressable>
                 )}
+
+                {modoAdicionar && (
+                    <View style={styles.headerPlaceholder} />
+                )}
             </View>
         );
     }
@@ -723,6 +928,50 @@ export default function TodosLivrosScreen({ navigation }) {
     function renderFiltros() {
         return (
             <View style={styles.searchArea}>
+                {modoAdicionar && (
+                    <View
+                        style={[
+                            styles.destinationCard,
+                            {
+                                backgroundColor:
+                                    theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <Ionicons
+                            name="albums-outline"
+                            size={23}
+                            color={theme.colors.primary}
+                        />
+
+                        <View style={{ flex: 1 }}>
+                            <Text
+                                style={[
+                                    styles.destinationLabel,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                PRATELEIRA SELECIONADA
+                            </Text>
+
+                            <Text
+                                numberOfLines={1}
+                                style={[
+                                    styles.destinationName,
+                                    { color: theme.colors.text }
+                                ]}
+                            >
+                                {estanteNome ||
+                                    estanteDestino?.nome ||
+                                    'Prateleira'}
+                            </Text>
+                        </View>
+                    </View>
+                )}
+
                 <CrownlyInput
                     value={busca}
                     onChangeText={setBusca}
@@ -789,9 +1038,10 @@ export default function TodosLivrosScreen({ navigation }) {
                         </Text>
                     )}
 
-                    {modoSelecao &&
+                    {(modoSelecao || modoAdicionar) &&
                         livrosFiltrados.length > 0 &&
-                        !removendo && (
+                        !removendo &&
+                        !adicionandoNaPrateleira && (
                             <Pressable
                                 onPress={selecionarVisiveis}
                                 style={styles.selectAll}
@@ -802,7 +1052,7 @@ export default function TodosLivrosScreen({ navigation }) {
                                         { color: theme.colors.primary }
                                     ]}
                                 >
-                                    Selecionar visíveis
+                                    Selecionar disponíveis
                                 </Text>
                             </Pressable>
                         )}
@@ -821,11 +1071,18 @@ export default function TodosLivrosScreen({ navigation }) {
                 <View
                     style={[
                         styles.emptyIcon,
-                        { backgroundColor: theme.colors.surfaceVariant }
+                        {
+                            backgroundColor:
+                                theme.colors.surfaceVariant
+                        }
                     ]}
                 >
                     <Ionicons
-                        name={semLivros ? 'library-outline' : 'search-outline'}
+                        name={
+                            semLivros
+                                ? 'library-outline'
+                                : 'search-outline'
+                        }
                         size={34}
                         color={theme.colors.primary}
                     />
@@ -848,27 +1105,43 @@ export default function TodosLivrosScreen({ navigation }) {
                         { color: theme.colors.textSecondary }
                     ]}
                 >
-                    {semLivros
-                        ? 'Os livros que você salvar no Crownly aparecerão aqui, mesmo que não estejam em nenhuma prateleira.'
-                        : pesquisando
-                            ? 'Não encontramos livros com esse título ou autor.'
-                            : filtrando
-                                ? 'Você ainda não possui livros nesse filtro.'
-                                : 'Nenhum livro disponível.'}
+                    {semLivros && modoAdicionar
+                        ? 'Você ainda não possui livros na biblioteca. Procure um livro no catálogo para adicioná-lo a esta prateleira.'
+                        : semLivros
+                            ? 'Os livros que você salvar no Crownly aparecerão aqui, mesmo que não estejam em nenhuma prateleira.'
+                            : pesquisando
+                                ? 'Não encontramos livros com esse título ou autor.'
+                                : filtrando
+                                    ? 'Você ainda não possui livros nesse filtro.'
+                                    : 'Nenhum livro disponível.'}
                 </Text>
 
                 {semLivros &&
                     !pesquisando &&
                     !filtrando &&
-                    !modoSelecao && (
+                    !modoSelecao &&
+                    !modoAdicionar && (
                         <Button
                             mode="contained"
-                            onPress={() => navigation.navigate('AdicionarLivro')}
+                            onPress={() =>
+                                navigation.navigate('AdicionarLivro')
+                            }
                             style={styles.emptyButton}
                         >
                             Adicionar livro
                         </Button>
                     )}
+
+                {modoAdicionar && semLivros && (
+                    <Button
+                        mode="contained"
+                        icon="book-search-outline"
+                        onPress={abrirCatalogo}
+                        style={styles.emptyButton}
+                    >
+                        Ver catálogo
+                    </Button>
+                )}
 
                 {!semLivros &&
                     (filtrando || pesquisando) && (
@@ -905,7 +1178,10 @@ export default function TodosLivrosScreen({ navigation }) {
                         numberOfLines={2}
                         style={[
                             styles.dialogBook,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         {livroEstante?.titulo}
@@ -1004,7 +1280,10 @@ export default function TodosLivrosScreen({ navigation }) {
                                         <Text
                                             style={[
                                                 styles.dialogShelfTitle,
-                                                { color: theme.colors.text }
+                                                {
+                                                    color:
+                                                        theme.colors.text
+                                                }
                                             ]}
                                         >
                                             {estante.nome}
@@ -1033,7 +1312,10 @@ export default function TodosLivrosScreen({ navigation }) {
                             <Text
                                 style={[
                                     styles.noShelves,
-                                    { color: theme.colors.textSecondary }
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
                                 ]}
                             >
                                 Você ainda não criou nenhuma prateleira.
@@ -1086,7 +1368,10 @@ export default function TodosLivrosScreen({ navigation }) {
                     <Text
                         style={[
                             styles.deleteDescription,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         {quantidade === 1
@@ -1097,7 +1382,10 @@ export default function TodosLivrosScreen({ navigation }) {
                     <Text
                         style={[
                             styles.deleteWarning,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         Os livros também serão retirados das prateleiras
@@ -1128,14 +1416,158 @@ export default function TodosLivrosScreen({ navigation }) {
         );
     }
 
+    function renderRodapeSelecao() {
+        if (!modoSelecao && !modoAdicionar) return null;
+
+        return (
+            <View
+                style={[
+                    styles.selectionFooter,
+                    {
+                        backgroundColor: theme.colors.surface,
+                        borderTopColor: theme.colors.outline
+                    }
+                ]}
+            >
+                <View style={styles.selectionFooterText}>
+                    <Text
+                        style={[
+                            styles.selectedCount,
+                            { color: theme.colors.text }
+                        ]}
+                    >
+                        {quantidadeSelecionada}
+                        {quantidadeSelecionada === 1
+                            ? ' livro selecionado'
+                            : ' livros selecionados'}
+                    </Text>
+
+                    <Text
+                        style={[
+                            styles.selectedHint,
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
+                        ]}
+                    >
+                        {modoAdicionar
+                            ? 'Escolha os livros para esta prateleira'
+                            : 'Toque nas capas para selecionar'}
+                    </Text>
+                </View>
+
+                <Button
+                    mode="contained"
+                    icon={
+                        modoAdicionar
+                            ? 'check'
+                            : 'trash-can-outline'
+                    }
+                    buttonColor={
+                        modoAdicionar
+                            ? theme.colors.primary
+                            : theme.colors.error
+                    }
+                    textColor="#FFFFFF"
+                    onPress={
+                        modoAdicionar
+                            ? adicionarSelecionadosNaPrateleira
+                            : solicitarExclusao
+                    }
+                    disabled={
+                        !quantidadeSelecionada ||
+                        removendo ||
+                        adicionandoNaPrateleira
+                    }
+                    loading={removendo || adicionandoNaPrateleira}
+                    style={styles.removeButton}
+                    labelStyle={styles.removeButtonLabel}
+                >
+                    {modoAdicionar ? 'Adicionar' : 'Remover'}
+                </Button>
+            </View>
+        );
+    }
+
     return (
         <SafeAreaView
             style={[
                 styles.container,
-                { backgroundColor: theme.colors.background }
+                {
+                    backgroundColor:
+                        theme.colors.background
+                }
             ]}
         >
             {renderCabecalho()}
+
+            {modoAdicionar && (
+                <View
+                    style={styles.catalogShortcutArea}
+                >
+                    <Pressable
+                        onPress={abrirCatalogo}
+                        disabled={adicionandoNaPrateleira}
+                        style={({ pressed }) => [
+                            styles.catalogShortcut,
+                            {
+                                backgroundColor:
+                                    theme.colors.surface,
+                                borderColor:
+                                    theme.colors.outline,
+                                opacity: pressed ? 0.7 : 1
+                            }
+                        ]}
+                    >
+                        <View
+                            style={[
+                                styles.catalogIcon,
+                                {
+                                    backgroundColor:
+                                        theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name="search-outline"
+                                size={22}
+                                color={theme.colors.primary}
+                            />
+                        </View>
+
+                        <View style={{ flex: 1 }}>
+                            <Text
+                                style={[
+                                    styles.catalogTitle,
+                                    { color: theme.colors.text }
+                                ]}
+                            >
+                                Ver catálogo
+                            </Text>
+
+                            <Text
+                                style={[
+                                    styles.catalogDescription,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Procurar um livro que ainda não salvei
+                            </Text>
+                        </View>
+
+                        <Ionicons
+                            name="chevron-forward"
+                            size={19}
+                            color={theme.colors.textSecondary}
+                        />
+                    </Pressable>
+                </View>
+            )}
+
             {renderFiltros()}
 
             {carregando ? (
@@ -1159,14 +1591,17 @@ export default function TodosLivrosScreen({ navigation }) {
                     renderItem={renderLivro}
                     extraData={{
                         modoSelecao,
-                        selecionados
+                        modoAdicionar,
+                        selecionados,
+                        idsJaNaPrateleira
                     }}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                     keyboardDismissMode="on-drag"
                     contentContainerStyle={[
                         styles.list,
-                        modoSelecao && styles.listInSelection
+                        (modoSelecao || modoAdicionar) &&
+                            styles.listInSelection
                     ]}
                     columnWrapperStyle={styles.row}
                     initialNumToRender={12}
@@ -1177,56 +1612,7 @@ export default function TodosLivrosScreen({ navigation }) {
                 renderVazio()
             )}
 
-            {modoSelecao && (
-                <View
-                    style={[
-                        styles.selectionFooter,
-                        {
-                            backgroundColor: theme.colors.surface,
-                            borderTopColor: theme.colors.outline
-                        }
-                    ]}
-                >
-                    <View style={styles.selectionFooterText}>
-                        <Text
-                            style={[
-                                styles.selectedCount,
-                                { color: theme.colors.text }
-                            ]}
-                        >
-                            {selecionados.length}
-                            {selecionados.length === 1
-                                ? ' livro selecionado'
-                                : ' livros selecionados'}
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.selectedHint,
-                                { color: theme.colors.textSecondary }
-                            ]}
-                        >
-                            Toque nas capas para selecionar
-                        </Text>
-                    </View>
-
-                    <Button
-                        mode="contained"
-                        icon="trash-can-outline"
-                        buttonColor={theme.colors.error}
-                        textColor="#FFFFFF"
-                        onPress={solicitarExclusao}
-                        disabled={
-                            !selecionados.length || removendo
-                        }
-                        loading={removendo}
-                        style={styles.removeButton}
-                        labelStyle={styles.removeButtonLabel}
-                    >
-                        Remover
-                    </Button>
-                </View>
-            )}
+            {renderRodapeSelecao()}
 
             <Portal>
                 {renderDialogoPrateleiras()}
@@ -1235,14 +1621,24 @@ export default function TodosLivrosScreen({ navigation }) {
                 <Dialog
                     visible={Boolean(erro)}
                     onDismiss={() => setErro('')}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    style={{
+                        backgroundColor:
+                            theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
+                    <Dialog.Title
+                        style={{ color: theme.colors.text }}
+                    >
                         Não foi possível concluir
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text
+                            style={{
+                                color:
+                                    theme.colors.textSecondary
+                            }}
+                        >
                             {erro}
                         </Text>
                     </Dialog.Content>
@@ -1282,6 +1678,10 @@ const styles = StyleSheet.create({
         borderRadius: 17
     },
 
+    headerPlaceholder: {
+        width: 43
+    },
+
     headerTitle: {
         flex: 1,
         minWidth: 0,
@@ -1293,14 +1693,68 @@ const styles = StyleSheet.create({
     },
 
     title: {
-        fontSize: 18,
+        fontSize: 15,
         fontWeight: '700',
         textAlign: 'center'
+    },
+
+    catalogShortcutArea: {
+        paddingHorizontal: 20,
+        paddingTop: 14
+    },
+
+    catalogShortcut: {
+        minHeight: 68,
+        borderRadius: 18,
+        borderWidth: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        gap: 11
+    },
+
+    catalogIcon: {
+        width: 41,
+        height: 41,
+        borderRadius: 13,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    catalogTitle: {
+        fontSize: 13,
+        fontWeight: '700'
+    },
+
+    catalogDescription: {
+        fontSize: 10,
+        marginTop: 3
     },
 
     searchArea: {
         paddingHorizontal: 20,
         paddingTop: 18
+    },
+
+    destinationCard: {
+        minHeight: 58,
+        borderRadius: 16,
+        paddingHorizontal: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        marginBottom: 15
+    },
+
+    destinationLabel: {
+        fontSize: 9,
+        fontWeight: '700'
+    },
+
+    destinationName: {
+        fontSize: 15,
+        fontWeight: '700',
+        marginTop: 3
     },
 
     filters: {
