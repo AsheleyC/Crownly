@@ -30,6 +30,7 @@ import { api } from '../../services/api';
 import CrownlyInput from '../../components/CrownlyInput';
 import BookCover from '../../components/BookCover';
 import ScannerIsbnCamera from '../../components/ScannerIsbnCamera';
+import ReconhecerCapaLivro from '../../components/ReconhecerCapaLivro';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.92;
@@ -1419,6 +1420,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <View style={styles.headerSpace} />
                 </View>
 
+
                 <SegmentedButtons
                     value={modo}
                     onValueChange={valor => {
@@ -1437,6 +1439,11 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             icon: 'barcode-scan'
                         },
                         {
+                            value: 'foto',
+                            label: 'Foto',
+                            icon: 'camera-outline'
+                        },
+                        {
                             value: 'manual',
                             label: 'Manual',
                             icon: 'pencil-outline'
@@ -1444,6 +1451,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     ]}
                     style={styles.segmented}
                 />
+
             </>
         );
     }
@@ -1729,7 +1737,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             ]}
                         >
                             <Ionicons
-                                name="bookshelf"
+                                name="albums-outline"
                                 size={21}
                                 color={theme.colors.primary}
                             />
@@ -2258,6 +2266,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 { backgroundColor: theme.colors.background }
             ]}
         >
+
             <KeyboardAvoidingView
                 style={styles.keyboard}
                 behavior={
@@ -2275,6 +2284,20 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 </View>
 
                 {modo === 'isbn' && renderIsbn()}
+
+                {modo === 'foto' && (
+                    <View style={{ flex: 1 }}>
+                        {renderCabecalho()}
+
+                        <ReconhecerCapaLivro
+                            token={token}
+                            onSelecionarLivro={livro => {
+                                abrirLivro(livro);
+                            }}
+                        />
+                    </View>
+                )}
+
                 {modo === 'manual' && renderManual()}
             </KeyboardAvoidingView>
 
