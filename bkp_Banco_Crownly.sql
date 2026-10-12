@@ -67,12 +67,13 @@ CREATE TABLE IF NOT EXISTS `biblioteca` (
   KEY `fk_biblioteca_livro` (`livro_id`),
   CONSTRAINT `fk_biblioteca_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_biblioteca_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.biblioteca: ~1 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.biblioteca: ~2 rows (aproximadamente)
 DELETE FROM `biblioteca`;
 INSERT INTO `biblioteca` (`id`, `usuario_id`, `livro_id`, `status`, `pagina_atual`, `favorito`, `nota`, `formato`, `data_inicio`, `data_fim`, `criado_em`, `atualizado_em`, `capitulo_atual`, `capa_personalizada_url`, `lombada_personalizada_url`) VALUES
-	(2, 2, 2, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-03 23:46:55', '2026-10-07 23:02:49', 0, NULL, NULL);
+	(7, 2, 7, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-12 19:57:56', '2026-10-12 19:57:56', 0, NULL, NULL),
+	(8, 2, 8, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-12 21:42:28', '2026-10-12 21:42:28', 0, NULL, NULL);
 
 -- Copiando estrutura para tabela crownly.conquistas
 DROP TABLE IF EXISTS `conquistas`;
@@ -129,10 +130,13 @@ CREATE TABLE IF NOT EXISTS `estantes` (
   PRIMARY KEY (`id`),
   KEY `fk_estante_usuario` (`usuario_id`),
   CONSTRAINT `fk_estante_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.estantes: ~0 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.estantes: ~2 rows (aproximadamente)
 DELETE FROM `estantes`;
+INSERT INTO `estantes` (`id`, `usuario_id`, `nome`, `descricao`, `modo_visualizacao`, `ordem`, `criada_em`) VALUES
+	(11, 2, 'Quarta asa', NULL, 'capa', 1, '2026-10-12 14:31:26'),
+	(12, 2, 'Acotar', NULL, 'capa', 0, '2026-10-12 20:14:56');
 
 -- Copiando estrutura para tabela crownly.estante_livros
 DROP TABLE IF EXISTS `estante_livros`;
@@ -148,10 +152,47 @@ CREATE TABLE IF NOT EXISTS `estante_livros` (
   KEY `fk_estante_livro_livro` (`livro_id`),
   CONSTRAINT `fk_estante_livro_estante` FOREIGN KEY (`estante_id`) REFERENCES `estantes` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_estante_livro_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.estante_livros: ~0 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.estante_livros: ~2 rows (aproximadamente)
 DELETE FROM `estante_livros`;
+INSERT INTO `estante_livros` (`id`, `estante_id`, `livro_id`, `adicionado_em`, `visualizacao`, `ordem`) VALUES
+	(12, 12, 7, '2026-10-12 20:15:45', 'deitado', 0),
+	(14, 12, 8, '2026-10-12 21:42:54', 'deitado', 1);
+
+-- Copiando estrutura para tabela crownly.generos_literarios
+DROP TABLE IF EXISTS `generos_literarios`;
+CREATE TABLE IF NOT EXISTS `generos_literarios` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nome` varchar(100) NOT NULL,
+  `ativo` tinyint(1) NOT NULL DEFAULT 1,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_genero_nome` (`nome`)
+) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Copiando dados para a tabela crownly.generos_literarios: ~20 rows (aproximadamente)
+DELETE FROM `generos_literarios`;
+INSERT INTO `generos_literarios` (`id`, `nome`, `ativo`) VALUES
+	(1, 'Romance', 1),
+	(2, 'Fantasia', 1),
+	(3, 'Romantasia', 1),
+	(4, 'Ficção científica', 1),
+	(5, 'Mistério', 1),
+	(6, 'Suspense', 1),
+	(7, 'Terror', 1),
+	(8, 'Clássicos', 1),
+	(9, 'Jovem adulto', 1),
+	(10, 'Ficção', 1),
+	(11, 'Aventura', 1),
+	(12, 'Drama', 1),
+	(13, 'Biografia', 1),
+	(14, 'Autobiografia', 1),
+	(15, 'História', 1),
+	(16, 'Tecnologia', 1),
+	(17, 'Poesia', 1),
+	(18, 'Contos', 1),
+	(19, 'Não ficção', 1),
+	(20, 'Desenvolvimento pessoal', 1);
 
 -- Copiando estrutura para tabela crownly.livros
 DROP TABLE IF EXISTS `livros`;
@@ -190,14 +231,19 @@ CREATE TABLE IF NOT EXISTS `livros` (
   KEY `idx_livros_isbn10` (`isbn_10`),
   KEY `idx_livros_isbn13` (`isbn_13`),
   KEY `idx_livros_open_library_edition` (`open_library_edition_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.livros: ~3 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.livros: ~8 rows (aproximadamente)
 DELETE FROM `livros`;
 INSERT INTO `livros` (`id`, `titulo`, `titulo_original`, `autor`, `capa_url`, `lombada_url`, `total_paginas`, `genero`, `descricao`, `isbn`, `criado_em`, `editora`, `ano_publicacao`, `idioma`, `origem`, `isbn_10`, `isbn_13`, `total_capitulos`, `google_books_id`, `open_library_id`, `capa_fonte`, `dados_atualizados_em`, `open_library_work_id`, `open_library_edition_id`, `capa_status`, `dados_fonte`) VALUES
 	(1, 'O Príncipe Cruel', 'The Cruel Prince', 'Holly Black', 'https://covers.openlibrary.org/b/id/8361789-L.jpg?default=false', NULL, 370, 'Fairies--Fiction.', '**GUARD YOUR MORTAL HEART.**\r\n\r\nJUDE WAS SEVEN WHEN HER PARENTS were murdered and she and her two sisters were stolen away to live in the treacherous High Court of Faerie. Ten years later, Jude wants nothing more than to belong there, despite her mortality. But many of the fey despise humans. Especially Prince Cardan, the youngest and wickedest son of the High King.\r\n\r\nTo win a place at the Court, she must defy him--and face the consequences.\r\n\r\nAs Jude becomes more deeply embroiled in palace intrigues and deceptions, she discovers her own capacity for tricker and bloodshed. But as betrayal threatens to drown the Courts of Faerie in violence, Jude will need to risk her life in a dangerous alliance to save her sisters, and Faerie itself.\r\n\r\nFrom #1 *New York Times* bestselling author Holly Black comes the first book in a stunning new trilogy filled with twists and enchantment, as one girl learns the meaning of true power when she finds herself caught in a web of royal faerie intrigue.\r\n\r\nThis description comes from the publisher. *The Cruel Prince* is the first book of the Folk of the Air trilogy.', '9780316310277', '2026-10-03 01:45:58', 'Little, Brown Books for Young Readers', 2018, NULL, 'open_library', NULL, '9780316310277', NULL, NULL, NULL, 'open_library', '2026-10-02 22:45:58', 'OL17850410W', 'OL26694821M', 'encontrada', 'open_library'),
 	(2, 'Pequenos deuses', 'Small Gods', 'Terry Pratchett, Ray Friesen', 'https://covers.openlibrary.org/b/id/15064622-M.jpg?default=false', 'http://192.168.200.158:3000/uploads/livros/usuario-2-livro-2-lombada-1791074056036.png', 308, 'Discworld (Imaginary place)', 'Em Pequenos Deuses, Terry Pratchett faz uso de seu ácido humor para desenvolver uma crítica mordaz à religião institucionalizada. Religião é um assunto controverso em Discworld. Todo mundo tem sua própria opinião e até seus próprios deuses, que podem ser de todas as formas e tamanhos. Nesse ambiente tão competitivo, as divindades precisam marcar presença. No Discworld - mundo palco de suas dezenas de histórias de sucesso -, o deus Om percebe, ao tentar se manifestar na Terra, que ficou preso no corpo de uma pequena tartaruga.\r\n\r\nPrecisará, então, contar com o auxílio do noviço Brutha para descobrir como recobrar seu poder - e a crença que lhe dá vida - ao mesmo tempo em que grandes figurões planejam uma guerra santa. Pratchett, nesta sátira em seu mundo fantástico, volta a fazer o que faz de melhor: usa a fantasia e o humor para falar da realidade. \r\n\r\n \r\n\r\n“Esta sátira sobre a religião institucionalizada e corrompida sugere, com um humor ágil e intrigante, que o poder dos deuses talvez seja proporcional à crença de seus seguidores.” – The Independent\r\n\r\n“A inventividade espetacular de Terry Pratche faz da série Discworld um prazer incessante na ficção moderna.” – Mail on Sunday', '9788528616965', '2026-10-03 23:46:55', 'Bertrand Brasil', 2015, 'pt', 'open_library', NULL, '9788528616965', NULL, NULL, NULL, 'open_library_edition_cover_id', '2026-10-03 21:59:24', 'OL453697W', 'OL59042951M', 'encontrada', 'brasil_api:cbl+open_library'),
-	(3, 'A longa viagem a um pequeno planeta hostil', 'The Long Way to a Small, Angry Planet', 'Becky Chambers', 'https://covers.openlibrary.org/b/id/9363549-L.jpg?default=false', NULL, 352, 'Literatura americana', 'When Rosemary Harper joins the crew of the Wayfarer, she isn\'t expecting much. The Wayfarer, a patched-up ship that\'s seen better days, offers her everything she could possibly want: a small, quiet spot to call home for a while, adventure in far-off corners of the galaxy, and distance from her troubled past.\r\nBut Rosemary gets more than she bargained for with the Wayfarer. The crew is a mishmash of species and personalities, from Sissix, the friendly reptilian pilot, to Kizzy and Jenks, the constantly sparring engineers who keep the ship running. Life on board is chaotic, but more or less peaceful - exactly what Rosemary wants.\r\nUntil the crew are offered the job of a lifetime: the chance to build a hyperspace tunnel to a distant planet.', '9788594540508', '2026-10-04 13:19:25', 'Darkside Books', 2017, 'pt', 'open_library', '8594540507', '9788594540508', NULL, NULL, NULL, 'open_library_edition_cover_id', '2026-10-04 10:19:25', 'OL17716925W', 'OL27975108M', 'encontrada', 'brasil_api:cbl+open_library');
+	(3, 'A longa viagem a um pequeno planeta hostil', 'The Long Way to a Small, Angry Planet', 'Becky Chambers', 'https://covers.openlibrary.org/b/id/9363549-L.jpg?default=false', NULL, 352, 'Literatura americana', 'When Rosemary Harper joins the crew of the Wayfarer, she isn\'t expecting much. The Wayfarer, a patched-up ship that\'s seen better days, offers her everything she could possibly want: a small, quiet spot to call home for a while, adventure in far-off corners of the galaxy, and distance from her troubled past.\r\nBut Rosemary gets more than she bargained for with the Wayfarer. The crew is a mishmash of species and personalities, from Sissix, the friendly reptilian pilot, to Kizzy and Jenks, the constantly sparring engineers who keep the ship running. Life on board is chaotic, but more or less peaceful - exactly what Rosemary wants.\r\nUntil the crew are offered the job of a lifetime: the chance to build a hyperspace tunnel to a distant planet.', '9788594540508', '2026-10-04 13:19:25', 'Darkside Books', 2017, 'pt', 'open_library', '8594540507', '9788594540508', NULL, NULL, NULL, 'open_library_edition_cover_id', '2026-10-04 10:19:25', 'OL17716925W', 'OL27975108M', 'encontrada', 'brasil_api:cbl+open_library'),
+	(4, 'Dia da Ceifa - no universo de o Empyriano (Coleção Asa e Garra)', NULL, 'Rebecca Yarros', 'https://books.google.com/books/publisher/content?id=aIb1EQAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE73KU00W9TxKnyQn6R6T3cxmXFOJ33ggRQySeER1aEj-iZ_P9QqeNvA0ynQNP8uM6SnD-nCjL5_5mvwr1aDeztWiQAHzdcFYKGPvVoEkI6cLH2RD2BLyFuavC6p90UWVpZrMliNZ&source=gbs_api', NULL, 304, 'Fiction / Romance / Fantasy / Fiction / Fantasy / Collections & Anthologies', 'Bem-vindo ao Dia da Ceifa, o teste mais brutal e decisivo do Instituto Militar Basgiath. É nesse momento que aspirantes a cavaleiros enfrentam os desafios mais extremos, a fim de conquistar o vínculo com um dragão... ou morrer tentando.\n Em meio a uma competição implacável e ao fogo dos dragões, treze cadetes precisam sobreviver em um campo de batalha onde rivais desesperados farão qualquer coisa para obter vantagem, e os dragões decidem o destino de cada um. Aqui, uma única escolha pode forjar um cavaleiro ou destruí-lo.\n Xaden Riorson, o líder poderoso. Rhiannon Matthias, a amiga astuta. Dain Aetos, o rigoroso defensor das regras. Liam Mairi, o protetor de coração enorme. Ridoc Gamlyn, o brincalhão. Sawyer Henrick, o azarão determinado. Garrick Tavis, o aliado confiável. Imogen Cardulo, a guerreira impulsiva. Bodhi Durran, o braço direito da liderança. Mira Sorrengail, a cavaleira destemida. Brennan Sorrengail, o estrategista brilhante. Aaric Graycastle, o herdeiro inquieto. Sloane Mairi, a irmã determinada.\n No Dia da Ceifa, existe apenas uma regra: não morra.\n  No universo de O Empyriano, Dia da Ceifa reúne treze histórias estreladas pelos personagens favoritos dos leitores – e seus dragões. Além disso, as edições trazem, com exclusividade, ilustrações originais em preto e branco, feitas pelo artista Joe Requeza. \n Aconselha-se entrar em O Empyriano na seguinte ordem de leitura:\n  Quarta Asa Chama de Ferro Tempestade de Ônix  Ainda que Dia da Ceifa possa ser lido como uma introdução à série, o livro contém spoilers e, por isso, a experiência é mais interessante se ele for lido depois de Tempestade de Ônix.', '9788542243666', '2026-10-12 14:29:17', 'Planeta Minotauro', 2026, 'pt-BR', 'google_books', '8542243668', '9788542243666', NULL, 'aIb1EQAAQBAJ', NULL, 'google_books', '2026-10-12 11:29:17', NULL, NULL, 'encontrada', 'google_books+brasil_api'),
+	(5, 'Quarta Asa', NULL, 'Rebecca Yarros', 'https://books.google.com/books/publisher/content?id=dSXuEAAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE73WziM4IkH5yE6BUheKzlEX8v63JWSxSK8WnzwIOzKLbpV5Bv6FMAWP2VsX5jDJaJC_1z2MgEK9Jx4B49XNOEs004jf3xMR2bz1wrloRIysFhd1Yz_MuyqP93vOJdV5IzwwZm7O&source=gbs_api', NULL, 544, 'Fiction / Fantasy / Epic / Fiction / Fantasy / Action & Adventure', 'Um dragão sem seu cavaleiro é uma tragédia.  \n  Um cavaleiro sem seu dragão é um homem morto.  \n  Em Quarta Asa, best-seller #1 do The New York Times, uma jovem precisa sobreviver ao treinamento em uma escola de elite para poderosos cavaleiros de dragões, onde a única regra é se formar... ou morrer tentando.  \nViolet Sorrengail, uma jovem de vinte anos, estava destinada a entrar na Divisão dos Escribas, levando uma vida relativamente tranquila entre os livros e as aulas de História. No entanto, a general comandante das forças de Navarre – também conhecida como sua mãe –, durona como as garras de um dragão, ordena que Violet se junte às centenas de candidatos que buscam se tornar a elite de seu país: cavaleiros de dragões. \nO problema é que, quando você é menor que todos os demais candidatos e certamente mais frágil que eles, a morte está a apenas uma batida de coração de distância... Porque os dragões não se unem a humanos "frágeis". Eles os reduzem a cinzas. \nTodos no Instituto Militar Basgiath têm um objetivo. Com menos dragões disponíveis que cadetes, a maioria estaria disposta a matar Violet para aumentar suas próprias chances de sucesso. O restante a mataria apenas por ser filha de quem é – e um bom exemplo disso parece ser Xaden Riorson, o líder de esquadrão mais poderoso e implacável na Divisão dos Cavaleiros. \nEntre amigos, inimigos e amantes, Violet precisará contar com sua inteligência se quiser sobreviver. Mas as proteções do reino estão falhando e a cada dia que passa a guerra se torna mais mortal. E o pior: Violet começa a suspeitar que a liderança está escondendo um terrível segredo.', '9788542226133', '2026-10-12 14:53:06', 'Planeta Minotauro', 2024, 'pt-BR', 'google_books', '8542226135', '9788542226133', NULL, 'dSXuEAAAQBAJ', NULL, 'google_books', '2026-10-12 11:53:06', NULL, NULL, 'encontrada', 'google_books+brasil_api'),
+	(6, 'Corte de asas e ruína (Vol. 3 Corte de espinhos e rosas)', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=XrU4DwAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE70opy0KRyrtmbToN-PdoUqZCW4BFrsOjVyMktyahIWdQqB09aovMPyjN5xE6SDdbJCej3zYO8OtQvnYc8aeNH5EQWoBN28z9KlgWBL0fgCb4Fxy-WoRc3OR9TUEmwZm-0K3qUmv&source=gbs_api', NULL, 686, 'Fiction / Fantasy / General / Fiction / General', 'O esperado terceiro volume da série best-seller Corte de espinhos e rosas, da mesma autora da saga Trono de vidro. Mais uma vez, Sarah J. Maas não desaponta. Em Corte de asas e ruína, a guerra se aproxima, um conflito que promete devastar Prythian. Em meio à Corte Primaveril, em um perigoso jogo de intrigas e mentiras, a Grã-Senhora da Corte Noturna esconde seu laço de parceria e sua verdadeira lealdade. Tamlin está fazendo acordos com o invasor, Jurian recuperou suas forças e as rainhas humanas prometem condescender aos desejos de Hybern em troca de imortalidade. Enquanto isso, Feyre e seus amigos precisam aprender em quais Grão-Senhores confiar e procurar aliados nos lugares mais improváveis. Porém, a Quebradora da Maldição ainda tem uma ou duas cartas na manga antes que sua ilha queime.', '9788501112460', '2026-10-12 19:57:43', 'Galera', 2017, 'pt-BR', 'google_books', '8501112461', '9788501112460', NULL, 'XrU4DwAAQBAJ', NULL, 'google_books', '2026-10-12 16:57:43', NULL, NULL, 'encontrada', 'google_books'),
+	(7, 'Corte de Névoa e Fúria - ACOTAR 2', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=QarMEQAAQBAJ&printsec=frontcover&img=1&zoom=1&imgtk=AFLRE71-Ol6dO55Wj5pf-Oq66hpU79cMd8vz2tAZliyq4N2It78Y3AXN5U27-gf5NdY5k80RnpscWti_R9WsjFoihAm-um4M2-1Cki14QiBHQ8xeUc7L9q3F1_MEGEJCjXZpGs8DCEbH&source=gbs_api', NULL, 616, 'Fiction / Fairy Tales, Folk Tales, Legends & Mythology', 'Depois de resgatar o seu amado Tamlin da malvada rainha Amarantha, Feyre regressa à Corte da Primavera com os poderes de uma Fada Suprema. Mas não consegue esquecer os crimes que teve de cometer para salvar o povo de Tamlin... nem o pacto perverso que fez com Rhysand, o Grande Senhor da temível Corte da Noite.\nÀ medida que Feyre é atraída para a sombria teia política e passional de Rhysand, uma guerra iminente aproxima-se e um mal muito mais perigoso do que qualquer rainha ameaça destruir tudo o que Feyre alguma vez tentou proteger. Deverá então enfrentar o seu passado, aceitar os seus novos dons e decidir o seu futuro.', '9789897545849', '2026-10-12 19:57:56', 'Marcador Editora', 2022, 'pt-PT', 'google_books', '9897545840', '9789897545849', NULL, 'QarMEQAAQBAJ', NULL, 'google_books', '2026-10-12 16:57:56', NULL, NULL, 'encontrada', 'google_books'),
+	(8, 'Corte de Gelo e Estrelas – ACOTAR 3.1.', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=nanMEQAAQBAJ&printsec=frontcover&img=1&zoom=1&imgtk=AFLRE70wBuGjQBon3LE5qKH-rqyRQGEIMbj0LVThe77CE79a5ja2duxM94uEJmIoZy7OG1M0eJIWAfqpmV8YBoObCXLWqt5w3IgxmUBM2Sl-xxGrUb5RHVboVdJeQCibjW-tLZvPqPwC&source=gbs_api', NULL, 200, 'Fiction / General', 'Feyre, Rhys e o seu círculo íntimo de amigos ainda estão ocupados a reconstruir a Corte da Noite e a tentar manter a paz, conquistada com muito esforço e perdas pessoais, após a queda da muralha.\n\nO Solstício de Inverno está finalmente próximo e, com isso, também um merecido descanso. A atmosfera festiva não consegue, porém, impedir que as sombras da guerra se aproximem.\n\nNo seu primeiro Solstício como Grande Senhora da Corte da Noite, Feyre ainda lida com os horrores do passado recente e percebe que o seu parceiro e a sua família têm mais cicatrizes do que ela esperava - cicatrizes que podem influenciar o futuro, e a paz, da sua corte.\n\nLigando os acontecimentos de Corte de Asas e Ruína aos posteriores livros da série, Corte de Gelo e Estrelas explora os efeitos de longo alcance de uma guerra devastadora e os laços de amor que se foram estabelecendo.', '9789897546327', '2026-10-12 21:42:28', 'Marcador Editora', 2023, 'pt-PT', 'google_books', '9897546324', '9789897546327', NULL, 'nanMEQAAQBAJ', NULL, 'google_books', '2026-10-12 18:42:28', NULL, NULL, 'encontrada', 'google_books');
 
 -- Copiando estrutura para tabela crownly.metas
 DROP TABLE IF EXISTS `metas`;
@@ -322,6 +368,22 @@ INSERT INTO `usuario_conquistas` (`id`, `usuario_id`, `conquista_id`, `progresso
 	(10, 2, 15, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
 	(11, 2, 16, 0, 0, 0, NULL, '2026-10-07 22:22:37'),
 	(12, 2, 17, 0, 0, 0, NULL, '2026-10-07 22:22:37');
+
+-- Copiando estrutura para tabela crownly.usuario_generos
+DROP TABLE IF EXISTS `usuario_generos`;
+CREATE TABLE IF NOT EXISTS `usuario_generos` (
+  `usuario_id` int(11) NOT NULL,
+  `genero_id` int(11) NOT NULL,
+  PRIMARY KEY (`usuario_id`,`genero_id`),
+  KEY `idx_genero_id` (`genero_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Copiando dados para a tabela crownly.usuario_generos: ~3 rows (aproximadamente)
+DELETE FROM `usuario_generos`;
+INSERT INTO `usuario_generos` (`usuario_id`, `genero_id`) VALUES
+	(2, 1),
+	(2, 2),
+	(2, 3);
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
