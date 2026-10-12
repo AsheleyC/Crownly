@@ -125,3 +125,13 @@ Futuro — Loja e recompensas
 - Variações da coroa.
 - Personagens cosméticos.
 - Outras recompensas de personalização.
+
+------------------
+Nos "Todos os meus livros", se eu adiciono dois livros ele fica com um espaço no meio e cada livro fica de um lado, quero que eles fiquem um do lado do outro.
+Ainda em Todos meus livros, cada livro está com um tamanho diferente, quero eles do mesmo tamanho.
+
+Na parte da prateleira, quando eu clico em mais ele me joga pro catálogo, quero que me jogue para "Todos os meus livros" quando eu clicar em "+".
+Ainda na parte da prateleira, quero que os livros ficam um pouco menor, querendo que caiba (com a capa para frente") seis livros. E também, que, que o livro estiver deitado (por de lado) eu consiga arrastar eles e colocar um em cima do outro, com no máximo 4. 
+Essa parte de arrastar quero que valha também para qualquer outro formato, me deixando colocar os livros em qualquer lugar que eu quiser na parte de editar.
+
+Na parte de "Arrumar estante", quando eu clico no livro e aparece o card de "Opções do Livro" quero que esse card deslize também, igual da parte do catálogo.

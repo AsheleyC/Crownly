@@ -1,4 +1,3 @@
-
 const pool = require('../database/connection');
 
 async function listarGeneros(req, res) {
