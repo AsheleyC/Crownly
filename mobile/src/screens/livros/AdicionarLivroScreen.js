@@ -30,16 +30,21 @@ import { api } from '../../services/api';
 import CrownlyInput from '../../components/CrownlyInput';
 import BookCover from '../../components/BookCover';
 import ScannerIsbnCamera from '../../components/ScannerIsbnCamera';
-import ReconhecerCapaLivro from '../../components/ReconhecerCapaLivro';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } =
+    Dimensions.get('window');
+
 const SHEET_MAX_HEIGHT = SCREEN_HEIGHT * 0.92;
 const SHEET_COLLAPSED_HEIGHT = SCREEN_HEIGHT * 0.56;
-const SHEET_COLLAPSED_OFFSET = SHEET_MAX_HEIGHT - SHEET_COLLAPSED_HEIGHT;
+const SHEET_COLLAPSED_OFFSET =
+    SHEET_MAX_HEIGHT - SHEET_COLLAPSED_HEIGHT;
+
 const GRID_GAP = 12;
 const HORIZONTAL_PADDING = 22;
-const CARD_WIDTH = (SCREEN_WIDTH - HORIZONTAL_PADDING * 2 - GRID_GAP * 2) / 3;
+const CARD_WIDTH =
+    (SCREEN_WIDTH - HORIZONTAL_PADDING * 2 - GRID_GAP * 2) / 3;
 const COVER_HEIGHT = CARD_WIDTH * 1.5;
+
 const LIMITE_POR_PAGINA = 9;
 const LIMITE_FECHAR_CARD = 135;
 const MAX_PAGINAS_CATEGORIA = 6;
@@ -64,30 +69,78 @@ const CATEGORIAS = [
     { id: 'romantasia', nome: 'Romantasia', query: 'subject:fantasy' },
     { id: 'classicos', nome: 'Clássicos', query: 'subject:classics' },
     { id: 'misterio', nome: 'Mistério', query: 'subject:mystery' },
-    { id: 'ficcao_cientifica', nome: 'Ficção científica', query: 'subject:"science fiction"' },
+    {
+        id: 'ficcao_cientifica',
+        nome: 'Ficção científica',
+        query: 'subject:"science fiction"'
+    },
     { id: 'biografia', nome: 'Biografia', query: 'subject:biography' },
     { id: 'historia', nome: 'História', query: 'subject:history' },
     { id: 'tecnologia', nome: 'Tecnologia', query: 'subject:computers' },
-    { id: 'jovem_adulto', nome: 'Jovem adulto', query: 'subject:"young adult"' }
+    {
+        id: 'jovem_adulto',
+        nome: 'Jovem adulto',
+        query: 'subject:"young adult"'
+    }
 ];
 
 const DESTAQUES_GENEROS = {
     romance: ['Ali Hazelwood', 'Colleen Hoover', 'Emily Henry'],
     fantasia: ['Sarah J. Maas', 'J. K. Rowling', 'Leigh Bardugo'],
-    romantasia: ['Rebecca Yarros', 'Sarah J. Maas', 'Jennifer L. Armentrout'],
+    romantasia: [
+        'Rebecca Yarros',
+        'Sarah J. Maas',
+        'Jennifer L. Armentrout'
+    ],
     classicos: ['Machado de Assis', 'Jane Austen', 'Clarice Lispector'],
-    misterio: ['Agatha Christie', 'Arthur Conan Doyle', 'Harlan Coben'],
-    ficcao_cientifica: ['Frank Herbert', 'Isaac Asimov', 'Andy Weir'],
-    biografia: ['Walter Isaacson', 'Anne Frank', 'Michelle Obama'],
-    historia: ['Yuval Noah Harari', 'Mary Beard', 'Laurentino Gomes'],
-    tecnologia: ['Robert C. Martin', 'Eric Matthes', 'Martin Fowler'],
-    jovem_adulto: ['Rick Riordan', 'Suzanne Collins', 'John Green'],
+    misterio: [
+        'Agatha Christie',
+        'Arthur Conan Doyle',
+        'Harlan Coben'
+    ],
+    ficcao_cientifica: [
+        'Frank Herbert',
+        'Isaac Asimov',
+        'Andy Weir'
+    ],
+    biografia: [
+        'Walter Isaacson',
+        'Anne Frank',
+        'Michelle Obama'
+    ],
+    historia: [
+        'Yuval Noah Harari',
+        'Mary Beard',
+        'Laurentino Gomes'
+    ],
+    tecnologia: [
+        'Robert C. Martin',
+        'Eric Matthes',
+        'Martin Fowler'
+    ],
+    jovem_adulto: [
+        'Rick Riordan',
+        'Suzanne Collins',
+        'John Green'
+    ],
     terror: ['Stephen King', 'Shirley Jackson', 'Bram Stoker'],
     poesia: ['Cecília Meireles', 'Fernando Pessoa', 'Rupi Kaur'],
     aventura: ['Jules Verne', 'Rick Riordan', 'Alexandre Dumas'],
-    distopia: ['Suzanne Collins', 'George Orwell', 'Margaret Atwood'],
-    autoajuda: ['James Clear', 'Brené Brown', 'Carol S. Dweck'],
-    ficcao: ['José Saramago', 'George Orwell', 'Elena Ferrante']
+    distopia: [
+        'Suzanne Collins',
+        'George Orwell',
+        'Margaret Atwood'
+    ],
+    autoajuda: [
+        'James Clear',
+        'Brené Brown',
+        'Carol S. Dweck'
+    ],
+    ficcao: [
+        'José Saramago',
+        'George Orwell',
+        'Elena Ferrante'
+    ]
 };
 
 function normalizarTexto(valor = '') {
@@ -100,18 +153,26 @@ function normalizarTexto(valor = '') {
 }
 
 function normalizarIsbn(valor = '') {
-    return String(valor).replace(/[^0-9Xx]/g, '').toUpperCase();
+    return String(valor)
+        .replace(/[^0-9Xx]/g, '')
+        .toUpperCase();
 }
 
 function ehIsbnBrasileiro(isbn) {
     const valor = normalizarIsbn(isbn);
 
     if (valor.length === 13) {
-        return valor.startsWith('97885') || valor.startsWith('97865');
+        return (
+            valor.startsWith('97885') ||
+            valor.startsWith('97865')
+        );
     }
 
     if (valor.length === 10) {
-        return valor.startsWith('85') || valor.startsWith('65');
+        return (
+            valor.startsWith('85') ||
+            valor.startsWith('65')
+        );
     }
 
     return false;
@@ -121,7 +182,8 @@ function idGeneroPreferido(nome = '') {
     const valor = normalizarTexto(nome);
 
     if (valor.includes('romantasia')) return 'romantasia';
-    if (valor.includes('ficcao cientifica')) return 'ficcao_cientifica';
+    if (valor.includes('ficcao cientifica'))
+        return 'ficcao_cientifica';
     if (valor.includes('romance')) return 'romance';
     if (valor.includes('fantasia')) return 'fantasia';
     if (valor.includes('classico')) return 'classicos';
@@ -145,7 +207,11 @@ function idGeneroPreferido(nome = '') {
         valor.includes('juvenil')
     ) return 'jovem_adulto';
 
-    if (valor.includes('terror') || valor.includes('horror')) return 'terror';
+    if (
+        valor.includes('terror') ||
+        valor.includes('horror')
+    ) return 'terror';
+
     if (valor.includes('poesia')) return 'poesia';
     if (valor.includes('aventura')) return 'aventura';
     if (valor.includes('distopia')) return 'distopia';
@@ -160,44 +226,67 @@ function idGeneroPreferido(nome = '') {
     return null;
 }
 
-function mensagemDoErro(error, fallback = 'Algo deu errado. Tente novamente.') {
-    if (typeof error === 'string' && error.trim()) return error.trim();
+function mensagemDoErro(
+    error,
+    fallback = 'Algo deu errado. Tente novamente.'
+) {
+    if (typeof error === 'string' && error.trim()) {
+        return error.trim();
+    }
 
     if (
         typeof error?.mensagem === 'string' &&
         error.mensagem.trim()
-    ) return error.mensagem.trim();
+    ) {
+        return error.mensagem.trim();
+    }
 
     if (
         typeof error?.message === 'string' &&
         error.message.trim()
-    ) return error.message.trim();
+    ) {
+        return error.message.trim();
+    }
 
     return fallback;
 }
 
 function chaveEdicao(livro) {
     const isbn = normalizarIsbn(
-        livro?.isbn_13 || livro?.isbn_10 || livro?.isbn
+        livro?.isbn_13 ||
+        livro?.isbn_10 ||
+        livro?.isbn
     );
 
     if (isbn) return `isbn:${isbn}`;
 
-    return `${livro?.provider || 'google_books'}:${livro?.provider_id || livro?.google_books_id}`;
+    return `${livro?.provider || 'google_books'
+        }:${livro?.provider_id || livro?.google_books_id
+        }`;
 }
 
 function pontuarLivro(livro) {
     let pontos = 0;
 
-    if (ehIsbnBrasileiro(livro.isbn_13 || livro.isbn)) pontos += 2000;
-    if (String(livro.idioma || '').toLowerCase().startsWith('pt')) pontos += 700;
+    if (ehIsbnBrasileiro(livro.isbn_13 || livro.isbn))
+        pontos += 2000;
+
+    if (
+        String(livro.idioma || '')
+            .toLowerCase()
+            .startsWith('pt')
+    ) pontos += 700;
+
     if (livro.capa_url) pontos += 350;
     if (livro.isbn_13) pontos += 120;
     if (livro.editora) pontos += 90;
     if (livro.total_paginas) pontos += 50;
 
     if (livro.avaliacoes_total) {
-        pontos += Math.min(400, Math.log1p(livro.avaliacoes_total) * 90);
+        pontos += Math.min(
+            400,
+            Math.log1p(livro.avaliacoes_total) * 90
+        );
     }
 
     return pontos;
@@ -207,12 +296,19 @@ function organizarCategoria(livros = []) {
     const mapa = new Map();
 
     for (const livro of livros) {
-        if (!livro?.titulo || !livro?.provider_id || !livro?.capa_url) continue;
+        if (
+            !livro?.titulo ||
+            !livro?.provider_id ||
+            !livro?.capa_url
+        ) continue;
 
         const chave = chaveEdicao(livro);
         const anterior = mapa.get(chave);
 
-        if (!anterior || pontuarLivro(livro) > pontuarLivro(anterior)) {
+        if (
+            !anterior ||
+            pontuarLivro(livro) > pontuarLivro(anterior)
+        ) {
             mapa.set(chave, livro);
         }
     }
@@ -221,22 +317,32 @@ function organizarCategoria(livros = []) {
         .sort((a, b) => pontuarLivro(b) - pontuarLivro(a));
 }
 
-function combinarListas(listas = [], limite = LIMITE_POR_PAGINA) {
+function combinarListas(
+    listas = [],
+    limite = LIMITE_POR_PAGINA
+) {
     const resultado = [];
     const reservados = [];
     const vistos = new Set();
     const autores = new Map();
-    const maior = Math.max(0, ...listas.map(lista => lista.length));
+
+    const maior = Math.max(
+        0,
+        ...listas.map(lista => lista.length)
+    );
 
     for (let i = 0; i < maior; i++) {
         for (const lista of listas) {
             const livro = lista[i];
 
-            if (!livro?.titulo || !livro?.provider_id || !livro?.capa_url) {
-                continue;
-            }
+            if (
+                !livro?.titulo ||
+                !livro?.provider_id ||
+                !livro?.capa_url
+            ) continue;
 
             const chave = chaveEdicao(livro);
+
             if (vistos.has(chave)) continue;
 
             vistos.add(chave);
@@ -252,12 +358,15 @@ function combinarListas(listas = [], limite = LIMITE_POR_PAGINA) {
             autores.set(autor, quantidade + 1);
             resultado.push(livro);
 
-            if (resultado.length >= limite) return resultado;
+            if (resultado.length >= limite) {
+                return resultado;
+            }
         }
     }
 
     for (const livro of reservados) {
         resultado.push(livro);
+
         if (resultado.length >= limite) break;
     }
 
@@ -266,8 +375,13 @@ function combinarListas(listas = [], limite = LIMITE_POR_PAGINA) {
 
 async function consultarLivros(consulta, pagina, token) {
     return api(
-        `/livros/catalogo?q=${encodeURIComponent(consulta)}&limit=${LIMITE_POR_PAGINA}&page=${pagina}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+        `/livros/catalogo?q=${encodeURIComponent(consulta)
+        }&limit=${LIMITE_POR_PAGINA}&page=${pagina}`,
+        {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        }
     );
 }
 
@@ -291,15 +405,20 @@ function consultasCategoria(id, pagina, preferencias) {
     const autores = DESTAQUES_GENEROS[genero] || [];
 
     const indiceAutor = Math.floor(
-        (pagina - 1) / (id === 'todos' ? generos.length : 1)
+        (pagina - 1) /
+        (id === 'todos' ? generos.length : 1)
     );
 
     const autor = autores.length
         ? autores[indiceAutor % autores.length]
         : null;
 
-    const categoria = CATEGORIAS.find(item => item.id === genero);
-    const consultaAssunto = categoria?.query || 'subject:fiction';
+    const categoria = CATEGORIAS.find(
+        item => item.id === genero
+    );
+
+    const consultaAssunto =
+        categoria?.query || 'subject:fiction';
 
     return [
         autor ? { termo: autor, pagina: 1 } : null,
@@ -314,7 +433,12 @@ async function obterPaginaCategoria(
     preferencias = [],
     aoReceber
 ) {
-    const consultas = consultasCategoria(id, pagina, preferencias);
+    const consultas = consultasCategoria(
+        id,
+        pagina,
+        preferencias
+    );
+
     const listas = [];
     let ultimoErro = null;
 
@@ -326,7 +450,9 @@ async function obterPaginaCategoria(
                 token
             );
 
-            listas.push(organizarCategoria(dados.resultados || []));
+            listas.push(
+                organizarCategoria(dados.resultados || [])
+            );
 
             const parcial = combinarListas(listas);
 
@@ -337,11 +463,14 @@ async function obterPaginaCategoria(
                 aoReceber({
                     resultados: parcial,
                     pagina,
-                    temMais: pagina < MAX_PAGINAS_CATEGORIA
+                    temMais:
+                        pagina < MAX_PAGINAS_CATEGORIA
                 });
             }
 
-            if (parcial.length >= LIMITE_POR_PAGINA) break;
+            if (parcial.length >= LIMITE_POR_PAGINA) {
+                break;
+            }
         } catch (error) {
             ultimoErro = error;
 
@@ -354,7 +483,9 @@ async function obterPaginaCategoria(
 
     const resultados = combinarListas(listas);
 
-    if (!resultados.length && ultimoErro) throw ultimoErro;
+    if (!resultados.length && ultimoErro) {
+        throw ultimoErro;
+    }
 
     return {
         resultados,
@@ -365,12 +496,15 @@ async function obterPaginaCategoria(
     };
 }
 
-export default function AdicionarLivroScreen({ navigation, route }) {
+export default function AdicionarLivroScreen({
+    navigation,
+    route
+}) {
     const theme = useTheme();
     const { token } = useAuth();
 
-    const estanteId = route?.params?.estanteId || null;
-    const estanteNome = route?.params?.estanteNome || null;
+    const estanteNome =
+        route?.params?.estanteNome || null;
 
     const requisicaoAtual = useRef(0);
     const cacheCategorias = useRef(new Map());
@@ -382,24 +516,41 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         new Animated.Value(SHEET_COLLAPSED_OFFSET)
     ).current;
 
-    const sheetPosicao = useRef(SHEET_COLLAPSED_OFFSET);
-    const sheetInicioArraste = useRef(SHEET_COLLAPSED_OFFSET);
+    const sheetPosicao = useRef(
+        SHEET_COLLAPSED_OFFSET
+    );
+
+    const sheetInicioArraste = useRef(
+        SHEET_COLLAPSED_OFFSET
+    );
+
     const sheetExpandidoRef = useRef(false);
     const sheetScrollY = useRef(0);
     const sheetFechandoRef = useRef(false);
     const fecharAnimadoRef = useRef(() => { });
 
-    const [sheetExpandido, setSheetExpandido] = useState(false);
+    const [sheetExpandido, setSheetExpandido] =
+        useState(false);
+
     const [modo, setModo] = useState('catalogo');
+
     const [busca, setBusca] = useState('');
     const [resultados, setResultados] = useState([]);
-    const [tipoLista, setTipoLista] = useState('categoria');
-    const [categoriaAtual, setCategoriaAtual] = useState('todos');
-    const [termoPesquisado, setTermoPesquisado] = useState('');
+    const [tipoLista, setTipoLista] =
+        useState('categoria');
+
+    const [categoriaAtual, setCategoriaAtual] =
+        useState('todos');
+
+    const [termoPesquisado, setTermoPesquisado] =
+        useState('');
+
     const [pagina, setPagina] = useState(1);
     const [temMais, setTemMais] = useState(false);
     const [carregando, setCarregando] = useState(false);
-    const [carregandoMais, setCarregandoMais] = useState(false);
+    const [carregandoMais, setCarregandoMais] =
+        useState(false);
+
     const [isbn, setIsbn] = useState('');
     const [erro, setErro] = useState('');
 
@@ -410,20 +561,44 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         voltar: false
     });
 
-    const [livroSelecionado, setLivroSelecionado] = useState(null);
-    const [modalLivro, setModalLivro] = useState(false);
-    const [status, setStatus] = useState('quero_ler');
-    const [formato, setFormato] = useState('fisico');
-    const [paginaAtual, setPaginaAtual] = useState('0');
-    const [adicionando, setAdicionando] = useState(false);
+    const [livroSelecionado, setLivroSelecionado] =
+        useState(null);
 
-    const [escolhendoPrateleira, setEscolhendoPrateleira] = useState(false);
-    const [estantesDisponiveis, setEstantesDisponiveis] = useState([]);
-    const [carregandoEstantes, setCarregandoEstantes] = useState(false);
-    const [novaEstanteAberta, setNovaEstanteAberta] = useState(false);
-    const [nomeNovaEstante, setNomeNovaEstante] = useState('');
-    const [criandoEstante, setCriandoEstante] = useState(false);
-    const [origemEscolha, setOrigemEscolha] = useState('catalogo');
+    const [modalLivro, setModalLivro] =
+        useState(false);
+
+    const [status, setStatus] =
+        useState('quero_ler');
+
+    const [formato, setFormato] =
+        useState('fisico');
+
+    const [paginaAtual, setPaginaAtual] =
+        useState('0');
+
+    const [adicionando, setAdicionando] =
+        useState(false);
+
+    const [escolhendoPrateleira, setEscolhendoPrateleira] =
+        useState(false);
+
+    const [estantesDisponiveis, setEstantesDisponiveis] =
+        useState([]);
+
+    const [carregandoEstantes, setCarregandoEstantes] =
+        useState(false);
+
+    const [novaEstanteAberta, setNovaEstanteAberta] =
+        useState(false);
+
+    const [nomeNovaEstante, setNomeNovaEstante] =
+        useState('');
+
+    const [criandoEstante, setCriandoEstante] =
+        useState(false);
+
+    const [origemEscolha, setOrigemEscolha] =
+        useState('catalogo');
 
     const [tituloManual, setTituloManual] = useState('');
     const [autorManual, setAutorManual] = useState('');
@@ -433,11 +608,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     const [generoManual, setGeneroManual] = useState('');
     const [editoraManual, setEditoraManual] = useState('');
     const [anoManual, setAnoManual] = useState('');
-    const [descricaoManual, setDescricaoManual] = useState('');
+    const [descricaoManual, setDescricaoManual] =
+        useState('');
 
-    const [cameraAberta, setCameraAberta] = useState(false);
-    const [escaneando, setEscaneando] = useState(false);
-    const [permission, requestPermission] = useCameraPermissions();
+    const [cameraAberta, setCameraAberta] =
+        useState(false);
+
+    const [escaneando, setEscaneando] =
+        useState(false);
+
+    const [
+        permission,
+        requestPermission
+    ] = useCameraPermissions();
 
     useFocusEffect(
         useCallback(() => {
@@ -493,9 +676,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     function moverSheet(expandir) {
         if (sheetFechandoRef.current) return;
 
-        const destino = expandir ? 0 : SHEET_COLLAPSED_OFFSET;
+        const destino = expandir
+            ? 0
+            : SHEET_COLLAPSED_OFFSET;
 
         sheetTranslateY.stopAnimation();
+
         sheetPosicao.current = destino;
         sheetExpandidoRef.current = expandir;
         setSheetExpandido(expandir);
@@ -515,7 +701,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             onStartShouldSetPanResponderCapture: () => false,
 
             onMoveShouldSetPanResponder: (_, gesto) => {
-                if (sheetFechandoRef.current) return false;
+                if (sheetFechandoRef.current) {
+                    return false;
+                }
 
                 const vertical =
                     Math.abs(gesto.dy) > 7 &&
@@ -523,28 +711,44 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                 if (!vertical) return false;
 
-                if (!sheetExpandidoRef.current) return true;
+                if (!sheetExpandidoRef.current) {
+                    return true;
+                }
 
-                return gesto.dy > 0 && sheetScrollY.current <= 1;
+                return (
+                    gesto.dy > 0 &&
+                    sheetScrollY.current <= 1
+                );
             },
 
-            onMoveShouldSetPanResponderCapture: (_, gesto) => {
-                if (sheetFechandoRef.current) return false;
+            onMoveShouldSetPanResponderCapture:
+                (_, gesto) => {
+                    if (sheetFechandoRef.current) {
+                        return false;
+                    }
 
-                const vertical =
-                    Math.abs(gesto.dy) > 7 &&
-                    Math.abs(gesto.dy) > Math.abs(gesto.dx);
+                    const vertical =
+                        Math.abs(gesto.dy) > 7 &&
+                        Math.abs(gesto.dy) >
+                        Math.abs(gesto.dx);
 
-                if (!vertical) return false;
+                    if (!vertical) return false;
 
-                if (!sheetExpandidoRef.current) return true;
+                    if (!sheetExpandidoRef.current) {
+                        return true;
+                    }
 
-                return gesto.dy > 0 && sheetScrollY.current <= 1;
-            },
+                    return (
+                        gesto.dy > 0 &&
+                        sheetScrollY.current <= 1
+                    );
+                },
 
             onPanResponderGrant: () => {
                 sheetTranslateY.stopAnimation();
-                sheetInicioArraste.current = sheetPosicao.current;
+
+                sheetInicioArraste.current =
+                    sheetPosicao.current;
             },
 
             onPanResponderMove: (_, gesto) => {
@@ -563,10 +767,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             onPanResponderRelease: (_, gesto) => {
                 const passouLimite =
                     sheetPosicao.current >
-                    SHEET_COLLAPSED_OFFSET + LIMITE_FECHAR_CARD;
+                    SHEET_COLLAPSED_OFFSET +
+                    LIMITE_FECHAR_CARD;
 
                 const rapido =
-                    gesto.dy > 65 && gesto.vy > 1.2;
+                    gesto.dy > 65 &&
+                    gesto.vy > 1.2;
 
                 if (passouLimite || rapido) {
                     fecharAnimadoRef.current();
@@ -588,7 +794,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             onPanResponderTerminate: () => {
                 if (
                     sheetPosicao.current >
-                    SHEET_COLLAPSED_OFFSET + LIMITE_FECHAR_CARD
+                    SHEET_COLLAPSED_OFFSET +
+                    LIMITE_FECHAR_CARD
                 ) {
                     fecharAnimadoRef.current();
                     return;
@@ -600,11 +807,16 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 );
             },
 
-            onPanResponderTerminationRequest: () => false
+            onPanResponderTerminationRequest:
+                () => false
         })
     ).current;
 
-    function abrirDialogo(titulo, mensagem, voltar = false) {
+    function abrirDialogo(
+        titulo,
+        mensagem,
+        voltar = false
+    ) {
         setDialogo({
             visivel: true,
             titulo,
@@ -623,7 +835,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             voltar: false
         });
 
-        if (voltar) navigation.goBack();
+        if (voltar) {
+            navigation.goBack();
+        }
     }
 
     function fecharModalLivro() {
@@ -631,10 +845,15 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
         sheetFechandoRef.current = false;
         sheetPosicao.current = SHEET_COLLAPSED_OFFSET;
-        sheetInicioArraste.current = SHEET_COLLAPSED_OFFSET;
+        sheetInicioArraste.current =
+            SHEET_COLLAPSED_OFFSET;
+
         sheetExpandidoRef.current = false;
         sheetScrollY.current = 0;
-        sheetTranslateY.setValue(SHEET_COLLAPSED_OFFSET);
+
+        sheetTranslateY.setValue(
+            SHEET_COLLAPSED_OFFSET
+        );
 
         setSheetExpandido(false);
         setModalLivro(false);
@@ -654,7 +873,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         }).start(() => fecharModalLivro());
     }
 
-    fecharAnimadoRef.current = fecharModalLivroComAnimacao;
+    fecharAnimadoRef.current =
+        fecharModalLivroComAnimacao;
 
     function abrirLivro(livro) {
         setErro('');
@@ -666,16 +886,25 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         sheetFechandoRef.current = false;
         sheetTranslateY.stopAnimation();
         sheetPosicao.current = SHEET_COLLAPSED_OFFSET;
-        sheetInicioArraste.current = SHEET_COLLAPSED_OFFSET;
+        sheetInicioArraste.current =
+            SHEET_COLLAPSED_OFFSET;
+
         sheetExpandidoRef.current = false;
         sheetScrollY.current = 0;
-        sheetTranslateY.setValue(SHEET_COLLAPSED_OFFSET);
+
+        sheetTranslateY.setValue(
+            SHEET_COLLAPSED_OFFSET
+        );
+
         setSheetExpandido(false);
         setModalLivro(true);
     }
 
     function obterCategoria(id) {
-        return CATEGORIAS.find(item => item.id === id) || CATEGORIAS[0];
+        return (
+            CATEGORIAS.find(item => item.id === id) ||
+            CATEGORIAS[0]
+        );
     }
 
     function aplicarDadosCategoria(id, dados) {
@@ -697,7 +926,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         setBusca('');
         setErro('');
 
-        const existente = cacheCategorias.current.get(id);
+        const existente =
+            cacheCategorias.current.get(id);
 
         if (existente) {
             aplicarDadosCategoria(id, existente);
@@ -717,20 +947,33 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 token,
                 preferenciasAtuais.current,
                 parcial => {
-                    if (numero !== requisicaoAtual.current) return;
+                    if (
+                        numero !==
+                        requisicaoAtual.current
+                    ) return;
 
-                    setResultados(parcial.resultados);
-                    setTemMais(parcial.temMais);
+                    setResultados(
+                        parcial.resultados
+                    );
+
+                    setTemMais(
+                        parcial.temMais
+                    );
+
                     setCarregando(false);
                 }
             );
 
-            if (numero !== requisicaoAtual.current) return;
+            if (
+                numero !== requisicaoAtual.current
+            ) return;
 
             cacheCategorias.current.set(id, dados);
             aplicarDadosCategoria(id, dados);
         } catch (error) {
-            if (numero === requisicaoAtual.current) {
+            if (
+                numero === requisicaoAtual.current
+            ) {
                 setErro(
                     mensagemDoErro(
                         error,
@@ -739,7 +982,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 );
             }
         } finally {
-            if (numero === requisicaoAtual.current) {
+            if (
+                numero === requisicaoAtual.current
+            ) {
                 setCarregando(false);
             }
         }
@@ -747,15 +992,25 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function alterarBusca(valor) {
         setBusca(valor);
+
         if (erro) setErro('');
 
-        if (!valor.trim() && tipoLista === 'busca') {
+        if (
+            !valor.trim() &&
+            tipoLista === 'busca'
+        ) {
             requisicaoAtual.current += 1;
 
-            const dados = cacheCategorias.current.get(categoriaAtual);
+            const dados =
+                cacheCategorias.current.get(
+                    categoriaAtual
+                );
 
             if (dados) {
-                aplicarDadosCategoria(categoriaAtual, dados);
+                aplicarDadosCategoria(
+                    categoriaAtual,
+                    dados
+                );
             } else {
                 carregarCategoria(categoriaAtual);
             }
@@ -766,7 +1021,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         const termo = busca.trim();
 
         if (termo.length < 2) {
-            setErro('Digite pelo menos 2 caracteres para pesquisar.');
+            setErro(
+                'Digite pelo menos 2 caracteres para pesquisar.'
+            );
             return;
         }
 
@@ -782,20 +1039,37 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setPagina(1);
             setTemMais(false);
 
-            const dados = await consultarLivros(termo, 1, token);
+            const dados = await consultarLivros(
+                termo,
+                1,
+                token
+            );
 
-            if (numero !== requisicaoAtual.current) return;
+            if (
+                numero !== requisicaoAtual.current
+            ) return;
 
-            const encontrados = dados.resultados || [];
+            const encontrados =
+                dados.resultados || [];
 
             setResultados(encontrados);
-            setTemMais(Boolean(dados.tem_mais));
+
+            setTemMais(
+                Boolean(
+                    dados.temMais ??
+                    dados.tem_mais
+                )
+            );
 
             if (!encontrados.length) {
-                setErro(`Nenhum livro encontrado para "${termo}".`);
+                setErro(
+                    `Nenhum livro encontrado para "${termo}".`
+                );
             }
         } catch (error) {
-            if (numero === requisicaoAtual.current) {
+            if (
+                numero === requisicaoAtual.current
+            ) {
                 setErro(
                     mensagemDoErro(
                         error,
@@ -804,7 +1078,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 );
             }
         } finally {
-            if (numero === requisicaoAtual.current) {
+            if (
+                numero === requisicaoAtual.current
+            ) {
                 setCarregando(false);
             }
         }
@@ -824,20 +1100,23 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         const proximaPagina = pagina + 1;
 
         try {
-            const dados = tipoLista === 'categoria'
-                ? await obterPaginaCategoria(
-                    categoriaAtual,
-                    proximaPagina,
-                    token,
-                    preferenciasAtuais.current
-                )
-                : await consultarLivros(
-                    termoPesquisado,
-                    proximaPagina,
-                    token
-                );
+            const dados =
+                tipoLista === 'categoria'
+                    ? await obterPaginaCategoria(
+                        categoriaAtual,
+                        proximaPagina,
+                        token,
+                        preferenciasAtuais.current
+                    )
+                    : await consultarLivros(
+                        termoPesquisado,
+                        proximaPagina,
+                        token
+                    );
 
-            if (numero !== requisicaoAtual.current) return;
+            if (
+                numero !== requisicaoAtual.current
+            ) return;
 
             const novos = dados.resultados || [];
             const mapa = new Map();
@@ -850,11 +1129,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 mapa.set(chaveEdicao(livro), livro);
             }
 
-            const lista = Array.from(mapa.values());
-            const adicionados = lista.length - resultados.length;
+            const lista =
+                Array.from(mapa.values());
+
+            const adicionados =
+                lista.length - resultados.length;
 
             const aindaTem =
-                Boolean(dados.temMais ?? dados.tem_mais) &&
+                Boolean(
+                    dados.temMais ??
+                    dados.tem_mais
+                ) &&
                 adicionados > 0;
 
             setResultados(lista);
@@ -862,11 +1147,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setTemMais(aindaTem);
 
             if (tipoLista === 'categoria') {
-                cacheCategorias.current.set(categoriaAtual, {
-                    resultados: lista,
-                    pagina: proximaPagina,
-                    temMais: aindaTem
-                });
+                cacheCategorias.current.set(
+                    categoriaAtual,
+                    {
+                        resultados: lista,
+                        pagina: proximaPagina,
+                        temMais: aindaTem
+                    }
+                );
             }
 
             if (!adicionados) {
@@ -875,7 +1163,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 );
             }
         } catch (error) {
-            if (numero === requisicaoAtual.current) {
+            if (
+                numero === requisicaoAtual.current
+            ) {
                 console.warn(
                     'Erro ao carregar mais livros:',
                     mensagemDoErro(error)
@@ -884,7 +1174,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 setTemMais(false);
 
                 if (!resultados.length) {
-                    setErro(mensagemDoErro(error));
+                    setErro(
+                        mensagemDoErro(error)
+                    );
                 }
             }
         } finally {
@@ -893,11 +1185,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         }
     }
 
-    async function pesquisarIsbn(isbnRecebido = isbn) {
-        const valor = normalizarIsbn(isbnRecebido);
+    async function pesquisarIsbn(
+        isbnRecebido = isbn
+    ) {
+        const valor =
+            normalizarIsbn(isbnRecebido);
 
-        if (valor.length !== 10 && valor.length !== 13) {
-            setErro('Digite um ISBN com 10 ou 13 caracteres.');
+        if (
+            valor.length !== 10 &&
+            valor.length !== 13
+        ) {
+            setErro(
+                'Digite um ISBN com 10 ou 13 caracteres.'
+            );
             return;
         }
 
@@ -905,14 +1205,20 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setErro('');
             setCarregando(true);
 
-            const dados = await api(`/livros/isbn/${valor}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const dados = await api(
+                `/livros/isbn/${valor}`,
+                {
+                    headers: {
+                        Authorization:
+                            `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             if (!dados.livro) {
-                setErro('Nenhum livro encontrado com esse ISBN.');
+                setErro(
+                    'Nenhum livro encontrado com esse ISBN.'
+                );
                 return;
             }
 
@@ -933,14 +1239,20 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         setCarregandoEstantes(true);
 
         try {
-            const resposta = await api('/estantes', {
-                headers: {
-                    Authorization: `Bearer ${token}`
+            const resposta = await api(
+                '/estantes',
+                {
+                    headers: {
+                        Authorization:
+                            `Bearer ${token}`
+                    }
                 }
-            });
+            );
 
             setEstantesDisponiveis(
-                Array.isArray(resposta) ? resposta : []
+                Array.isArray(resposta)
+                    ? resposta
+                    : []
             );
         } catch (error) {
             abrirDialogo(
@@ -954,19 +1266,30 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function abrirEscolhaPrateleira(origem) {
         if (adicionando) return;
-        if (origem === 'catalogo' && !livroSelecionado) return;
+
+        if (
+            origem === 'catalogo' &&
+            !livroSelecionado
+        ) return;
 
         if (
             origem === 'manual' &&
-            (!tituloManual.trim() || !autorManual.trim())
+            (
+                !tituloManual.trim() ||
+                !autorManual.trim()
+            )
         ) {
-            setErro('Preencha o título e o autor do livro.');
+            setErro(
+                'Preencha o título e o autor do livro.'
+            );
             return;
         }
 
         setOrigemEscolha(origem);
 
-        if (origem === 'catalogo') moverSheet(true);
+        if (origem === 'catalogo') {
+            moverSheet(true);
+        }
 
         setNovaEstanteAberta(false);
         setNomeNovaEstante('');
@@ -976,7 +1299,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     }
 
     function fecharEscolhaPrateleira() {
-        if (adicionando || criandoEstante) return;
+        if (
+            adicionando ||
+            criandoEstante
+        ) return;
 
         setEscolhendoPrateleira(false);
         setNovaEstanteAberta(false);
@@ -985,30 +1311,45 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     async function criarPrateleiraEAdicionar() {
         const nome = nomeNovaEstante.trim();
 
-        if (!nome || criandoEstante || adicionando) return;
+        if (
+            !nome ||
+            criandoEstante ||
+            adicionando
+        ) return;
 
         setCriandoEstante(true);
 
         try {
-            const resposta = await api('/estantes', {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
-                body: JSON.stringify({ nome })
-            });
+            const resposta = await api(
+                '/estantes',
+                {
+                    method: 'POST',
+                    headers: {
+                        Authorization:
+                            `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ nome })
+                }
+            );
 
-            let nova = resposta?.estante || resposta;
+            let nova =
+                resposta?.estante || resposta;
 
             if (!nova?.id) {
-                const atualizadas = await api('/estantes', {
-                    headers: {
-                        Authorization: `Bearer ${token}`
+                const atualizadas = await api(
+                    '/estantes',
+                    {
+                        headers: {
+                            Authorization:
+                                `Bearer ${token}`
+                        }
                     }
-                });
+                );
 
                 nova = Array.isArray(atualizadas)
-                    ? atualizadas.find(item => item.nome === nome)
+                    ? atualizadas.find(
+                        item => item.nome === nome
+                    )
                     : null;
             }
 
@@ -1038,7 +1379,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         }
     }
 
-    function mesmoLivro(biblioteca, escolhido) {
+    function mesmoLivro(
+        biblioteca,
+        escolhido
+    ) {
         const isbnEscolhido = normalizarIsbn(
             escolhido?.isbn_13 ||
             escolhido?.isbn_10 ||
@@ -1057,7 +1401,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             isbnEscolhido === isbnSalvo
         ) return true;
 
-        const identificador = escolhido?.provider_id;
+        const identificador =
+            escolhido?.provider_id;
 
         const salvo =
             biblioteca?.provider_id ||
@@ -1070,32 +1415,48 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         );
     }
 
-    async function localizarLivroExistente(escolhido) {
-        const resposta = await api('/estantes/biblioteca', {
-            headers: {
-                Authorization: `Bearer ${token}`
+    async function localizarLivroExistente(
+        escolhido
+    ) {
+        const resposta = await api(
+            '/estantes/biblioteca',
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
             }
-        });
+        );
 
-        const lista = Array.isArray(resposta?.livros)
-            ? resposta.livros
-            : [];
+        const lista =
+            Array.isArray(resposta?.livros)
+                ? resposta.livros
+                : [];
 
-        return lista.find(item =>
-            mesmoLivro(item, escolhido)
-        ) || null;
+        return (
+            lista.find(item =>
+                mesmoLivro(item, escolhido)
+            ) || null
+        );
     }
 
-    async function inserirEmPrateleira(livroId, estante) {
-        const prateleiras = await api('/estantes', {
-            headers: {
-                Authorization: `Bearer ${token}`
+    async function inserirEmPrateleira(
+        livroId,
+        estante
+    ) {
+        const prateleiras = await api(
+            '/estantes',
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                }
             }
-        });
+        );
 
         const destino = Array.isArray(prateleiras)
             ? prateleiras.find(
-                item => String(item.id) === String(estante.id)
+                item =>
+                    String(item.id) ===
+                    String(estante.id)
             )
             : null;
 
@@ -1105,22 +1466,29 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             );
         }
 
-        const jaExiste = (destino.livros || []).some(
-            item => String(item.livro_id) === String(livroId)
-        );
+        const jaExiste =
+            (destino.livros || []).some(
+                item =>
+                    String(item.livro_id) ===
+                    String(livroId)
+            );
 
         if (jaExiste) return false;
 
-        await api(`/estantes/${estante.id}/livros`, {
-            method: 'POST',
-            headers: {
-                Authorization: `Bearer ${token}`
-            },
-            body: JSON.stringify({
-                livro_id: livroId,
-                visualizacao: 'capa'
-            })
-        });
+        await api(
+            `/estantes/${estante.id}/livros`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization:
+                        `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    livro_id: livroId,
+                    visualizacao: 'capa'
+                })
+            }
+        );
 
         return true;
     }
@@ -1132,13 +1500,21 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             ? origemEscolha
             : modo;
 
-        if (origem !== 'manual' && !livroSelecionado) return;
+        if (
+            origem !== 'manual' &&
+            !livroSelecionado
+        ) return;
 
         if (
             origem === 'manual' &&
-            (!tituloManual.trim() || !autorManual.trim())
+            (
+                !tituloManual.trim() ||
+                !autorManual.trim()
+            )
         ) {
-            setErro('Preencha o título e o autor do livro.');
+            setErro(
+                'Preencha o título e o autor do livro.'
+            );
             return;
         }
 
@@ -1161,82 +1537,122 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         let livroIdSalvo = null;
         let eraExistente = false;
 
-        let tituloSalvo = origem === 'manual'
-            ? tituloManual.trim()
-            : livroSelecionado.titulo;
+        let tituloSalvo =
+            origem === 'manual'
+                ? tituloManual.trim()
+                : livroSelecionado.titulo;
 
         try {
             let encontrado = null;
 
             if (origem !== 'manual') {
-                encontrado = await localizarLivroExistente(
-                    livroSelecionado
-                );
+                encontrado =
+                    await localizarLivroExistente(
+                        livroSelecionado
+                    );
             } else if (isbnManual.trim()) {
-                encontrado = await localizarLivroExistente({
-                    isbn: isbnManual.trim()
-                });
+                encontrado =
+                    await localizarLivroExistente({
+                        isbn: isbnManual.trim()
+                    });
             }
 
             if (encontrado) {
                 eraExistente = true;
-                livroIdSalvo = encontrado.livro_id;
-                tituloSalvo = encontrado.titulo || tituloSalvo;
+                livroIdSalvo =
+                    encontrado.livro_id;
+
+                tituloSalvo =
+                    encontrado.titulo ||
+                    tituloSalvo;
             } else {
                 let resposta;
 
                 try {
-                    const corpo = origem === 'manual'
-                        ? {
-                            titulo: tituloManual.trim(),
-                            autor: autorManual.trim(),
-                            capa_url: capaManual.trim() || null,
-                            isbn: isbnManual.trim() || null,
-                            total_paginas:
-                                Number(paginasManual) || null,
-                            genero: generoManual.trim() || null,
-                            editora: editoraManual.trim() || null,
-                            ano_publicacao:
-                                Number(anoManual) || null,
-                            descricao:
-                                descricaoManual.trim() || null,
-                            status,
-                            formato,
-                            pagina_atual:
-                                Number(paginaAtual) || 0
-                        }
-                        : {
-                            provider: livroSelecionado.provider,
-                            provider_id: livroSelecionado.provider_id,
-                            status,
-                            formato,
-                            pagina_atual:
-                                Number(paginaAtual) || 0
-                        };
+                    const corpo =
+                        origem === 'manual'
+                            ? {
+                                titulo:
+                                    tituloManual.trim(),
+                                autor:
+                                    autorManual.trim(),
+                                capa_url:
+                                    capaManual.trim() ||
+                                    null,
+                                isbn:
+                                    isbnManual.trim() ||
+                                    null,
+                                total_paginas:
+                                    Number(
+                                        paginasManual
+                                    ) || null,
+                                genero:
+                                    generoManual.trim() ||
+                                    null,
+                                editora:
+                                    editoraManual.trim() ||
+                                    null,
+                                ano_publicacao:
+                                    Number(anoManual) ||
+                                    null,
+                                descricao:
+                                    descricaoManual.trim() ||
+                                    null,
+                                status,
+                                formato,
+                                pagina_atual:
+                                    Number(
+                                        paginaAtual
+                                    ) || 0
+                            }
+                            : {
+                                provider:
+                                    livroSelecionado.provider,
+                                provider_id:
+                                    livroSelecionado.provider_id,
+                                status,
+                                formato,
+                                pagina_atual:
+                                    Number(
+                                        paginaAtual
+                                    ) || 0
+                            };
 
-                    resposta = await api('/livros', {
-                        method: 'POST',
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        },
-                        body: JSON.stringify(corpo)
-                    });
-                } catch (error) {
-                    const mensagem = normalizarTexto(
-                        mensagemDoErro(error)
+                    resposta = await api(
+                        '/livros',
+                        {
+                            method: 'POST',
+                            headers: {
+                                Authorization:
+                                    `Bearer ${token}`
+                            },
+                            body:
+                                JSON.stringify(corpo)
+                        }
                     );
+                } catch (error) {
+                    const mensagem =
+                        normalizarTexto(
+                            mensagemDoErro(error)
+                        );
 
                     if (
                         !mensagem.includes(
                             'ja esta na sua biblioteca'
                         )
-                    ) throw error;
+                    ) {
+                        throw error;
+                    }
 
-                    const novamente = await localizarLivroExistente(
-                        origem === 'manual'
-                            ? { isbn: isbnManual.trim() }
-                            : livroSelecionado
-                    );
+                    const novamente =
+                        await localizarLivroExistente(
+                            origem === 'manual'
+                                ? {
+                                    isbn:
+                                        isbnManual.trim()
+                                }
+                                : livroSelecionado
+                        );
 
                     if (!novamente) {
                         throw new Error(
@@ -1245,8 +1661,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     }
 
                     eraExistente = true;
-                    livroIdSalvo = novamente.livro_id;
-                    tituloSalvo = novamente.titulo || tituloSalvo;
+
+                    livroIdSalvo =
+                        novamente.livro_id;
+
+                    tituloSalvo =
+                        novamente.titulo ||
+                        tituloSalvo;
                 }
 
                 if (resposta) {
@@ -1256,7 +1677,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         resposta?.livro_id;
 
                     tituloSalvo =
-                        resposta?.livro?.titulo || tituloSalvo;
+                        resposta?.livro?.titulo ||
+                        tituloSalvo;
                 }
             }
 
@@ -1267,14 +1689,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     );
                 }
 
-                const inserido = await inserirEmPrateleira(
-                    livroIdSalvo,
-                    estante
-                );
+                const inserido =
+                    await inserirEmPrateleira(
+                        livroIdSalvo,
+                        estante
+                    );
 
                 setEscolhendoPrateleira(false);
 
-                if (origem !== 'manual') fecharModalLivro();
+                if (origem !== 'manual') {
+                    fecharModalLivro();
+                }
 
                 abrirDialogo(
                     inserido
@@ -1288,7 +1713,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             } else {
                 setEscolhendoPrateleira(false);
 
-                if (origem !== 'manual') fecharModalLivro();
+                if (origem !== 'manual') {
+                    fecharModalLivro();
+                }
 
                 abrirDialogo(
                     eraExistente
@@ -1327,10 +1754,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     async function abrirCamera() {
         try {
             setErro('');
+
             let permissaoAtual = permission;
 
             if (!permissaoAtual?.granted) {
-                permissaoAtual = await requestPermission();
+                permissaoAtual =
+                    await requestPermission();
             }
 
             if (!permissaoAtual?.granted) {
@@ -1343,14 +1772,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             setEscaneando(false);
             setCameraAberta(true);
         } catch {
-            setErro('Não foi possível abrir a câmera.');
+            setErro(
+                'Não foi possível abrir a câmera.'
+            );
         }
     }
 
     async function codigoEscaneado({ data }) {
         if (escaneando) return;
 
-        const valor = String(data || '').replace(/\D/g, '');
+        const valor = String(data || '')
+            .replace(/\D/g, '');
 
         if (
             valor.length !== 13 ||
@@ -1366,7 +1798,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
         await pesquisarIsbn(valor);
 
-        setTimeout(() => setEscaneando(false), 1000);
+        setTimeout(
+            () => setEscaneando(false),
+            1000
+        );
     }
 
     function renderCabecalho() {
@@ -1374,7 +1809,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             <>
                 <View style={styles.header}>
                     <Pressable
-                        onPress={() => navigation.goBack()}
+                        onPress={() =>
+                            navigation.goBack()
+                        }
                         style={[
                             styles.headerButton,
                             {
@@ -1395,7 +1832,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             variant="headlineSmall"
                             style={[
                                 styles.title,
-                                { color: theme.colors.text }
+                                {
+                                    color:
+                                        theme.colors.text
+                                }
                             ]}
                         >
                             Adicionar livro
@@ -1408,7 +1848,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                     styles.shelfName,
                                     {
                                         color:
-                                            theme.colors.textSecondary
+                                            theme.colors
+                                                .textSecondary
                                     }
                                 ]}
                             >
@@ -1417,9 +1858,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         )}
                     </View>
 
-                    <View style={styles.headerSpace} />
+                    <View
+                        style={styles.headerSpace}
+                    />
                 </View>
-
 
                 <SegmentedButtons
                     value={modo}
@@ -1439,11 +1881,6 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                             icon: 'barcode-scan'
                         },
                         {
-                            value: 'foto',
-                            label: 'Foto',
-                            icon: 'camera-outline'
-                        },
-                        {
                             value: 'manual',
                             label: 'Manual',
                             icon: 'pencil-outline'
@@ -1451,7 +1888,6 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     ]}
                     style={styles.segmented}
                 />
-
             </>
         );
     }
@@ -1462,7 +1898,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.categoriesContent}
+                contentContainerStyle={
+                    styles.categoriesContent
+                }
             >
                 {CATEGORIAS.map(categoria => {
                     const ativa =
@@ -1473,17 +1911,21 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         <Pressable
                             key={categoria.id}
                             onPress={() =>
-                                carregarCategoria(categoria.id)
+                                carregarCategoria(
+                                    categoria.id
+                                )
                             }
                             style={[
                                 styles.categoryChip,
                                 {
-                                    backgroundColor: ativa
-                                        ? theme.colors.primary
-                                        : theme.colors.surfaceVariant,
-                                    borderColor: ativa
-                                        ? theme.colors.primary
-                                        : theme.colors.outline
+                                    backgroundColor:
+                                        ativa
+                                            ? theme.colors.primary
+                                            : theme.colors.surfaceVariant,
+                                    borderColor:
+                                        ativa
+                                            ? theme.colors.primary
+                                            : theme.colors.outline
                                 }
                             ]}
                         >
@@ -1491,9 +1933,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                 style={[
                                     styles.categoryText,
                                     {
-                                        color: ativa
-                                            ? theme.colors.onPrimary
-                                            : theme.colors.text
+                                        color:
+                                            ativa
+                                                ? theme.colors.onPrimary
+                                                : theme.colors.text
                                     }
                                 ]}
                             >
@@ -1512,7 +1955,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 onPress={() => abrirLivro(item)}
                 style={({ pressed }) => [
                     styles.gridBook,
-                    { opacity: pressed ? 0.72 : 1 }
+                    {
+                        opacity:
+                            pressed ? 0.72 : 1
+                    }
                 ]}
             >
                 <BookCover
@@ -1525,7 +1971,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     numberOfLines={2}
                     style={[
                         styles.gridTitle,
-                        { color: theme.colors.text }
+                        {
+                            color: theme.colors.text
+                        }
                     ]}
                 >
                     {item.titulo}
@@ -1535,7 +1983,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     numberOfLines={1}
                     style={[
                         styles.gridAuthor,
-                        { color: theme.colors.textSecondary }
+                        {
+                            color:
+                                theme.colors.textSecondary
+                        }
                     ]}
                 >
                     {item.autor || 'Autor não informado'}
@@ -1550,7 +2001,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 <Text
                     style={[
                         styles.optionLabel,
-                        { color: theme.colors.textSecondary }
+                        {
+                            color:
+                                theme.colors.textSecondary
+                        }
                     ]}
                 >
                     STATUS
@@ -1579,12 +2033,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                 style={[
                                     styles.optionButton,
                                     {
-                                        backgroundColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.surface,
-                                        borderColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.outline
+                                        backgroundColor:
+                                            ativo
+                                                ? theme.colors.primary
+                                                : theme.colors.surface,
+                                        borderColor:
+                                            ativo
+                                                ? theme.colors.primary
+                                                : theme.colors.outline
                                     }
                                 ]}
                             >
@@ -1602,9 +2058,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                     style={[
                                         styles.optionButtonText,
                                         {
-                                            color: ativo
-                                                ? theme.colors.onPrimary
-                                                : theme.colors.text
+                                            color:
+                                                ativo
+                                                    ? theme.colors.onPrimary
+                                                    : theme.colors.text
                                         }
                                     ]}
                                 >
@@ -1618,7 +2075,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 <Text
                     style={[
                         styles.optionLabel,
-                        { color: theme.colors.textSecondary }
+                        {
+                            color:
+                                theme.colors.textSecondary
+                        }
                     ]}
                 >
                     FORMATO
@@ -1631,16 +2091,20 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         return (
                             <Pressable
                                 key={item.id}
-                                onPress={() => setFormato(item.id)}
+                                onPress={() =>
+                                    setFormato(item.id)
+                                }
                                 style={[
                                     styles.formatButton,
                                     {
-                                        backgroundColor: ativo
-                                            ? theme.colors.surfaceVariant
-                                            : theme.colors.surface,
-                                        borderColor: ativo
-                                            ? theme.colors.primary
-                                            : theme.colors.outline
+                                        backgroundColor:
+                                            ativo
+                                                ? theme.colors.surfaceVariant
+                                                : theme.colors.surface,
+                                        borderColor:
+                                            ativo
+                                                ? theme.colors.primary
+                                                : theme.colors.outline
                                     }
                                 ]}
                             >
@@ -1658,9 +2122,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                     style={[
                                         styles.formatButtonText,
                                         {
-                                            color: ativo
-                                                ? theme.colors.primary
-                                                : theme.colors.text
+                                            color:
+                                                ativo
+                                                    ? theme.colors.primary
+                                                    : theme.colors.text
                                         }
                                     ]}
                                 >
@@ -1671,18 +2136,21 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     })}
                 </View>
 
-                {(status === 'lendo' || status === 'lido') && (
-                    <View style={styles.pageInput}>
-                        <CrownlyInput
-                            label="Página atual"
-                            value={paginaAtual}
-                            onChangeText={setPaginaAtual}
-                            placeholder="0"
-                            icon="bookmark-outline"
-                            keyboardType="number-pad"
-                        />
-                    </View>
-                )}
+                {(status === 'lendo' ||
+                    status === 'lido') && (
+                        <View style={styles.pageInput}>
+                            <CrownlyInput
+                                label="Página atual"
+                                value={paginaAtual}
+                                onChangeText={
+                                    setPaginaAtual
+                                }
+                                placeholder="0"
+                                icon="bookmark-outline"
+                                keyboardType="number-pad"
+                            />
+                        </View>
+                    )}
             </>
         );
     }
@@ -1692,80 +2160,114 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             <View
                 style={[
                     styles.shelfPicker,
-                    { borderColor: theme.colors.outline }
+                    {
+                        borderColor:
+                            theme.colors.outline
+                    }
                 ]}
             >
-                <View style={styles.shelfPickerHeader}>
+                <View
+                    style={styles.shelfPickerHeader}
+                >
                     <Text
                         style={[
                             styles.shelfPickerTitle,
-                            { color: theme.colors.text }
+                            {
+                                color:
+                                    theme.colors.text
+                            }
                         ]}
                     >
                         Escolher prateleira
                     </Text>
 
                     <Pressable
-                        onPress={fecharEscolhaPrateleira}
-                        disabled={adicionando || criandoEstante}
+                        onPress={
+                            fecharEscolhaPrateleira
+                        }
+                        disabled={
+                            adicionando ||
+                            criandoEstante
+                        }
                     >
                         <Ionicons
                             name="close"
                             size={23}
-                            color={theme.colors.textSecondary}
+                            color={
+                                theme.colors.textSecondary
+                            }
                         />
                     </Pressable>
                 </View>
 
                 {carregandoEstantes ? (
                     <ActivityIndicator
-                        color={theme.colors.primary}
-                        style={{ marginVertical: 18 }}
+                        color={
+                            theme.colors.primary
+                        }
+                        style={{
+                            marginVertical: 18
+                        }}
                     />
                 ) : (
-                    estantesDisponiveis.map(estante => (
-                        <Pressable
-                            key={String(estante.id)}
-                            onPress={() => salvarLivro(estante)}
-                            disabled={adicionando || criandoEstante}
-                            style={[
-                                styles.shelfPickerRow,
-                                {
-                                    backgroundColor:
-                                        theme.colors.surfaceVariant
+                    estantesDisponiveis.map(
+                        estante => (
+                            <Pressable
+                                key={String(estante.id)}
+                                onPress={() =>
+                                    salvarLivro(estante)
                                 }
-                            ]}
-                        >
-                            <Ionicons
-                                name="albums-outline"
-                                size={21}
-                                color={theme.colors.primary}
-                            />
-
-                            <Text
-                                numberOfLines={1}
+                                disabled={
+                                    adicionando ||
+                                    criandoEstante
+                                }
                                 style={[
-                                    styles.shelfPickerRowText,
-                                    { color: theme.colors.text }
+                                    styles.shelfPickerRow,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.surfaceVariant
+                                    }
                                 ]}
                             >
-                                {estante.nome}
-                            </Text>
+                                <Ionicons
+                                    name="albums-outline"
+                                    size={21}
+                                    color={
+                                        theme.colors.primary
+                                    }
+                                />
 
-                            <Ionicons
-                                name="chevron-forward"
-                                size={19}
-                                color={theme.colors.textSecondary}
-                            />
-                        </Pressable>
-                    ))
+                                <Text
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.shelfPickerRowText,
+                                        {
+                                            color:
+                                                theme.colors.text
+                                        }
+                                    ]}
+                                >
+                                    {estante.nome}
+                                </Text>
+
+                                <Ionicons
+                                    name="chevron-forward"
+                                    size={19}
+                                    color={
+                                        theme.colors.textSecondary
+                                    }
+                                />
+                            </Pressable>
+                        )
+                    )
                 )}
 
                 {!estantesDisponiveis.length &&
                     !carregandoEstantes && (
                         <Text
                             style={{
-                                color: theme.colors.textSecondary,
+                                color:
+                                    theme.colors.textSecondary,
                                 marginVertical: 10
                             }}
                         >
@@ -1777,22 +2279,33 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <>
                         <CrownlyInput
                             label="Nova prateleira"
-                            value={nomeNovaEstante}
-                            onChangeText={setNomeNovaEstante}
+                            value={
+                                nomeNovaEstante
+                            }
+                            onChangeText={
+                                setNomeNovaEstante
+                            }
                             placeholder="Ex.: Romantasia"
-                            icon="bookshelf"
+                            icon="albums-outline"
                         />
 
                         <Button
                             mode="contained"
-                            onPress={criarPrateleiraEAdicionar}
+                            onPress={
+                                criarPrateleiraEAdicionar
+                            }
                             disabled={
                                 !nomeNovaEstante.trim() ||
                                 criandoEstante ||
                                 adicionando
                             }
-                            loading={criandoEstante || adicionando}
-                            style={styles.shelfActionButton}
+                            loading={
+                                criandoEstante ||
+                                adicionando
+                            }
+                            style={
+                                styles.shelfActionButton
+                            }
                         >
                             Criar e adicionar livro
                         </Button>
@@ -1801,9 +2314,16 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Button
                         mode="outlined"
                         icon="plus"
-                        onPress={() => setNovaEstanteAberta(true)}
-                        disabled={adicionando || criandoEstante}
-                        style={styles.shelfActionButton}
+                        onPress={() =>
+                            setNovaEstanteAberta(true)
+                        }
+                        disabled={
+                            adicionando ||
+                            criandoEstante
+                        }
+                        style={
+                            styles.shelfActionButton
+                        }
                     >
                         Criar nova prateleira
                     </Button>
@@ -1812,7 +2332,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 {!!erro && (
                     <Text
                         style={{
-                            color: theme.colors.error,
+                            color:
+                                theme.colors.error,
                             fontSize: 12,
                             marginTop: 9
                         }}
@@ -1840,11 +2361,15 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <View style={styles.searchInput}>
                         <CrownlyInput
                             value={busca}
-                            onChangeText={alterarBusca}
+                            onChangeText={
+                                alterarBusca
+                            }
                             placeholder="Buscar livros, autores..."
                             icon="search-outline"
                             returnKeyType="search"
-                            onSubmitEditing={pesquisarCatalogo}
+                            onSubmitEditing={
+                                pesquisarCatalogo
+                            }
                         />
                     </View>
 
@@ -1854,19 +2379,23 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         style={({ pressed }) => [
                             styles.searchButton,
                             {
-                                backgroundColor: theme.colors.primary,
-                                opacity: carregando
-                                    ? 0.65
-                                    : pressed
-                                        ? 0.78
-                                        : 1
+                                backgroundColor:
+                                    theme.colors.primary,
+                                opacity:
+                                    carregando
+                                        ? 0.65
+                                        : pressed
+                                            ? 0.78
+                                            : 1
                             }
                         ]}
                     >
                         <Ionicons
                             name="search"
                             size={23}
-                            color={theme.colors.onPrimary}
+                            color={
+                                theme.colors.onPrimary
+                            }
                         />
                     </Pressable>
                 </View>
@@ -1877,14 +2406,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Text
                         style={[
                             styles.listTitle,
-                            { color: theme.colors.text }
+                            {
+                                color:
+                                    theme.colors.text
+                            }
                         ]}
                     >
                         {tipoLista === 'busca'
                             ? 'Resultados'
                             : categoriaAtual === 'todos'
                                 ? 'Para você'
-                                : obterCategoria(categoriaAtual).nome}
+                                : obterCategoria(
+                                    categoriaAtual
+                                ).nome}
                     </Text>
 
                     {tipoLista === 'busca' &&
@@ -1913,13 +2447,18 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 <View style={styles.loadingMore}>
                     <ActivityIndicator
                         size="small"
-                        color={theme.colors.primary}
+                        color={
+                            theme.colors.primary
+                        }
                     />
 
                     <Text
                         style={[
                             styles.loadingMoreText,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         Carregando mais livros...
@@ -1928,14 +2467,24 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             );
         }
 
-        if (!temMais) return <View style={styles.footerSpace} />;
+        if (!temMais) {
+            return (
+                <View
+                    style={styles.footerSpace}
+                />
+            );
+        }
 
         return (
             <View style={styles.loadMoreArea}>
                 <Button
                     mode="outlined"
-                    onPress={carregarMaisResultados}
-                    style={styles.loadMoreButton}
+                    onPress={
+                        carregarMaisResultados
+                    }
+                    style={
+                        styles.loadMoreButton
+                    }
                 >
                     Carregar mais livros
                 </Button>
@@ -1945,20 +2494,30 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
     function renderCatalogo() {
         return (
-            <View style={styles.catalogContainer}>
+            <View
+                style={styles.catalogContainer}
+            >
                 {renderTopoCatalogo()}
 
-                {carregando && !resultados.length ? (
-                    <View style={styles.mainLoading}>
+                {carregando &&
+                    !resultados.length ? (
+                    <View
+                        style={styles.mainLoading}
+                    >
                         <ActivityIndicator
                             size="large"
-                            color={theme.colors.primary}
+                            color={
+                                theme.colors.primary
+                            }
                         />
 
                         <Text
                             style={[
                                 styles.mainLoadingText,
-                                { color: theme.colors.textSecondary }
+                                {
+                                    color:
+                                        theme.colors.textSecondary
+                                }
                             ]}
                         >
                             Carregando livros...
@@ -1971,32 +2530,53 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         numColumns={3}
                         key="catalog-grid"
                         keyExtractor={item =>
-                            `${item.provider}-${item.provider_id}`
+                            `${item.provider
+                            }-${item.provider_id
+                            }`
                         }
-                        renderItem={renderLivroGrade}
-                        columnWrapperStyle={styles.gridRow}
-                        contentContainerStyle={styles.gridContent}
-                        showsVerticalScrollIndicator={false}
+                        renderItem={
+                            renderLivroGrade
+                        }
+                        columnWrapperStyle={
+                            styles.gridRow
+                        }
+                        contentContainerStyle={
+                            styles.gridContent
+                        }
+                        showsVerticalScrollIndicator={
+                            false
+                        }
                         keyboardShouldPersistTaps="handled"
                         keyboardDismissMode="on-drag"
                         initialNumToRender={6}
                         maxToRenderPerBatch={6}
                         windowSize={5}
-                        removeClippedSubviews={false}
-                        ListFooterComponent={renderRodapeCatalogo}
+                        removeClippedSubviews={
+                            false
+                        }
+                        ListFooterComponent={
+                            renderRodapeCatalogo
+                        }
                     />
                 ) : (
-                    <View style={styles.emptyArea}>
+                    <View
+                        style={styles.emptyArea}
+                    >
                         <Ionicons
                             name="library-outline"
                             size={40}
-                            color={theme.colors.textSecondary}
+                            color={
+                                theme.colors.textSecondary
+                            }
                         />
 
                         <Text
                             style={[
                                 styles.emptyTitle,
-                                { color: theme.colors.text }
+                                {
+                                    color:
+                                        theme.colors.text
+                                }
                             ]}
                         >
                             Nenhum livro encontrado
@@ -2005,7 +2585,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         <Text
                             style={[
                                 styles.emptyText,
-                                { color: theme.colors.textSecondary }
+                                {
+                                    color:
+                                        theme.colors.textSecondary
+                                }
                             ]}
                         >
                             Tente outra pesquisa ou escolha uma categoria.
@@ -2014,9 +2597,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         <Button
                             mode="outlined"
                             onPress={() =>
-                                carregarCategoria(categoriaAtual)
+                                carregarCategoria(
+                                    categoriaAtual
+                                )
                             }
-                            style={{ marginTop: 20 }}
+                            style={{
+                                marginTop: 20
+                            }}
                         >
                             Tentar novamente
                         </Button>
@@ -2029,9 +2616,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     function renderIsbn() {
         return (
             <ScrollView
-                showsVerticalScrollIndicator={false}
+                showsVerticalScrollIndicator={
+                    false
+                }
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.content}
+                contentContainerStyle={
+                    styles.content
+                }
             >
                 {renderCabecalho()}
 
@@ -2048,7 +2639,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         <Ionicons
                             name="barcode-outline"
                             size={40}
-                            color={theme.colors.primary}
+                            color={
+                                theme.colors.primary
+                            }
                         />
                     </View>
 
@@ -2056,7 +2649,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         variant="titleLarge"
                         style={[
                             styles.isbnTitle,
-                            { color: theme.colors.text }
+                            {
+                                color:
+                                    theme.colors.text
+                            }
                         ]}
                     >
                         Buscar pelo ISBN
@@ -2065,7 +2661,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Text
                         style={[
                             styles.isbnDescription,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         Digite o ISBN do livro ou escaneie o código de barras.
@@ -2082,16 +2681,22 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         icon="barcode-outline"
                         keyboardType="number-pad"
                         returnKeyType="search"
-                        onSubmitEditing={() => pesquisarIsbn()}
+                        onSubmitEditing={() =>
+                            pesquisarIsbn()
+                        }
                     />
 
                     <Button
                         mode="contained"
-                        onPress={() => pesquisarIsbn()}
+                        onPress={() =>
+                            pesquisarIsbn()
+                        }
                         loading={carregando}
                         disabled={carregando}
                         style={styles.isbnButton}
-                        contentStyle={styles.buttonContent}
+                        contentStyle={
+                            styles.buttonContent
+                        }
                     >
                         Buscar ISBN
                     </Button>
@@ -2101,7 +2706,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         onPress={abrirCamera}
                         icon="camera-outline"
                         style={styles.cameraButton}
-                        contentStyle={styles.buttonContent}
+                        contentStyle={
+                            styles.buttonContent
+                        }
                     >
                         Escanear código de barras
                     </Button>
@@ -2113,9 +2720,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
     function renderManual() {
         return (
             <ScrollView
-                showsVerticalScrollIndicator={false}
+                showsVerticalScrollIndicator={
+                    false
+                }
                 keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.content}
+                contentContainerStyle={
+                    styles.content
+                }
             >
                 {renderCabecalho()}
 
@@ -2124,7 +2735,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         variant="titleLarge"
                         style={[
                             styles.manualTitle,
-                            { color: theme.colors.text }
+                            {
+                                color:
+                                    theme.colors.text
+                            }
                         ]}
                     >
                         Cadastro manual
@@ -2133,7 +2747,10 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Text
                         style={[
                             styles.manualDescription,
-                            { color: theme.colors.textSecondary }
+                            {
+                                color:
+                                    theme.colors.textSecondary
+                            }
                         ]}
                     >
                         Use esta opção quando o livro não estiver disponível no catálogo.
@@ -2142,7 +2759,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Título"
                         value={tituloManual}
-                        onChangeText={setTituloManual}
+                        onChangeText={
+                            setTituloManual
+                        }
                         placeholder="Nome do livro"
                         icon="book-outline"
                     />
@@ -2150,7 +2769,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Autor"
                         value={autorManual}
-                        onChangeText={setAutorManual}
+                        onChangeText={
+                            setAutorManual
+                        }
                         placeholder="Nome do autor"
                         icon="person-outline"
                     />
@@ -2158,7 +2779,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="URL da capa"
                         value={capaManual}
-                        onChangeText={setCapaManual}
+                        onChangeText={
+                            setCapaManual
+                        }
                         placeholder="https://..."
                         icon="image-outline"
                         autoCapitalize="none"
@@ -2167,7 +2790,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Número de páginas"
                         value={paginasManual}
-                        onChangeText={setPaginasManual}
+                        onChangeText={
+                            setPaginasManual
+                        }
                         placeholder="Ex.: 350"
                         icon="reader-outline"
                         keyboardType="number-pad"
@@ -2176,7 +2801,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="ISBN"
                         value={isbnManual}
-                        onChangeText={setIsbnManual}
+                        onChangeText={
+                            setIsbnManual
+                        }
                         placeholder="Opcional"
                         icon="barcode-outline"
                         keyboardType="number-pad"
@@ -2185,7 +2812,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Gênero"
                         value={generoManual}
-                        onChangeText={setGeneroManual}
+                        onChangeText={
+                            setGeneroManual
+                        }
                         placeholder="Ex.: Fantasia"
                         icon="sparkles-outline"
                     />
@@ -2193,7 +2822,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Editora"
                         value={editoraManual}
-                        onChangeText={setEditoraManual}
+                        onChangeText={
+                            setEditoraManual
+                        }
                         placeholder="Nome da editora"
                         icon="business-outline"
                     />
@@ -2201,7 +2832,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <CrownlyInput
                         label="Ano de publicação"
                         value={anoManual}
-                        onChangeText={setAnoManual}
+                        onChangeText={
+                            setAnoManual
+                        }
                         placeholder="Ex.: 2026"
                         icon="calendar-outline"
                         keyboardType="number-pad"
@@ -2209,8 +2842,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                     <CrownlyInput
                         label="Descrição"
-                        value={descricaoManual}
-                        onChangeText={setDescricaoManual}
+                        value={
+                            descricaoManual
+                        }
+                        onChangeText={
+                            setDescricaoManual
+                        }
                         placeholder="Descrição..."
                         icon="document-text-outline"
                         multiline
@@ -2221,11 +2858,15 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                     <Button
                         mode="contained"
-                        onPress={adicionarManual}
+                        onPress={
+                            adicionarManual
+                        }
                         loading={adicionando}
                         disabled={adicionando}
                         style={styles.manualButton}
-                        contentStyle={styles.buttonContent}
+                        contentStyle={
+                            styles.buttonContent
+                        }
                     >
                         Adicionar em Meus Livros
                     </Button>
@@ -2234,11 +2875,17 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         mode="outlined"
                         icon="bookshelf"
                         onPress={() =>
-                            abrirEscolhaPrateleira('manual')
+                            abrirEscolhaPrateleira(
+                                'manual'
+                            )
                         }
                         disabled={adicionando}
-                        style={styles.shelfActionButton}
-                        contentStyle={styles.buttonContent}
+                        style={
+                            styles.shelfActionButton
+                        }
+                        contentStyle={
+                            styles.buttonContent
+                        }
                     >
                         Adicionar na Prateleira
                     </Button>
@@ -2263,42 +2910,37 @@ export default function AdicionarLivroScreen({ navigation, route }) {
         <SafeAreaView
             style={[
                 styles.container,
-                { backgroundColor: theme.colors.background }
+                {
+                    backgroundColor:
+                        theme.colors.background
+                }
             ]}
         >
-
             <KeyboardAvoidingView
                 style={styles.keyboard}
                 behavior={
-                    Platform.OS === 'ios' ? 'padding' : 'height'
+                    Platform.OS === 'ios'
+                        ? 'padding'
+                        : 'height'
                 }
             >
                 <View
                     style={{
                         flex: 1,
                         display:
-                            modo === 'catalogo' ? 'flex' : 'none'
+                            modo === 'catalogo'
+                                ? 'flex'
+                                : 'none'
                     }}
                 >
                     {renderCatalogo()}
                 </View>
 
-                {modo === 'isbn' && renderIsbn()}
+                {modo === 'isbn' &&
+                    renderIsbn()}
 
-                {modo === 'foto' && (
-                    <View style={{ flex: 1 }}>
-                        {renderCabecalho()}
-
-                        <ReconhecerCapaLivro
-                            token={token}
-                            onSelecionarLivro={livro => {
-                                abrirLivro(livro);
-                            }}
-                        />
-                    </View>
-                )}
-
-                {modo === 'manual' && renderManual()}
+                {modo === 'manual' &&
+                    renderManual()}
             </KeyboardAvoidingView>
 
             {escolhendoPrateleira &&
@@ -2307,12 +2949,22 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                         transparent
                         visible
                         animationType="fade"
-                        onRequestClose={fecharEscolhaPrateleira}
+                        onRequestClose={
+                            fecharEscolhaPrateleira
+                        }
                     >
-                        <View style={styles.manualPickerOverlay}>
+                        <View
+                            style={
+                                styles.manualPickerOverlay
+                            }
+                        >
                             <Pressable
-                                style={StyleSheet.absoluteFillObject}
-                                onPress={fecharEscolhaPrateleira}
+                                style={
+                                    StyleSheet.absoluteFillObject
+                                }
+                                onPress={
+                                    fecharEscolhaPrateleira
+                                }
                             />
 
                             <KeyboardAvoidingView
@@ -2321,7 +2973,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                         ? 'padding'
                                         : 'height'
                                 }
-                                style={styles.manualPickerCenter}
+                                style={
+                                    styles.manualPickerCenter
+                                }
                                 pointerEvents="box-none"
                             >
                                 <ScrollView
@@ -2345,12 +2999,16 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                 transparent
                 visible={modalLivro}
                 animationType="fade"
-                onRequestClose={fecharModalLivroComAnimacao}
+                onRequestClose={
+                    fecharModalLivroComAnimacao
+                }
             >
                 <View style={styles.modalRoot}>
                     <Pressable
                         style={styles.modalOverlay}
-                        onPress={fecharModalLivroComAnimacao}
+                        onPress={
+                            fecharModalLivroComAnimacao
+                        }
                     />
 
                     <KeyboardAvoidingView
@@ -2369,14 +3027,19 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                     backgroundColor:
                                         theme.colors.background,
                                     transform: [
-                                        { translateY: sheetTranslateY }
+                                        {
+                                            translateY:
+                                                sheetTranslateY
+                                        }
                                     ]
                                 }
                             ]}
                         >
                             <Pressable
                                 onPress={() =>
-                                    moverSheet(!sheetExpandido)
+                                    moverSheet(
+                                        !sheetExpandido
+                                    )
                                 }
                                 style={styles.dragArea}
                             >
@@ -2397,16 +3060,22 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                             : 'chevron-up-outline'
                                     }
                                     size={18}
-                                    color={theme.colors.textSecondary}
+                                    color={
+                                        theme.colors.textSecondary
+                                    }
                                 />
                             </Pressable>
 
                             {livroSelecionado && (
                                 <ScrollView
-                                    showsVerticalScrollIndicator={false}
+                                    showsVerticalScrollIndicator={
+                                        false
+                                    }
                                     keyboardShouldPersistTaps="handled"
                                     keyboardDismissMode="on-drag"
-                                    scrollEnabled={sheetExpandido}
+                                    scrollEnabled={
+                                        sheetExpandido
+                                    }
                                     scrollEventThrottle={16}
                                     onScroll={event => {
                                         sheetScrollY.current =
@@ -2417,16 +3086,26 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                         styles.sheetContent
                                     }
                                 >
-                                    <View style={styles.selectedBook}>
+                                    <View
+                                        style={
+                                            styles.selectedBook
+                                        }
+                                    >
                                         <BookCover
                                             uri={
                                                 livroSelecionado.capa_url
                                             }
-                                            style={styles.selectedCover}
+                                            style={
+                                                styles.selectedCover
+                                            }
                                             iconSize={34}
                                         />
 
-                                        <View style={styles.selectedInfo}>
+                                        <View
+                                            style={
+                                                styles.selectedInfo
+                                            }
+                                        >
                                             <Text
                                                 numberOfLines={3}
                                                 style={[
@@ -2437,7 +3116,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                     }
                                                 ]}
                                             >
-                                                {livroSelecionado.titulo}
+                                                {
+                                                    livroSelecionado.titulo
+                                                }
                                             </Text>
 
                                             <Text
@@ -2446,13 +3127,14 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                     styles.selectedAuthor,
                                                     {
                                                         color:
-                                                            theme.colors
-                                                                .textSecondary
+                                                            theme.colors.textSecondary
                                                     }
                                                 ]}
                                             >
-                                                {livroSelecionado.autor ||
-                                                    'Autor não informado'}
+                                                {
+                                                    livroSelecionado.autor ||
+                                                    'Autor não informado'
+                                                }
                                             </Text>
 
                                             {!!livroSelecionado.titulo_original && (
@@ -2461,14 +3143,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                         styles.selectedOriginal,
                                                         {
                                                             color:
-                                                                theme.colors
-                                                                    .textSecondary
+                                                                theme.colors.textSecondary
                                                         }
                                                     ]}
                                                 >
                                                     {
-                                                        livroSelecionado
-                                                            .titulo_original
+                                                        livroSelecionado.titulo_original
                                                     }
                                                 </Text>
                                             )}
@@ -2479,14 +3159,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                         styles.selectedMeta,
                                                         {
                                                             color:
-                                                                theme.colors
-                                                                    .textSecondary
+                                                                theme.colors.textSecondary
                                                         }
                                                     ]}
                                                 >
                                                     {
-                                                        livroSelecionado
-                                                            .total_paginas
+                                                        livroSelecionado.total_paginas
                                                     } páginas
                                                 </Text>
                                             )}
@@ -2497,12 +3175,13 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                         styles.selectedMeta,
                                                         {
                                                             color:
-                                                                theme.colors
-                                                                    .textSecondary
+                                                                theme.colors.textSecondary
                                                         }
                                                     ]}
                                                 >
-                                                    {livroSelecionado.editora}
+                                                    {
+                                                        livroSelecionado.editora
+                                                    }
                                                 </Text>
                                             )}
 
@@ -2515,8 +3194,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                             styles.brazilBadge,
                                                             {
                                                                 backgroundColor:
-                                                                    theme.colors
-                                                                        .surfaceVariant
+                                                                    theme.colors.surfaceVariant
                                                             }
                                                         ]}
                                                     >
@@ -2525,8 +3203,7 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                                 styles.brazilBadgeText,
                                                                 {
                                                                     color:
-                                                                        theme.colors
-                                                                            .primary
+                                                                        theme.colors.primary
                                                                 }
                                                             ]}
                                                         >
@@ -2539,20 +3216,30 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                                     {!(
                                         escolhendoPrateleira &&
-                                        origemEscolha === 'catalogo'
+                                        origemEscolha ===
+                                        'catalogo'
                                     ) && renderEscolhas()}
 
                                     {escolhendoPrateleira &&
-                                        origemEscolha === 'catalogo' ? (
+                                        origemEscolha ===
+                                        'catalogo' ? (
                                         renderSeletorPrateleira()
                                     ) : (
                                         <>
                                             <Button
                                                 mode="contained"
-                                                onPress={adicionarLivroApi}
-                                                loading={adicionando}
-                                                disabled={adicionando}
-                                                style={styles.addButton}
+                                                onPress={
+                                                    adicionarLivroApi
+                                                }
+                                                loading={
+                                                    adicionando
+                                                }
+                                                disabled={
+                                                    adicionando
+                                                }
+                                                style={
+                                                    styles.addButton
+                                                }
                                                 contentStyle={
                                                     styles.buttonContent
                                                 }
@@ -2568,7 +3255,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                                                         'catalogo'
                                                     )
                                                 }
-                                                disabled={adicionando}
+                                                disabled={
+                                                    adicionando
+                                                }
                                                 style={
                                                     styles.shelfActionButton
                                                 }
@@ -2590,14 +3279,18 @@ export default function AdicionarLivroScreen({ navigation, route }) {
             <Portal>
                 <Dialog
                     visible={Boolean(erro)}
-                    onDismiss={() => setErro('')}
+                    onDismiss={() =>
+                        setErro('')
+                    }
                     style={{
                         backgroundColor:
                             theme.colors.surface
                     }}
                 >
                     <Dialog.Title
-                        style={{ color: theme.colors.text }}
+                        style={{
+                            color: theme.colors.text
+                        }}
                     >
                         Não foi possível concluir
                     </Dialog.Title>
@@ -2605,7 +3298,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Dialog.Content>
                         <Text
                             style={{
-                                color: theme.colors.textSecondary
+                                color:
+                                    theme.colors.textSecondary
                             }}
                         >
                             {erro}
@@ -2614,8 +3308,12 @@ export default function AdicionarLivroScreen({ navigation, route }) {
 
                     <Dialog.Actions>
                         <Button
-                            onPress={() => setErro('')}
-                            textColor={theme.colors.primary}
+                            onPress={() =>
+                                setErro('')
+                            }
+                            textColor={
+                                theme.colors.primary
+                            }
                         >
                             OK
                         </Button>
@@ -2631,7 +3329,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     }}
                 >
                     <Dialog.Title
-                        style={{ color: theme.colors.text }}
+                        style={{
+                            color: theme.colors.text
+                        }}
                     >
                         {dialogo.titulo}
                     </Dialog.Title>
@@ -2639,7 +3339,8 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Dialog.Content>
                         <Text
                             style={{
-                                color: theme.colors.textSecondary
+                                color:
+                                    theme.colors.textSecondary
                             }}
                         >
                             {dialogo.mensagem}
@@ -2649,7 +3350,9 @@ export default function AdicionarLivroScreen({ navigation, route }) {
                     <Dialog.Actions>
                         <Button
                             onPress={fecharDialogo}
-                            textColor={theme.colors.primary}
+                            textColor={
+                                theme.colors.primary
+                            }
                         >
                             OK
                         </Button>

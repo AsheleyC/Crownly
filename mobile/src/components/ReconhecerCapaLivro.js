@@ -227,8 +227,6 @@ export default function ReconhecerCapaLivro({
                 imagem.uri,
                 {
                     httpMethod: 'POST',
-                    uploadType:
-                        FileSystem.FileSystemUploadType.BINARY,
                     headers: {
                         Authorization: `Bearer ${token}`,
                         Accept: 'application/json',
@@ -507,7 +505,7 @@ export default function ReconhecerCapaLivro({
                     </View>
                 )}
 
-                {(linhas.length > 0 || titulo.length > 0) && (
+                {imagem && !reconhecendo && linhas.length > 0 && (
                     <View
                         style={[
                             styles.resultBox,
@@ -550,7 +548,7 @@ export default function ReconhecerCapaLivro({
                             value={titulo}
                             onChangeText={setTitulo}
                             placeholder="Digite o título correto"
-                            icon="book-open-variant"
+                            icon="book-outline"
                         />
 
                         <CrownlyInput
@@ -558,7 +556,7 @@ export default function ReconhecerCapaLivro({
                             value={autor}
                             onChangeText={setAutor}
                             placeholder="Nome do autor"
-                            icon="account-outline"
+                            icon="person-outline"
                         />
 
                         {linhas.length > 0 && (

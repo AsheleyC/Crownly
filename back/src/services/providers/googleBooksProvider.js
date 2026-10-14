@@ -348,4 +348,71 @@ async function buscarPorTituloAutor(titulo, autor = '') {
     }
 }
 
-module.exports = { pesquisarPaginado, buscarPorId, buscarPorIsbn, buscarPorTituloAutor, ehIsbnBrasileiro };
+async function pesquisarParaOcr(palavraTitulo, palavraAutor = '') {
+    const titulo = String(palavraTitulo || '').trim();
+    const autor = String(palavraAutor || '').trim();
+
+    if (!titulo) return [];
+
+    // Busca direcionada, sem os filtros da pesquisa comum.
+    const consultas = [];
+
+    if (autor) {
+        consultas.push(
+            `intitle:${titulo} inauthor:${autor}`
+        );
+    }
+
+    consultas.push(`intitle:${titulo}`);
+
+    const resultados = new Map();
+
+    for (const consulta of consultas) {
+        try {
+            const dados = await consultarLote(
+                consulta,
+                0,
+                40
+            );
+
+            for (const item of dados.items || []) {
+                const livro = mapearLivro(item);
+
+                if (!livro?.titulo || !livro?.autor) {
+                    continue;
+                }
+
+                // Não cadastrar nada: apenas devolver
+                // possíveis edições do Google Books.
+                resultados.set(
+                    livro.provider_id,
+                    livro
+                );
+            }
+
+            console.log(
+                `[OCR Google Books] ${consulta}:`,
+                dados.items?.length || 0,
+                'resultados brutos'
+            );
+        } catch (error) {
+            console.warn(
+                `[OCR Google Books] Falha em ${consulta}:`,
+                error.message
+            );
+        }
+
+        if (resultados.size >= 20) break;
+    }
+
+    return [...resultados.values()];
+}
+
+module.exports = {
+    pesquisarPaginado,
+    buscarPorId,
+    buscarPorIsbn,
+    buscarPorTituloAutor,
+    ehIsbnBrasileiro,
+    pesquisarParaOcr
+};
