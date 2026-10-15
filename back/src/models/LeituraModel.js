@@ -32,12 +32,11 @@ async function buscarLivrosLendo(usuarioId) {
 
 async function buscarMetaDiaria(usuarioId) {
     const [metas] = await pool.query(
-        `SELECT valor
+        `SELECT valor_meta
          FROM metas
          WHERE usuario_id = ?
-         AND tipo = 'leitura'
          AND unidade = 'minutos'
-         AND periodo = 'diaria'
+         AND periodicidade = 'diaria'
          AND ativa = 1
          AND (data_inicio IS NULL OR data_inicio <= CURDATE())
          AND (data_fim IS NULL OR data_fim >= CURDATE())
@@ -46,7 +45,7 @@ async function buscarMetaDiaria(usuarioId) {
         [usuarioId]
     );
 
-    return metas[0] ? Number(metas[0].valor) : 40;
+    return metas[0] ? Number(metas[0].valor_meta) : 40;
 }
 
 async function salvarMetaDiaria(usuarioId, minutos) {
@@ -59,17 +58,16 @@ async function salvarMetaDiaria(usuarioId, minutos) {
             `UPDATE metas
              SET ativa = 0
              WHERE usuario_id = ?
-             AND tipo = 'leitura'
              AND unidade = 'minutos'
-             AND periodo = 'diaria'
+             AND periodicidade = 'diaria'
              AND ativa = 1`,
             [usuarioId]
         );
 
         await connection.query(
             `INSERT INTO metas
-            (usuario_id, tipo, valor, unidade, periodo, data_inicio, data_fim, ativa)
-            VALUES (?, 'leitura', ?, 'minutos', 'diaria', CURDATE(), NULL, 1)`,
+            (usuario_id, valor_meta, unidade, periodicidade, data_inicio, data_fim, ativa)
+            VALUES (?, ?, 'minutos', 'diaria', CURDATE(), NULL, 1)`,
             [usuarioId, minutos]
         );
 
@@ -204,7 +202,10 @@ async function iniciarSessao(usuarioId, livroId) {
         ]
     );
 
-    const sessao = await buscarSessao(usuarioId, resultado.insertId);
+    const sessao = await buscarSessao(
+        usuarioId,
+        resultado.insertId
+    );
 
     return {
         sessao,
@@ -255,7 +256,11 @@ async function continuarSessao(usuarioId, sessaoId) {
     return buscarSessao(usuarioId, sessaoId);
 }
 
-async function finalizarSessao(usuarioId, sessaoId, paginaFinalRecebida) {
+async function finalizarSessao(
+    usuarioId,
+    sessaoId,
+    paginaFinalRecebida
+) {
     const connection = await pool.getConnection();
 
     try {
@@ -292,31 +297,66 @@ async function finalizarSessao(usuarioId, sessaoId, paginaFinalRecebida) {
         }
 
         const sessao = sessoes[0];
-        const paginaInicial = Number(sessao.pagina_inicial) || 0;
-        const totalPaginas = Number(sessao.total_paginas) || 0;
-        const valorRecebido = String(paginaFinalRecebida ?? '').trim();
+        const paginaInicial =
+            Number(sessao.pagina_inicial) || 0;
+
+        const totalPaginas =
+            Number(sessao.total_paginas) || 0;
+
+        const valorRecebido = String(
+            paginaFinalRecebida ?? ''
+        ).trim();
 
         if (!/^\d+$/.test(valorRecebido)) {
-            throw criarErro('Informe uma página final válida.');
+            throw criarErro(
+                'Informe uma página final válida.'
+            );
         }
 
         const paginaFinal = Number(valorRecebido);
 
         if (paginaFinal < paginaInicial) {
-            throw criarErro(`A página final não pode ser menor que a página ${paginaInicial}, onde esta sessão começou.`);
+            throw criarErro(
+                `A página final não pode ser menor que a página ${paginaInicial}, onde esta sessão começou.`
+            );
         }
 
-        if (totalPaginas > 0 && paginaFinal > totalPaginas) {
-            throw criarErro(`Esse livro possui ${totalPaginas} páginas.`);
+        if (
+            totalPaginas > 0 &&
+            paginaFinal > totalPaginas
+        ) {
+            throw criarErro(
+                `Esse livro possui ${totalPaginas} páginas.`
+            );
         }
 
-        const pausaAnterior = Number(sessao.tempo_pausado_segundos) || 0;
-        const pausaAtual = Number(sessao.pausa_atual_segundos) || 0;
-        const tempoPausado = pausaAnterior + pausaAtual;
-        const tempoTotal = Math.max(Number(sessao.tempo_total_decorrido) || 0, 0);
-        const duracao = Math.max(tempoTotal - tempoPausado, 0);
-        const paginasLidas = Math.max(paginaFinal - paginaInicial, 0);
-        const concluido = totalPaginas > 0 && paginaFinal >= totalPaginas;
+        const pausaAnterior =
+            Number(sessao.tempo_pausado_segundos) || 0;
+
+        const pausaAtual =
+            Number(sessao.pausa_atual_segundos) || 0;
+
+        const tempoPausado =
+            pausaAnterior + pausaAtual;
+
+        const tempoTotal = Math.max(
+            Number(sessao.tempo_total_decorrido) || 0,
+            0
+        );
+
+        const duracao = Math.max(
+            tempoTotal - tempoPausado,
+            0
+        );
+
+        const paginasLidas = Math.max(
+            paginaFinal - paginaInicial,
+            0
+        );
+
+        const concluido =
+            totalPaginas > 0 &&
+            paginaFinal >= totalPaginas;
 
         await connection.query(
             `UPDATE sessoes_leitura
@@ -371,4 +411,15 @@ async function finalizarSessao(usuarioId, sessaoId, paginaFinalRecebida) {
     }
 }
 
-module.exports = { buscarLivrosLendo, buscarMetaDiaria, salvarMetaDiaria, buscarTempoHoje, buscarDiasSemana, buscarSessaoAtiva, iniciarSessao, pausarSessao, continuarSessao, finalizarSessao };
+module.exports = {
+    buscarLivrosLendo,
+    buscarMetaDiaria,
+    salvarMetaDiaria,
+    buscarTempoHoje,
+    buscarDiasSemana,
+    buscarSessaoAtiva,
+    iniciarSessao,
+    pausarSessao,
+    continuarSessao,
+    finalizarSessao
+};

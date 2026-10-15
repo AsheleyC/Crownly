@@ -1,25 +1,44 @@
 const BASE_URL = 'https://www.googleapis.com/books/v1/volumes';
+
 const CACHE_TEMPO = 30 * 60 * 1000;
 const CACHE_LIMITE = 200;
-const ESPERA_ENTRE_REQUISICOES = 350;
+const ESPERA_ENTRE_REQUISICOES = 1500;
+const ESPERA_PADRAO_429 = 5000;
+const TEMPO_PAUSA_429 = 60 * 1000;
+const MAX_TENTATIVAS_429 = 1;
 const TIMEOUT_MS = 15000;
 const TAMANHO_LOTE = 40;
+
 const cache = new Map();
 const pendentes = new Map();
+
 let fila = Promise.resolve();
 let ultimaChamada = 0;
+let bloqueado429Ate = 0;
 
 function textoNormalizado(valor = '') {
-    return String(valor).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(valor)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 }
 
 function isbnNormalizado(valor = '') {
-    return String(valor).replace(/[^0-9Xx]/g, '').toUpperCase();
+    return String(valor)
+        .replace(/[^0-9Xx]/g, '')
+        .toUpperCase();
 }
 
 function isbn10Para13(valor) {
     const isbn = isbnNormalizado(valor);
-    if (!/^\d{9}[\dX]$/.test(isbn)) return null;
+
+    if (!/^\d{9}[\dX]$/.test(isbn)) {
+        return null;
+    }
+
     const base = `978${isbn.slice(0, 9)}`;
     let soma = 0;
 
@@ -33,7 +52,10 @@ function isbn10Para13(valor) {
 function isbnsEquivalentes(a, b) {
     const primeiro = isbnNormalizado(a);
     const segundo = isbnNormalizado(b);
-    if (!primeiro || !segundo) return false;
+
+    if (!primeiro || !segundo) {
+        return false;
+    }
 
     const isbnA = primeiro.length === 10
         ? isbn10Para13(primeiro)
@@ -43,7 +65,11 @@ function isbnsEquivalentes(a, b) {
         ? isbn10Para13(segundo)
         : segundo;
 
-    return Boolean(isbnA && isbnB && isbnA === isbnB);
+    return Boolean(
+        isbnA &&
+        isbnB &&
+        isbnA === isbnB
+    );
 }
 
 function ehIsbnBrasileiro(valor) {
@@ -100,7 +126,9 @@ function obterCapa(imagens = {}) {
         imagens.thumbnail ||
         imagens.smallThumbnail;
 
-    if (typeof url !== 'string') return null;
+    if (typeof url !== 'string') {
+        return null;
+    }
 
     const normalizada = url.trim().replace(
         /^http:\/\//i,
@@ -228,7 +256,9 @@ async function comCache(chave, carregar) {
 }
 
 function esperar(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise(resolve =>
+        setTimeout(resolve, ms)
+    );
 }
 
 function enfileirar(acao) {
@@ -257,7 +287,8 @@ function enfileirar(acao) {
 }
 
 function comChave(parametros) {
-    const chave = process.env.GOOGLE_BOOKS_API_KEY?.trim();
+    const chave =
+        process.env.GOOGLE_BOOKS_API_KEY?.trim();
 
     if (
         chave &&
@@ -269,7 +300,50 @@ function comChave(parametros) {
     return parametros;
 }
 
-async function requisitarDireto(url, tentativa = 0) {
+function obterTempoRetryAfter(cabecalho) {
+    if (!cabecalho) return null;
+
+    const segundos = Number(cabecalho);
+
+    if (
+        Number.isFinite(segundos) &&
+        segundos >= 0
+    ) {
+        return segundos * 1000;
+    }
+
+    const data = Date.parse(cabecalho);
+
+    if (Number.isFinite(data)) {
+        return Math.max(
+            0,
+            data - Date.now()
+        );
+    }
+
+    return null;
+}
+
+function erroGoogle(status) {
+    const erro = new Error(
+        `Google Books respondeu ${status}.`
+    );
+
+    erro.status = status;
+
+    return erro;
+}
+
+async function requisitarDireto(
+    url,
+    tentativa = 0
+) {
+    // Não enviar novas consultas enquanto o Google
+    // estiver em pausa por excesso de requisições.
+    if (Date.now() < bloqueado429Ate) {
+        throw erroGoogle(429);
+    }
+
     const controller = new AbortController();
 
     const timeout = setTimeout(
@@ -286,19 +360,6 @@ async function requisitarDireto(url, tentativa = 0) {
                 Accept: 'application/json'
             }
         });
-
-        if (resposta.ok) {
-            return await resposta.json();
-        }
-
-        if (
-            ![429, 503].includes(resposta.status) ||
-            tentativa >= 1
-        ) {
-            throw new Error(
-                `Google Books respondeu ${resposta.status}.`
-            );
-        }
     } catch (error) {
         if (error?.name === 'AbortError') {
             throw new Error(
@@ -311,21 +372,63 @@ async function requisitarDireto(url, tentativa = 0) {
         clearTimeout(timeout);
     }
 
-    const segundos = Number(
-        resposta.headers?.get?.('retry-after')
-    );
+    if (resposta.ok) {
+        return resposta.json();
+    }
 
-    await esperar(
-        Number.isFinite(segundos) && segundos > 0
-            ? Math.min(segundos * 1000, 4000)
-            : 1200
-    );
+    if (resposta.status === 429) {
+        const retryAfter = obterTempoRetryAfter(
+            resposta.headers?.get?.('retry-after')
+        );
 
-    return requisitarDireto(url, tentativa + 1);
+        const espera = Math.max(
+            ESPERA_PADRAO_429,
+            retryAfter ?? ESPERA_PADRAO_429
+        );
+
+        // Evita novas chamadas sucessivas quando
+        // o Google continua respondendo 429.
+        if (
+            tentativa >= MAX_TENTATIVAS_429 ||
+            espera > 15000
+        ) {
+            bloqueado429Ate =
+                Date.now() +
+                Math.max(
+                    TEMPO_PAUSA_429,
+                    espera
+                );
+
+            throw erroGoogle(429);
+        }
+
+        await esperar(espera);
+
+        return requisitarDireto(
+            url,
+            tentativa + 1
+        );
+    }
+
+    if (
+        resposta.status === 503 &&
+        tentativa < 1
+    ) {
+        await esperar(2000);
+
+        return requisitarDireto(
+            url,
+            tentativa + 1
+        );
+    }
+
+    throw erroGoogle(resposta.status);
 }
 
 function requisitar(url) {
-    return enfileirar(() => requisitarDireto(url));
+    return enfileirar(() =>
+        requisitarDireto(url)
+    );
 }
 
 async function consultarLote(
@@ -453,9 +556,7 @@ function assuntoCompativel(livro, assunto) {
 
     const termo = textoNormalizado(assunto);
 
-    if (!genero) {
-        return false;
-    }
+    if (!genero) return false;
 
     const equivalencias = {
         romance: [
@@ -508,8 +609,11 @@ function assuntoCompativel(livro, assunto) {
     };
 
     return (
-        equivalencias[termo] || [termo]
-    ).some(palavra => genero.includes(palavra));
+        equivalencias[termo] ||
+        [termo]
+    ).some(palavra =>
+        genero.includes(palavra)
+    );
 }
 
 function livroCompativel(
@@ -526,21 +630,17 @@ function livroCompativel(
     }
 
     if (interpretacao.tipo === 'autor') {
-        return (
-            correspondencia(
-                livro.autor,
-                interpretacao.valor
-            ) >= 0.95
-        );
+        return correspondencia(
+            livro.autor,
+            interpretacao.valor
+        ) >= 0.95;
     }
 
     if (interpretacao.tipo === 'titulo') {
-        return (
-            correspondencia(
-                livro.titulo,
-                interpretacao.valor
-            ) >= 0.65
-        );
+        return correspondencia(
+            livro.titulo,
+            interpretacao.valor
+        ) >= 0.65;
     }
 
     if (interpretacao.tipo === 'assunto') {
@@ -564,12 +664,15 @@ function livroCompativel(
 }
 
 function pontuacao(livro, posicao, interpretacao) {
-    let pontos =
-        Math.max(0, 40 - posicao) * 18;
+    let pontos = Math.max(
+        0,
+        40 - posicao
+    ) * 18;
 
     if (
         ehIsbnBrasileiro(
-            livro.isbn_13 || livro.isbn_10
+            livro.isbn_13 ||
+            livro.isbn_10
         )
     ) {
         pontos += 1200;
@@ -617,7 +720,8 @@ function chaveEdicao(livro) {
         livro.isbn_10 ||
         livro.isbn;
 
-    const convertido = isbnNormalizado(isbn);
+    const convertido =
+        isbnNormalizado(isbn);
 
     if (convertido) {
         return `isbn:${
@@ -639,7 +743,9 @@ function filtrarLivros(
     const encontrados = [];
 
     (
-        Array.isArray(items) ? items : []
+        Array.isArray(items)
+            ? items
+            : []
     ).forEach((item, posicao) => {
         const livro = mapearLivro(item);
 
@@ -656,7 +762,8 @@ function filtrarLivros(
         if (
             somenteBrasil &&
             !ehIsbnBrasileiro(
-                livro.isbn_13 || livro.isbn_10
+                livro.isbn_13 ||
+                livro.isbn_10
             )
         ) {
             return;
@@ -681,7 +788,9 @@ async function pesquisarPaginado(
     pagina = 1,
     somenteBrasil = false
 ) {
-    const consulta = String(termo || '').trim();
+    const consulta = String(
+        termo || ''
+    ).trim();
 
     const quantidade = Math.min(
         Math.max(
@@ -730,7 +839,10 @@ async function pesquisarPaginado(
 
         const maxLotes = Math.min(
             4,
-            Math.max(2, paginaAtual + 1)
+            Math.max(
+                2,
+                paginaAtual + 1
+            )
         );
 
         for (
@@ -834,7 +946,8 @@ async function pesquisarPaginado(
             .map(item => item.livro);
 
         const inicio =
-            (paginaAtual - 1) * quantidade;
+            (paginaAtual - 1) *
+            quantidade;
 
         return {
             resultados: ordenados.slice(
@@ -892,7 +1005,8 @@ async function buscarPorId(id) {
 }
 
 async function buscarPorIsbn(isbn) {
-    const valor = isbnNormalizado(isbn);
+    const valor =
+        isbnNormalizado(isbn);
 
     if (
         !/^\d{13}$/.test(valor) &&

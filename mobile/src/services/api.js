@@ -13,6 +13,19 @@ function criarErro(mensagem, status = null, data = null) {
     return error;
 }
 
+function criarErroCancelamento() {
+    const error = new Error('Requisição cancelada.');
+    error.name = 'AbortError';
+
+    return error;
+}
+
+function verificarCancelamento(signal) {
+    if (signal?.aborted) {
+        throw criarErroCancelamento();
+    }
+}
+
 export async function api(path, options = {}) {
     if (!BASE_URL) {
         throw criarErro(
@@ -26,8 +39,11 @@ export async function api(path, options = {}) {
 
     const url = `${BASE_URL}${endpoint}`;
 
-    // Detecta se estamos enviando uma fotografia
-    // ou outro arquivo por FormData.
+    const { signal, ...outrasOpcoes } = options;
+
+    verificarCancelamento(signal);
+
+    // Verifica se o corpo da requisição contém FormData.
     const enviandoArquivo =
         typeof FormData !== 'undefined' &&
         options.body instanceof FormData;
@@ -37,9 +53,8 @@ export async function api(path, options = {}) {
         ...options.headers
     };
 
-    // Requisições normais continuam utilizando JSON.
-    // Para FormData, deixamos o React Native definir
-    // automaticamente multipart/form-data e boundary.
+    // No envio de arquivos, o React Native define
+    // automaticamente o Content-Type e o boundary.
     if (enviandoArquivo) {
         delete headers['Content-Type'];
         delete headers['content-type'];
@@ -55,10 +70,18 @@ export async function api(path, options = {}) {
 
     try {
         response = await fetch(url, {
-            ...options,
+            ...outrasOpcoes,
+            signal,
             headers
         });
     } catch (error) {
+        if (
+            signal?.aborted ||
+            error?.name === 'AbortError'
+        ) {
+            throw criarErroCancelamento();
+        }
+
         console.error(
             'Erro de conexão com a API:',
             error
@@ -74,10 +97,14 @@ export async function api(path, options = {}) {
         );
     }
 
+    verificarCancelamento(signal);
+
     let data = {};
 
     try {
         const respostaTexto = await response.text();
+
+        verificarCancelamento(signal);
 
         if (respostaTexto) {
             try {
@@ -88,9 +115,20 @@ export async function api(path, options = {}) {
                 };
             }
         }
-    } catch {
-        data = {};
+    } catch (error) {
+        if (
+            signal?.aborted ||
+            error?.name === 'AbortError'
+        ) {
+            throw criarErroCancelamento();
+        }
+
+        throw criarErro(
+            'Não foi possível processar a resposta do servidor.'
+        );
     }
+
+    verificarCancelamento(signal);
 
     if (!response.ok) {
         const mensagem =
