@@ -39,6 +39,7 @@ async function listar(req, res) {
                     favorito: linha.favorito,
                     formato: linha.formato,
                     visualizacao: linha.visualizacao || 'capa',
+                    inicio_pilha: Number(linha.inicio_pilha) || 0,
                     ordem: linha.livro_ordem
                 });
             }
@@ -181,16 +182,13 @@ async function reordenar(req, res) {
     }
 }
 
-// Nova função: salva a ordem dos livros em uma prateleira.
 async function reordenarLivros(req, res) {
     try {
         const estanteId = Number(req.params.id);
         const ordem = req.body?.ordem;
+        const inicioPilhas = req.body?.inicio_pilhas;
 
-        if (
-            !Number.isSafeInteger(estanteId) ||
-            estanteId <= 0
-        ) {
+        if (!Number.isSafeInteger(estanteId) || estanteId <= 0) {
             return res.status(400).json({
                 mensagem: 'Prateleira inválida.'
             });
@@ -204,22 +202,40 @@ async function reordenarLivros(req, res) {
 
         const ids = ordem.map(Number);
 
-        const idsValidos = ids.every(
-            id => Number.isSafeInteger(id) && id > 0
-        );
-
-        const semRepeticoes = new Set(ids).size === ids.length;
-
-        if (!idsValidos || !semRepeticoes) {
+        if (
+            !ids.every(id => Number.isSafeInteger(id) && id > 0) ||
+            new Set(ids).size !== ids.length
+        ) {
             return res.status(400).json({
                 mensagem: 'A ordem contém IDs inválidos ou repetidos.'
+            });
+        }
+
+        if (
+            inicioPilhas !== undefined &&
+            (
+                !Array.isArray(inicioPilhas) ||
+                !inicioPilhas.every(
+                    id =>
+                        Number.isSafeInteger(Number(id)) &&
+                        Number(id) > 0 &&
+                        ids.includes(Number(id))
+                ) ||
+                new Set(inicioPilhas.map(Number)).size !== inicioPilhas.length
+            )
+        ) {
+            return res.status(400).json({
+                mensagem: 'Separação de pilhas inválida.'
             });
         }
 
         const resultado = await EstanteModel.reordenarLivros(
             req.usuarioId,
             estanteId,
-            ids
+            ids,
+            inicioPilhas === undefined
+                ? undefined
+                : inicioPilhas.map(Number)
         );
 
         if (resultado === 'estante_nao_encontrada') {
@@ -228,10 +244,12 @@ async function reordenarLivros(req, res) {
             });
         }
 
-        if (resultado === 'ordem_invalida') {
+        if (
+            resultado === 'ordem_invalida' ||
+            resultado === 'pilha_invalida'
+        ) {
             return res.status(400).json({
-                mensagem:
-                    'A lista deve conter todos os livros da prateleira, sem faltar ou repetir nenhum.'
+                mensagem: 'Ordem ou formação de pilhas inválida.'
             });
         }
 
@@ -244,6 +262,95 @@ async function reordenarLivros(req, res) {
 
         return res.status(500).json({
             mensagem: 'Erro ao salvar a ordem dos livros.'
+        });
+    }
+}
+
+function validarIdsUnicos(lista) {
+    return (
+        Array.isArray(lista) &&
+        lista.every(id => Number.isSafeInteger(id) && id > 0) &&
+        new Set(lista).size === lista.length
+    );
+}
+
+async function transferirLivros(req, res) {
+    try {
+        const destinoId = Number(req.params.id);
+        const origemId = Number(req.body?.origem_id);
+
+        const campos = [
+            'livro_ids',
+            'ordem_origem',
+            'ordem_destino',
+            'inicio_pilhas_origem',
+            'inicio_pilhas_destino'
+        ];
+
+        const dados = {};
+
+        for (const campo of campos) {
+            if (!Array.isArray(req.body?.[campo])) {
+                return res.status(400).json({
+                    mensagem: `Campo inválido: ${campo}.`
+                });
+            }
+
+            dados[campo] = req.body[campo].map(Number);
+
+            if (!validarIdsUnicos(dados[campo])) {
+                return res.status(400).json({
+                    mensagem: `IDs inválidos ou repetidos em ${campo}.`
+                });
+            }
+        }
+
+        if (
+            !Number.isSafeInteger(destinoId) ||
+            destinoId <= 0 ||
+            !Number.isSafeInteger(origemId) ||
+            origemId <= 0 ||
+            destinoId === origemId ||
+            !dados.livro_ids.length
+        ) {
+            return res.status(400).json({
+                mensagem: 'Prateleiras ou livros inválidos.'
+            });
+        }
+
+        const resultado = await EstanteModel.transferirLivros(
+            req.usuarioId,
+            origemId,
+            destinoId,
+            dados
+        );
+
+        if (resultado !== 'ok') {
+            const mensagens = {
+                estante_nao_encontrada: 'Prateleira não encontrada.',
+                transferencia_invalida:
+                    'A transferência não corresponde aos livros atuais das prateleiras.',
+                pilha_invalida:
+                    'A organização das pilhas é inválida ou excede quatro livros.'
+            };
+
+            return res.status(
+                resultado === 'estante_nao_encontrada' ? 404 : 400
+            ).json({
+                mensagem:
+                    mensagens[resultado] ||
+                    'Não foi possível transferir os livros.'
+            });
+        }
+
+        return res.json({
+            mensagem: 'Livros transferidos com sucesso.'
+        });
+    } catch (error) {
+        console.error(error);
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível transferir os livros.'
         });
     }
 }
@@ -353,6 +460,7 @@ module.exports = {
     excluir,
     reordenar,
     reordenarLivros,
+    transferirLivros,
     adicionarLivro,
     alterarLivro,
     removerLivro

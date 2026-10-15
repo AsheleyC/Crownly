@@ -1,4 +1,3 @@
-
 const express = require('express');
 const authMiddleware = require('../middleware/authMiddleware');
 
@@ -10,6 +9,7 @@ const {
     excluir,
     reordenar,
     reordenarLivros,
+    transferirLivros,
     adicionarLivro,
     alterarLivro,
     removerLivro
@@ -32,6 +32,7 @@ router.patch(
     reordenarLivros
 );
 
+router.post('/:id/livros/transferir', authMiddleware, transferirLivros);
 router.post('/:id/livros', authMiddleware, adicionarLivro);
 router.patch('/:id/livros/:livroId', authMiddleware, alterarLivro);
 router.delete('/:id/livros/:livroId', authMiddleware, removerLivro);

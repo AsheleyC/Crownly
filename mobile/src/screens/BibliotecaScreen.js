@@ -1,32 +1,19 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-    Image,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    View
+    Image, KeyboardAvoidingView, Modal, Platform,
+    Pressable, ScrollView, StyleSheet, View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-    ActivityIndicator,
-    Button,
-    Dialog,
-    Portal,
-    Text,
-    useTheme
+    ActivityIndicator, Button, Dialog, Portal, Text, useTheme
 } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import CrownlyInput from '../components/CrownlyInput';
 import BookCover from '../components/BookCover';
 
-// Tamanhos originais dos livros.
 const LARGURA_CAPA = 93;
 const ALTURA_CAPA = 140;
 const LARGURA_LOMBADA = 34;
@@ -35,13 +22,8 @@ const ALTURA_DEITADO = 25;
 const LARGURA_DEITADO = 115;
 
 const coresLivros = [
-    '#9276B5',
-    '#BB7D8E',
-    '#826C4C',
-    '#728B80',
-    '#667B99',
-    '#A3785D',
-    '#8D776F'
+    '#9276B5', '#BB7D8E', '#826C4C', '#728B80',
+    '#667B99', '#A3785D', '#8D776F'
 ];
 
 const FILTROS = [
@@ -65,22 +47,29 @@ function criarGrupos(livros = []) {
     let pilha = [];
 
     function finalizarPilha() {
-        if (pilha.length) {
-            grupos.push({
-                tipo: 'pilha',
-                id: `pilha-${pilha[0].livro_id}`,
-                livros: [...pilha]
-            });
+        if (!pilha.length) return;
 
-            pilha = [];
-        }
+        grupos.push({
+            tipo: 'pilha',
+            id: `pilha-${pilha[0].livro_id}`,
+            livros: [...pilha]
+        });
+
+        pilha = [];
     }
 
     for (const livro of organizarLivros(livros)) {
         if (livro.visualizacao === 'deitado') {
+            if (
+                pilha.length &&
+                Number(livro.inicio_pilha) === 1
+            ) {
+                finalizarPilha();
+            }
+
             pilha.push(livro);
 
-            if (pilha.length === 4) {
+            if (pilha.length >= 4) {
                 finalizarPilha();
             }
         } else {
@@ -95,7 +84,6 @@ function criarGrupos(livros = []) {
     }
 
     finalizarPilha();
-
     return grupos;
 }
 
@@ -106,11 +94,9 @@ export default function BibliotecaScreen({ navigation }) {
     const [estantes, setEstantes] = useState([]);
     const [carregando, setCarregando] = useState(true);
     const [erro, setErro] = useState('');
-
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
     const [busca, setBusca] = useState('');
     const [filtro, setFiltro] = useState('todos');
-
     const [modalNovaEstante, setModalNovaEstante] = useState(false);
     const [nomeNovaEstante, setNomeNovaEstante] = useState('');
     const [criando, setCriando] = useState(false);
@@ -125,7 +111,6 @@ export default function BibliotecaScreen({ navigation }) {
                         setEstantes([]);
                         setCarregando(false);
                     }
-
                     return;
                 }
 
@@ -152,9 +137,7 @@ export default function BibliotecaScreen({ navigation }) {
                         );
                     }
                 } finally {
-                    if (ativo) {
-                        setCarregando(false);
-                    }
+                    if (ativo) setCarregando(false);
                 }
             }
 
@@ -176,9 +159,7 @@ export default function BibliotecaScreen({ navigation }) {
                 }
             });
 
-            setEstantes(
-                Array.isArray(dados) ? dados : []
-            );
+            setEstantes(Array.isArray(dados) ? dados : []);
         } catch (error) {
             setErro(
                 error?.message ||
@@ -189,7 +170,6 @@ export default function BibliotecaScreen({ navigation }) {
 
     async function criarEstante() {
         const nome = nomeNovaEstante.trim();
-
         if (!nome || criando) return;
 
         try {
@@ -206,7 +186,6 @@ export default function BibliotecaScreen({ navigation }) {
 
             setNomeNovaEstante('');
             setModalNovaEstante(false);
-
             await carregarEstantes();
         } catch (error) {
             setErro(
@@ -229,20 +208,13 @@ export default function BibliotecaScreen({ navigation }) {
 
         if (
             termo &&
-            !String(livro.titulo || '')
-                .toLowerCase()
-                .includes(termo) &&
-            !String(livro.autor || '')
-                .toLowerCase()
-                .includes(termo)
+            !String(livro.titulo || '').toLowerCase().includes(termo) &&
+            !String(livro.autor || '').toLowerCase().includes(termo)
         ) {
             return false;
         }
 
-        if (filtro === 'todos') {
-            return true;
-        }
-
+        if (filtro === 'todos') return true;
         if (filtro === 'favoritos') {
             return Boolean(Number(livro.favorito));
         }
@@ -259,13 +231,9 @@ export default function BibliotecaScreen({ navigation }) {
                 ).filter(filtrarLivro)
             }))
             .filter(estante => {
-                if (
-                    !busca.trim() &&
-                    filtro === 'todos'
-                ) {
+                if (!busca.trim() && filtro === 'todos') {
                     return true;
                 }
-
                 return estante.livros.length > 0;
             });
     }, [estantes, busca, filtro]);
@@ -299,9 +267,7 @@ export default function BibliotecaScreen({ navigation }) {
                 >
                     {livro.lombada_url ? (
                         <Image
-                            source={{
-                                uri: livro.lombada_url
-                            }}
+                            source={{ uri: livro.lombada_url }}
                             style={styles.lombadaImagem}
                             resizeMode="cover"
                         />
@@ -323,9 +289,7 @@ export default function BibliotecaScreen({ navigation }) {
                 onPress={() => abrirDetalhes(livro)}
                 style={({ pressed }) => [
                     styles.capaWrapper,
-                    {
-                        opacity: pressed ? 0.72 : 1
-                    }
+                    { opacity: pressed ? 0.72 : 1 }
                 ]}
             >
                 <BookCover
@@ -341,16 +305,11 @@ export default function BibliotecaScreen({ navigation }) {
 
     function renderPilha(grupo) {
         return (
-            <View
-                key={grupo.id}
-                style={styles.pilha}
-            >
+            <View key={grupo.id} style={styles.pilha}>
                 {grupo.livros.map(livro => (
                     <Pressable
                         key={String(livro.livro_id)}
-                        onPress={() =>
-                            abrirDetalhes(livro)
-                        }
+                        onPress={() => abrirDetalhes(livro)}
                         style={({ pressed }) => [
                             styles.livroDeitado,
                             {
@@ -361,12 +320,8 @@ export default function BibliotecaScreen({ navigation }) {
                     >
                         {livro.lombada_url ? (
                             <Image
-                                source={{
-                                    uri: livro.lombada_url
-                                }}
-                                style={
-                                    styles.lombadaDeitadaImagem
-                                }
+                                source={{ uri: livro.lombada_url }}
+                                style={styles.lombadaDeitadaImagem}
                                 resizeMode="cover"
                             />
                         ) : (
@@ -384,9 +339,7 @@ export default function BibliotecaScreen({ navigation }) {
     }
 
     function renderEstante(estante) {
-        const grupos = criarGrupos(
-            estante.livros || []
-        );
+        const grupos = criarGrupos(estante.livros || []);
 
         return (
             <View
@@ -396,18 +349,13 @@ export default function BibliotecaScreen({ navigation }) {
                 <View
                     style={[
                         styles.nomeEstante,
-                        {
-                            backgroundColor:
-                                theme.colors.surface
-                        }
+                        { backgroundColor: theme.colors.surface }
                     ]}
                 >
                     <Text
                         style={[
                             styles.nomeEstanteTexto,
-                            {
-                                color: theme.colors.text
-                            }
+                            { color: theme.colors.text }
                         ]}
                     >
                         {estante.nome}
@@ -417,9 +365,7 @@ export default function BibliotecaScreen({ navigation }) {
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={
-                        styles.livrosRow
-                    }
+                    contentContainerStyle={styles.livrosRow}
                 >
                     {grupos.map(grupo =>
                         grupo.tipo === 'pilha'
@@ -427,42 +373,34 @@ export default function BibliotecaScreen({ navigation }) {
                             : renderLivro(grupo.livro)
                     )}
 
-                    {!busca.trim() &&
-                        filtro === 'todos' && (
-                            <Pressable
-                                onPress={() =>
-                                    abrirAdicionarNaPrateleira(
-                                        estante
-                                    )
+                    {!busca.trim() && filtro === 'todos' && (
+                        <Pressable
+                            onPress={() =>
+                                abrirAdicionarNaPrateleira(estante)
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                `Adicionar livros à prateleira ${estante.nome}`
+                            }
+                            style={({ pressed }) => [
+                                styles.adicionarLivro,
+                                {
+                                    backgroundColor: theme.colors.surface,
+                                    opacity: pressed ? 0.65 : 1
                                 }
-                                accessibilityRole="button"
-                                accessibilityLabel={
-                                    `Adicionar livros à prateleira ${estante.nome}`
-                                }
-                                style={({ pressed }) => [
-                                    styles.adicionarLivro,
-                                    {
-                                        backgroundColor:
-                                            theme.colors.surface,
-                                        opacity:
-                                            pressed ? 0.65 : 1
-                                    }
-                                ]}
-                            >
-                                <Ionicons
-                                    name="add"
-                                    size={26}
-                                    color={
-                                        theme.colors.text
-                                    }
-                                />
-                            </Pressable>
-                        )}
+                            ]}
+                        >
+                            <Ionicons
+                                name="add"
+                                size={26}
+                                color={theme.colors.text}
+                            />
+                        </Pressable>
+                    )}
                 </ScrollView>
 
                 <View style={styles.prateleira}>
                     <View style={styles.tabuado} />
-
                     <View style={styles.suportes}>
                         <View style={styles.suporte} />
                         <View style={styles.suporte} />
@@ -476,10 +414,7 @@ export default function BibliotecaScreen({ navigation }) {
         <SafeAreaView
             style={[
                 styles.container,
-                {
-                    backgroundColor:
-                        theme.colors.background
-                }
+                { backgroundColor: theme.colors.background }
             ]}
         >
             <ScrollView
@@ -491,17 +426,13 @@ export default function BibliotecaScreen({ navigation }) {
                 <View style={styles.header}>
                     <Pressable
                         onPress={() =>
-                            setFiltrosAbertos(
-                                valor => !valor
-                            )
+                            setFiltrosAbertos(valor => !valor)
                         }
                         style={({ pressed }) => [
                             styles.headerButton,
                             {
-                                backgroundColor:
-                                    theme.colors.surface,
-                                opacity:
-                                    pressed ? 0.7 : 1
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
                             }
                         ]}
                     >
@@ -515,20 +446,14 @@ export default function BibliotecaScreen({ navigation }) {
                     <View
                         style={[
                             styles.headerTitle,
-                            {
-                                backgroundColor:
-                                    theme.colors.surface
-                            }
+                            { backgroundColor: theme.colors.surface }
                         ]}
                     >
                         <Text
                             variant="headlineSmall"
                             style={[
                                 styles.title,
-                                {
-                                    color:
-                                        theme.colors.text
-                                }
+                                { color: theme.colors.text }
                             ]}
                         >
                             Sua biblioteca
@@ -537,17 +462,13 @@ export default function BibliotecaScreen({ navigation }) {
 
                     <Pressable
                         onPress={() =>
-                            navigation.navigate(
-                                'ArrumarEstante'
-                            )
+                            navigation.navigate('ArrumarEstante')
                         }
                         style={({ pressed }) => [
                             styles.headerButton,
                             {
-                                backgroundColor:
-                                    theme.colors.surface,
-                                opacity:
-                                    pressed ? 0.7 : 1
+                                backgroundColor: theme.colors.surface,
+                                opacity: pressed ? 0.7 : 1
                             }
                         ]}
                     >
@@ -566,12 +487,9 @@ export default function BibliotecaScreen({ navigation }) {
                     style={({ pressed }) => [
                         styles.allBooksButton,
                         {
-                            backgroundColor:
-                                theme.colors.surface,
-                            borderColor:
-                                theme.colors.outline,
-                            opacity:
-                                pressed ? 0.72 : 1
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline,
+                            opacity: pressed ? 0.72 : 1
                         }
                     ]}
                 >
@@ -595,10 +513,7 @@ export default function BibliotecaScreen({ navigation }) {
                         <Text
                             style={[
                                 styles.allBooksTitle,
-                                {
-                                    color:
-                                        theme.colors.text
-                                }
+                                { color: theme.colors.text }
                             ]}
                         >
                             Todos os meus livros
@@ -607,10 +522,7 @@ export default function BibliotecaScreen({ navigation }) {
                         <Text
                             style={[
                                 styles.allBooksDescription,
-                                {
-                                    color:
-                                        theme.colors.textSecondary
-                                }
+                                { color: theme.colors.textSecondary }
                             ]}
                         >
                             Veja também os livros que não estão em prateleiras
@@ -620,9 +532,7 @@ export default function BibliotecaScreen({ navigation }) {
                     <Ionicons
                         name="chevron-forward"
                         size={20}
-                        color={
-                            theme.colors.textSecondary
-                        }
+                        color={theme.colors.textSecondary}
                     />
                 </Pressable>
 
@@ -632,59 +542,47 @@ export default function BibliotecaScreen({ navigation }) {
                             value={busca}
                             onChangeText={setBusca}
                             placeholder="Pesquisar nas prateleiras..."
-                            icon="magnify"
+                            icon="search-outline"
                             autoCapitalize="none"
                             autoCorrect={false}
                         />
 
                         <ScrollView
                             horizontal
-                            showsHorizontalScrollIndicator={
-                                false
-                            }
-                            contentContainerStyle={
-                                styles.filtros
-                            }
+                            showsHorizontalScrollIndicator={false}
+                            contentContainerStyle={styles.filtros}
                         >
-                            {FILTROS.map(
-                                ([id, nome]) => {
-                                    const ativo =
-                                        filtro === id;
+                            {FILTROS.map(([id, nome]) => {
+                                const ativo = filtro === id;
 
-                                    return (
-                                        <Pressable
-                                            key={id}
-                                            onPress={() =>
-                                                setFiltro(id)
+                                return (
+                                    <Pressable
+                                        key={id}
+                                        onPress={() => setFiltro(id)}
+                                        style={[
+                                            styles.filtro,
+                                            {
+                                                backgroundColor: ativo
+                                                    ? theme.colors.primary
+                                                    : theme.colors.surface,
+                                                borderColor: ativo
+                                                    ? theme.colors.primary
+                                                    : theme.colors.outline
                                             }
-                                            style={[
-                                                styles.filtro,
-                                                {
-                                                    backgroundColor:
-                                                        ativo
-                                                            ? theme.colors.primary
-                                                            : theme.colors.surface,
-                                                    borderColor:
-                                                        ativo
-                                                            ? theme.colors.primary
-                                                            : theme.colors.outline
-                                                }
-                                            ]}
+                                        ]}
+                                    >
+                                        <Text
+                                            style={{
+                                                color: ativo
+                                                    ? theme.colors.onPrimary
+                                                    : theme.colors.text
+                                            }}
                                         >
-                                            <Text
-                                                style={{
-                                                    color:
-                                                        ativo
-                                                            ? theme.colors.onPrimary
-                                                            : theme.colors.text
-                                                }}
-                                            >
-                                                {nome}
-                                            </Text>
-                                        </Pressable>
-                                    );
-                                }
-                            )}
+                                            {nome}
+                                        </Text>
+                                    </Pressable>
+                                );
+                            })}
                         </ScrollView>
                     </View>
                 )}
@@ -693,36 +591,25 @@ export default function BibliotecaScreen({ navigation }) {
                     <View style={styles.loading}>
                         <ActivityIndicator
                             size="large"
-                            color={
-                                theme.colors.primary
-                            }
+                            color={theme.colors.primary}
                         />
                     </View>
                 ) : (
                     <>
-                        {estantesVisiveis.map(
-                            renderEstante
-                        )}
+                        {estantesVisiveis.map(renderEstante)}
 
                         {!estantes.length && (
-                            <View
-                                style={styles.noShelves}
-                            >
+                            <View style={styles.noShelves}>
                                 <Ionicons
                                     name="albums-outline"
                                     size={37}
-                                    color={
-                                        theme.colors.textSecondary
-                                    }
+                                    color={theme.colors.textSecondary}
                                 />
 
                                 <Text
                                     style={[
                                         styles.noShelvesTitle,
-                                        {
-                                            color:
-                                                theme.colors.text
-                                        }
+                                        { color: theme.colors.text }
                                     ]}
                                 >
                                     Nenhuma prateleira
@@ -744,47 +631,36 @@ export default function BibliotecaScreen({ navigation }) {
                             </View>
                         )}
 
-                        {!busca.trim() &&
-                            filtro === 'todos' && (
-                                <Pressable
-                                    onPress={() =>
-                                        setModalNovaEstante(
-                                            true
-                                        )
+                        {!busca.trim() && filtro === 'todos' && (
+                            <Pressable
+                                onPress={() =>
+                                    setModalNovaEstante(true)
+                                }
+                                style={({ pressed }) => [
+                                    styles.novaEstante,
+                                    {
+                                        backgroundColor: theme.colors.surface,
+                                        borderColor: theme.colors.outline,
+                                        opacity: pressed ? 0.7 : 1
                                     }
-                                    style={({ pressed }) => [
-                                        styles.novaEstante,
-                                        {
-                                            backgroundColor:
-                                                theme.colors.surface,
-                                            borderColor:
-                                                theme.colors.outline,
-                                            opacity:
-                                                pressed ? 0.7 : 1
-                                        }
+                                ]}
+                            >
+                                <Ionicons
+                                    name="add"
+                                    size={22}
+                                    color={theme.colors.text}
+                                />
+
+                                <Text
+                                    style={[
+                                        styles.novaEstanteTexto,
+                                        { color: theme.colors.text }
                                     ]}
                                 >
-                                    <Ionicons
-                                        name="add"
-                                        size={22}
-                                        color={
-                                            theme.colors.text
-                                        }
-                                    />
-
-                                    <Text
-                                        style={[
-                                            styles.novaEstanteTexto,
-                                            {
-                                                color:
-                                                    theme.colors.text
-                                            }
-                                        ]}
-                                    >
-                                        Adicionar prateleira
-                                    </Text>
-                                </Pressable>
-                            )}
+                                    Adicionar prateleira
+                                </Text>
+                            </Pressable>
+                        )}
                     </>
                 )}
             </ScrollView>
@@ -794,20 +670,14 @@ export default function BibliotecaScreen({ navigation }) {
                 visible={modalNovaEstante}
                 animationType="fade"
                 onRequestClose={() => {
-                    if (!criando) {
-                        setModalNovaEstante(false);
-                    }
+                    if (!criando) setModalNovaEstante(false);
                 }}
             >
                 <View style={styles.modalRoot}>
                     <Pressable
                         style={styles.modalOverlay}
                         onPress={() => {
-                            if (!criando) {
-                                setModalNovaEstante(
-                                    false
-                                );
-                            }
+                            if (!criando) setModalNovaEstante(false);
                         }}
                     />
 
@@ -823,20 +693,14 @@ export default function BibliotecaScreen({ navigation }) {
                         <View
                             style={[
                                 styles.modalBox,
-                                {
-                                    backgroundColor:
-                                        theme.colors.background
-                                }
+                                { backgroundColor: theme.colors.background }
                             ]}
                         >
                             <Text
                                 variant="titleLarge"
                                 style={[
                                     styles.modalTitle,
-                                    {
-                                        color:
-                                            theme.colors.text
-                                    }
+                                    { color: theme.colors.text }
                                 ]}
                             >
                                 Nova prateleira
@@ -845,11 +709,9 @@ export default function BibliotecaScreen({ navigation }) {
                             <CrownlyInput
                                 label="Nome"
                                 value={nomeNovaEstante}
-                                onChangeText={
-                                    setNomeNovaEstante
-                                }
+                                onChangeText={setNomeNovaEstante}
                                 placeholder="Ex.: Romantasia"
-                                icon="bookshelf"
+                                icon="albums-outline"
                             />
 
                             <Button
@@ -860,9 +722,7 @@ export default function BibliotecaScreen({ navigation }) {
                                     criando ||
                                     !nomeNovaEstante.trim()
                                 }
-                                style={
-                                    styles.modalButton
-                                }
+                                style={styles.modalButton}
                             >
                                 Criar prateleira
                             </Button>
@@ -876,14 +736,11 @@ export default function BibliotecaScreen({ navigation }) {
                     visible={Boolean(erro)}
                     onDismiss={() => setErro('')}
                     style={{
-                        backgroundColor:
-                            theme.colors.surface
+                        backgroundColor: theme.colors.surface
                     }}
                 >
                     <Dialog.Title
-                        style={{
-                            color: theme.colors.text
-                        }}
+                        style={{ color: theme.colors.text }}
                     >
                         Não foi possível concluir
                     </Dialog.Title>
@@ -891,8 +748,7 @@ export default function BibliotecaScreen({ navigation }) {
                     <Dialog.Content>
                         <Text
                             style={{
-                                color:
-                                    theme.colors.textSecondary
+                                color: theme.colors.textSecondary
                             }}
                         >
                             {erro}
@@ -902,9 +758,7 @@ export default function BibliotecaScreen({ navigation }) {
                     <Dialog.Actions>
                         <Button
                             onPress={() => setErro('')}
-                            textColor={
-                                theme.colors.primary
-                            }
+                            textColor={theme.colors.primary}
                         >
                             OK
                         </Button>
@@ -916,22 +770,17 @@ export default function BibliotecaScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1
-    },
-
+    container: { flex: 1 },
     content: {
         paddingTop: 18,
         paddingBottom: 120
     },
-
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 22,
         gap: 12
     },
-
     headerButton: {
         width: 52,
         height: 52,
@@ -939,7 +788,6 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center'
     },
-
     headerTitle: {
         flex: 1,
         minHeight: 52,
@@ -948,11 +796,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingHorizontal: 10
     },
-
-    title: {
-        fontWeight: '700'
-    },
-
+    title: { fontWeight: '700' },
     allBooksButton: {
         minHeight: 75,
         flexDirection: 'row',
@@ -963,53 +807,42 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderRadius: 21
     },
-
     allBooksIcon: {
         width: 43,
         height: 43,
-        alignItems: 'center',
         justifyContent: 'center',
+        alignItems: 'center',
         borderRadius: 14
     },
-
     allBooksText: {
         flex: 1,
         marginHorizontal: 12
     },
-
     allBooksTitle: {
         fontSize: 14,
         fontWeight: '700'
     },
-
     allBooksDescription: {
         marginTop: 3,
         fontSize: 10,
         lineHeight: 14
     },
-
     filtrosArea: {
         marginTop: 10,
         paddingHorizontal: 22
     },
-
     filtros: {
         gap: 8,
         paddingTop: 14,
         paddingBottom: 4
     },
-
     filtro: {
         borderWidth: 1,
         borderRadius: 20,
         paddingHorizontal: 15,
         paddingVertical: 8
     },
-
-    estante: {
-        marginTop: 34
-    },
-
+    estante: { marginTop: 34 },
     nomeEstante: {
         alignSelf: 'flex-start',
         marginLeft: 22,
@@ -1018,30 +851,25 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         marginBottom: 8
     },
-
     nomeEstanteTexto: {
         fontSize: 16,
         fontWeight: '700'
     },
-
     livrosRow: {
         minHeight: ALTURA_LIVRO + 10,
         alignItems: 'flex-end',
         paddingHorizontal: 22,
         gap: 3
     },
-
     capaWrapper: {
         width: LARGURA_CAPA,
         height: ALTURA_CAPA
     },
-
     capa: {
         width: LARGURA_CAPA,
         height: ALTURA_CAPA,
         borderRadius: 2
     },
-
     lombada: {
         width: LARGURA_LOMBADA,
         height: ALTURA_LIVRO,
@@ -1050,12 +878,10 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         borderRadius: 2
     },
-
     lombadaImagem: {
         width: '100%',
         height: '100%'
     },
-
     tituloLombada: {
         color: '#FFFFFF',
         fontSize: 9,
@@ -1063,13 +889,11 @@ const styles = StyleSheet.create({
         transform: [{ rotate: '-90deg' }],
         width: ALTURA_LIVRO - 10
     },
-
     pilha: {
         width: LARGURA_DEITADO,
         height: ALTURA_LIVRO,
         justifyContent: 'flex-end'
     },
-
     livroDeitado: {
         width: LARGURA_DEITADO,
         height: ALTURA_DEITADO,
@@ -1077,12 +901,10 @@ const styles = StyleSheet.create({
         borderRadius: 2,
         marginTop: 1
     },
-
     lombadaDeitadaImagem: {
         width: '100%',
         height: '100%'
     },
-
     tituloDeitado: {
         color: '#FFFFFF',
         fontSize: 9,
@@ -1091,8 +913,6 @@ const styles = StyleSheet.create({
         textAlignVertical: 'center',
         flex: 1
     },
-
-    // Um pouco mais distante do último livro.
     adicionarLivro: {
         width: 37,
         height: 48,
@@ -1103,12 +923,10 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         borderRadius: 13
     },
-
     prateleira: {
         height: 24,
         marginTop: 0
     },
-
     tabuado: {
         height: 10,
         backgroundColor: '#9D745B',
@@ -1117,13 +935,11 @@ const styles = StyleSheet.create({
         borderBottomWidth: 2,
         borderBottomColor: '#79523E'
     },
-
     suportes: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         marginHorizontal: 50
     },
-
     suporte: {
         width: 13,
         height: 14,
@@ -1131,26 +947,22 @@ const styles = StyleSheet.create({
         borderBottomLeftRadius: 4,
         borderBottomRightRadius: 4
     },
-
     noShelves: {
         marginTop: 50,
         alignItems: 'center',
         paddingHorizontal: 35
     },
-
     noShelvesTitle: {
         marginTop: 12,
         fontSize: 18,
         fontWeight: '700'
     },
-
     noShelvesText: {
         marginTop: 7,
         fontSize: 12,
         lineHeight: 19,
         textAlign: 'center'
     },
-
     novaEstante: {
         marginHorizontal: 22,
         marginTop: 48,
@@ -1163,41 +975,33 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 10
     },
-
     novaEstanteTexto: {
         fontSize: 16,
         fontWeight: '700'
     },
-
     loading: {
         paddingVertical: 100
     },
-
     modalRoot: {
         flex: 1,
         justifyContent: 'center'
     },
-
     modalOverlay: {
         ...StyleSheet.absoluteFillObject,
         backgroundColor: 'rgba(0,0,0,0.4)'
     },
-
     modalContainer: {
         flex: 1,
         justifyContent: 'center',
         paddingHorizontal: 24
     },
-
     modalBox: {
         borderRadius: 28,
         padding: 22
     },
-
     modalTitle: {
         fontWeight: '700'
     },
-
     modalButton: {
         marginTop: 22,
         borderRadius: 18
