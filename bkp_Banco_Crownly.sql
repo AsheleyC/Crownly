@@ -1,8 +1,8 @@
 -- --------------------------------------------------------
 -- Servidor:                     127.0.0.1
--- Versão do servidor:           12.0.2-MariaDB - mariadb.org binary distribution
+-- Versão do servidor:           12.3.3-MariaDB - MariaDB Server
 -- OS do Servidor:               Win64
--- HeidiSQL Versão:              12.11.0.7065
+-- HeidiSQL Versão:              12.20.0.7320
 -- --------------------------------------------------------
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -67,13 +67,14 @@ CREATE TABLE IF NOT EXISTS `biblioteca` (
   KEY `fk_biblioteca_livro` (`livro_id`),
   CONSTRAINT `fk_biblioteca_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_biblioteca_usuario` FOREIGN KEY (`usuario_id`) REFERENCES `usuarios` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.biblioteca: ~2 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.biblioteca: ~3 rows (aproximadamente)
 DELETE FROM `biblioteca`;
 INSERT INTO `biblioteca` (`id`, `usuario_id`, `livro_id`, `status`, `pagina_atual`, `favorito`, `nota`, `formato`, `data_inicio`, `data_fim`, `criado_em`, `atualizado_em`, `capitulo_atual`, `capa_personalizada_url`, `lombada_personalizada_url`) VALUES
 	(7, 2, 7, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-12 19:57:56', '2026-10-12 19:57:56', 0, NULL, NULL),
-	(8, 2, 8, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-12 21:42:28', '2026-10-12 21:42:28', 0, NULL, NULL);
+	(8, 2, 8, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-12 21:42:28', '2026-10-12 21:42:28', 0, NULL, NULL),
+	(9, 2, 9, 'quero_ler', 0, 0, NULL, 'fisico', NULL, NULL, '2026-10-15 17:08:15', '2026-10-15 17:08:15', 0, NULL, NULL);
 
 -- Copiando estrutura para tabela crownly.conquistas
 DROP TABLE IF EXISTS `conquistas`;
@@ -117,6 +118,30 @@ INSERT INTO `conquistas` (`id`, `codigo`, `nome`, `descricao`, `icone`, `categor
 	(16, 'foco_total', 'Foco total', 'Complete uma sessão de pelo menos 60 minutos.', 'timer-outline', 'tempo', 'max_sessao_minutos', 1, 60, 75, 11, 1, '2026-10-07 22:13:26', '2026-10-07 22:13:26'),
 	(17, 'dez_horas', 'Dez horas entre páginas', 'Acumule 10 horas de leitura.', 'time-outline', 'tempo', 'tempo_total_minutos', 1, 600, 100, 12, 1, '2026-10-07 22:13:26', '2026-10-07 22:13:26');
 
+-- Copiando estrutura para tabela crownly.estante_livros
+DROP TABLE IF EXISTS `estante_livros`;
+CREATE TABLE IF NOT EXISTS `estante_livros` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `estante_id` int(11) NOT NULL,
+  `livro_id` int(11) NOT NULL,
+  `adicionado_em` timestamp NULL DEFAULT current_timestamp(),
+  `visualizacao` varchar(20) DEFAULT 'capa',
+  `ordem` int(11) DEFAULT 0,
+  `inicio_pilha` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `estante_id` (`estante_id`,`livro_id`),
+  KEY `fk_estante_livro_livro` (`livro_id`),
+  CONSTRAINT `fk_estante_livro_estante` FOREIGN KEY (`estante_id`) REFERENCES `estantes` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_estante_livro_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Copiando dados para a tabela crownly.estante_livros: ~3 rows (aproximadamente)
+DELETE FROM `estante_livros`;
+INSERT INTO `estante_livros` (`id`, `estante_id`, `livro_id`, `adicionado_em`, `visualizacao`, `ordem`, `inicio_pilha`) VALUES
+	(12, 11, 7, '2026-10-12 20:15:45', 'deitado', 0, 1),
+	(14, 11, 8, '2026-10-12 21:42:54', 'deitado', 1, 1),
+	(15, 11, 9, '2026-10-15 17:08:15', 'deitado', 2, 0);
+
 -- Copiando estrutura para tabela crownly.estantes
 DROP TABLE IF EXISTS `estantes`;
 CREATE TABLE IF NOT EXISTS `estantes` (
@@ -137,28 +162,6 @@ DELETE FROM `estantes`;
 INSERT INTO `estantes` (`id`, `usuario_id`, `nome`, `descricao`, `modo_visualizacao`, `ordem`, `criada_em`) VALUES
 	(11, 2, 'Quarta asa', NULL, 'capa', 1, '2026-10-12 14:31:26'),
 	(12, 2, 'Acotar', NULL, 'capa', 0, '2026-10-12 20:14:56');
-
--- Copiando estrutura para tabela crownly.estante_livros
-DROP TABLE IF EXISTS `estante_livros`;
-CREATE TABLE IF NOT EXISTS `estante_livros` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `estante_id` int(11) NOT NULL,
-  `livro_id` int(11) NOT NULL,
-  `adicionado_em` timestamp NULL DEFAULT current_timestamp(),
-  `visualizacao` varchar(20) DEFAULT 'capa',
-  `ordem` int(11) DEFAULT 0,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `estante_id` (`estante_id`,`livro_id`),
-  KEY `fk_estante_livro_livro` (`livro_id`),
-  CONSTRAINT `fk_estante_livro_estante` FOREIGN KEY (`estante_id`) REFERENCES `estantes` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_estante_livro_livro` FOREIGN KEY (`livro_id`) REFERENCES `livros` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=15 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Copiando dados para a tabela crownly.estante_livros: ~2 rows (aproximadamente)
-DELETE FROM `estante_livros`;
-INSERT INTO `estante_livros` (`id`, `estante_id`, `livro_id`, `adicionado_em`, `visualizacao`, `ordem`) VALUES
-	(12, 12, 7, '2026-10-12 20:15:45', 'deitado', 0),
-	(14, 12, 8, '2026-10-12 21:42:54', 'deitado', 1);
 
 -- Copiando estrutura para tabela crownly.generos_literarios
 DROP TABLE IF EXISTS `generos_literarios`;
@@ -231,9 +234,9 @@ CREATE TABLE IF NOT EXISTS `livros` (
   KEY `idx_livros_isbn10` (`isbn_10`),
   KEY `idx_livros_isbn13` (`isbn_13`),
   KEY `idx_livros_open_library_edition` (`open_library_edition_id`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Copiando dados para a tabela crownly.livros: ~8 rows (aproximadamente)
+-- Copiando dados para a tabela crownly.livros: ~9 rows (aproximadamente)
 DELETE FROM `livros`;
 INSERT INTO `livros` (`id`, `titulo`, `titulo_original`, `autor`, `capa_url`, `lombada_url`, `total_paginas`, `genero`, `descricao`, `isbn`, `criado_em`, `editora`, `ano_publicacao`, `idioma`, `origem`, `isbn_10`, `isbn_13`, `total_capitulos`, `google_books_id`, `open_library_id`, `capa_fonte`, `dados_atualizados_em`, `open_library_work_id`, `open_library_edition_id`, `capa_status`, `dados_fonte`) VALUES
 	(1, 'O Príncipe Cruel', 'The Cruel Prince', 'Holly Black', 'https://covers.openlibrary.org/b/id/8361789-L.jpg?default=false', NULL, 370, 'Fairies--Fiction.', '**GUARD YOUR MORTAL HEART.**\r\n\r\nJUDE WAS SEVEN WHEN HER PARENTS were murdered and she and her two sisters were stolen away to live in the treacherous High Court of Faerie. Ten years later, Jude wants nothing more than to belong there, despite her mortality. But many of the fey despise humans. Especially Prince Cardan, the youngest and wickedest son of the High King.\r\n\r\nTo win a place at the Court, she must defy him--and face the consequences.\r\n\r\nAs Jude becomes more deeply embroiled in palace intrigues and deceptions, she discovers her own capacity for tricker and bloodshed. But as betrayal threatens to drown the Courts of Faerie in violence, Jude will need to risk her life in a dangerous alliance to save her sisters, and Faerie itself.\r\n\r\nFrom #1 *New York Times* bestselling author Holly Black comes the first book in a stunning new trilogy filled with twists and enchantment, as one girl learns the meaning of true power when she finds herself caught in a web of royal faerie intrigue.\r\n\r\nThis description comes from the publisher. *The Cruel Prince* is the first book of the Folk of the Air trilogy.', '9780316310277', '2026-10-03 01:45:58', 'Little, Brown Books for Young Readers', 2018, NULL, 'open_library', NULL, '9780316310277', NULL, NULL, NULL, 'open_library', '2026-10-02 22:45:58', 'OL17850410W', 'OL26694821M', 'encontrada', 'open_library'),
@@ -243,7 +246,8 @@ INSERT INTO `livros` (`id`, `titulo`, `titulo_original`, `autor`, `capa_url`, `l
 	(5, 'Quarta Asa', NULL, 'Rebecca Yarros', 'https://books.google.com/books/publisher/content?id=dSXuEAAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE73WziM4IkH5yE6BUheKzlEX8v63JWSxSK8WnzwIOzKLbpV5Bv6FMAWP2VsX5jDJaJC_1z2MgEK9Jx4B49XNOEs004jf3xMR2bz1wrloRIysFhd1Yz_MuyqP93vOJdV5IzwwZm7O&source=gbs_api', NULL, 544, 'Fiction / Fantasy / Epic / Fiction / Fantasy / Action & Adventure', 'Um dragão sem seu cavaleiro é uma tragédia.  \n  Um cavaleiro sem seu dragão é um homem morto.  \n  Em Quarta Asa, best-seller #1 do The New York Times, uma jovem precisa sobreviver ao treinamento em uma escola de elite para poderosos cavaleiros de dragões, onde a única regra é se formar... ou morrer tentando.  \nViolet Sorrengail, uma jovem de vinte anos, estava destinada a entrar na Divisão dos Escribas, levando uma vida relativamente tranquila entre os livros e as aulas de História. No entanto, a general comandante das forças de Navarre – também conhecida como sua mãe –, durona como as garras de um dragão, ordena que Violet se junte às centenas de candidatos que buscam se tornar a elite de seu país: cavaleiros de dragões. \nO problema é que, quando você é menor que todos os demais candidatos e certamente mais frágil que eles, a morte está a apenas uma batida de coração de distância... Porque os dragões não se unem a humanos "frágeis". Eles os reduzem a cinzas. \nTodos no Instituto Militar Basgiath têm um objetivo. Com menos dragões disponíveis que cadetes, a maioria estaria disposta a matar Violet para aumentar suas próprias chances de sucesso. O restante a mataria apenas por ser filha de quem é – e um bom exemplo disso parece ser Xaden Riorson, o líder de esquadrão mais poderoso e implacável na Divisão dos Cavaleiros. \nEntre amigos, inimigos e amantes, Violet precisará contar com sua inteligência se quiser sobreviver. Mas as proteções do reino estão falhando e a cada dia que passa a guerra se torna mais mortal. E o pior: Violet começa a suspeitar que a liderança está escondendo um terrível segredo.', '9788542226133', '2026-10-12 14:53:06', 'Planeta Minotauro', 2024, 'pt-BR', 'google_books', '8542226135', '9788542226133', NULL, 'dSXuEAAAQBAJ', NULL, 'google_books', '2026-10-12 11:53:06', NULL, NULL, 'encontrada', 'google_books+brasil_api'),
 	(6, 'Corte de asas e ruína (Vol. 3 Corte de espinhos e rosas)', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=XrU4DwAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE70opy0KRyrtmbToN-PdoUqZCW4BFrsOjVyMktyahIWdQqB09aovMPyjN5xE6SDdbJCej3zYO8OtQvnYc8aeNH5EQWoBN28z9KlgWBL0fgCb4Fxy-WoRc3OR9TUEmwZm-0K3qUmv&source=gbs_api', NULL, 686, 'Fiction / Fantasy / General / Fiction / General', 'O esperado terceiro volume da série best-seller Corte de espinhos e rosas, da mesma autora da saga Trono de vidro. Mais uma vez, Sarah J. Maas não desaponta. Em Corte de asas e ruína, a guerra se aproxima, um conflito que promete devastar Prythian. Em meio à Corte Primaveril, em um perigoso jogo de intrigas e mentiras, a Grã-Senhora da Corte Noturna esconde seu laço de parceria e sua verdadeira lealdade. Tamlin está fazendo acordos com o invasor, Jurian recuperou suas forças e as rainhas humanas prometem condescender aos desejos de Hybern em troca de imortalidade. Enquanto isso, Feyre e seus amigos precisam aprender em quais Grão-Senhores confiar e procurar aliados nos lugares mais improváveis. Porém, a Quebradora da Maldição ainda tem uma ou duas cartas na manga antes que sua ilha queime.', '9788501112460', '2026-10-12 19:57:43', 'Galera', 2017, 'pt-BR', 'google_books', '8501112461', '9788501112460', NULL, 'XrU4DwAAQBAJ', NULL, 'google_books', '2026-10-12 16:57:43', NULL, NULL, 'encontrada', 'google_books'),
 	(7, 'Corte de Névoa e Fúria - ACOTAR 2', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=QarMEQAAQBAJ&printsec=frontcover&img=1&zoom=1&imgtk=AFLRE71-Ol6dO55Wj5pf-Oq66hpU79cMd8vz2tAZliyq4N2It78Y3AXN5U27-gf5NdY5k80RnpscWti_R9WsjFoihAm-um4M2-1Cki14QiBHQ8xeUc7L9q3F1_MEGEJCjXZpGs8DCEbH&source=gbs_api', NULL, 616, 'Fiction / Fairy Tales, Folk Tales, Legends & Mythology', 'Depois de resgatar o seu amado Tamlin da malvada rainha Amarantha, Feyre regressa à Corte da Primavera com os poderes de uma Fada Suprema. Mas não consegue esquecer os crimes que teve de cometer para salvar o povo de Tamlin... nem o pacto perverso que fez com Rhysand, o Grande Senhor da temível Corte da Noite.\nÀ medida que Feyre é atraída para a sombria teia política e passional de Rhysand, uma guerra iminente aproxima-se e um mal muito mais perigoso do que qualquer rainha ameaça destruir tudo o que Feyre alguma vez tentou proteger. Deverá então enfrentar o seu passado, aceitar os seus novos dons e decidir o seu futuro.', '9789897545849', '2026-10-12 19:57:56', 'Marcador Editora', 2022, 'pt-PT', 'google_books', '9897545840', '9789897545849', NULL, 'QarMEQAAQBAJ', NULL, 'google_books', '2026-10-12 16:57:56', NULL, NULL, 'encontrada', 'google_books'),
-	(8, 'Corte de Gelo e Estrelas – ACOTAR 3.1.', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=nanMEQAAQBAJ&printsec=frontcover&img=1&zoom=1&imgtk=AFLRE70wBuGjQBon3LE5qKH-rqyRQGEIMbj0LVThe77CE79a5ja2duxM94uEJmIoZy7OG1M0eJIWAfqpmV8YBoObCXLWqt5w3IgxmUBM2Sl-xxGrUb5RHVboVdJeQCibjW-tLZvPqPwC&source=gbs_api', NULL, 200, 'Fiction / General', 'Feyre, Rhys e o seu círculo íntimo de amigos ainda estão ocupados a reconstruir a Corte da Noite e a tentar manter a paz, conquistada com muito esforço e perdas pessoais, após a queda da muralha.\n\nO Solstício de Inverno está finalmente próximo e, com isso, também um merecido descanso. A atmosfera festiva não consegue, porém, impedir que as sombras da guerra se aproximem.\n\nNo seu primeiro Solstício como Grande Senhora da Corte da Noite, Feyre ainda lida com os horrores do passado recente e percebe que o seu parceiro e a sua família têm mais cicatrizes do que ela esperava - cicatrizes que podem influenciar o futuro, e a paz, da sua corte.\n\nLigando os acontecimentos de Corte de Asas e Ruína aos posteriores livros da série, Corte de Gelo e Estrelas explora os efeitos de longo alcance de uma guerra devastadora e os laços de amor que se foram estabelecendo.', '9789897546327', '2026-10-12 21:42:28', 'Marcador Editora', 2023, 'pt-PT', 'google_books', '9897546324', '9789897546327', NULL, 'nanMEQAAQBAJ', NULL, 'google_books', '2026-10-12 18:42:28', NULL, NULL, 'encontrada', 'google_books');
+	(8, 'Corte de Gelo e Estrelas – ACOTAR 3.1.', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=nanMEQAAQBAJ&printsec=frontcover&img=1&zoom=1&imgtk=AFLRE70wBuGjQBon3LE5qKH-rqyRQGEIMbj0LVThe77CE79a5ja2duxM94uEJmIoZy7OG1M0eJIWAfqpmV8YBoObCXLWqt5w3IgxmUBM2Sl-xxGrUb5RHVboVdJeQCibjW-tLZvPqPwC&source=gbs_api', NULL, 200, 'Fiction / General', 'Feyre, Rhys e o seu círculo íntimo de amigos ainda estão ocupados a reconstruir a Corte da Noite e a tentar manter a paz, conquistada com muito esforço e perdas pessoais, após a queda da muralha.\n\nO Solstício de Inverno está finalmente próximo e, com isso, também um merecido descanso. A atmosfera festiva não consegue, porém, impedir que as sombras da guerra se aproximem.\n\nNo seu primeiro Solstício como Grande Senhora da Corte da Noite, Feyre ainda lida com os horrores do passado recente e percebe que o seu parceiro e a sua família têm mais cicatrizes do que ela esperava - cicatrizes que podem influenciar o futuro, e a paz, da sua corte.\n\nLigando os acontecimentos de Corte de Asas e Ruína aos posteriores livros da série, Corte de Gelo e Estrelas explora os efeitos de longo alcance de uma guerra devastadora e os laços de amor que se foram estabelecendo.', '9789897546327', '2026-10-12 21:42:28', 'Marcador Editora', 2023, 'pt-PT', 'google_books', '9897546324', '9789897546327', NULL, 'nanMEQAAQBAJ', NULL, 'google_books', '2026-10-12 18:42:28', NULL, NULL, 'encontrada', 'google_books'),
+	(9, 'Cidade da Lua Crescente: Casa de Terra e Sangue (Vol. 1) - Edição revista', NULL, 'Sarah J. Maas', 'https://books.google.com/books/publisher/content?id=pOH5DwAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE71XRqubVJ7tLcmGe9CplZDl8LaspDVFnFoplAvLng7uhyfP9kj8CjIcAE219gHRSuqP7PNsedkMsnW0l6WQ6TrGaVf4n4wVyGiZHn9rcB7HeRAjT_8peZzNjOT5TYAlYYK9CV3r&source=gbs_api', NULL, 744, 'Fiction / Fantasy / General / Fiction / General', 'A autora #1 do New York Times Sarah J. Maas lança sua novíssima série Cidade da Lua Crescente. Neste primeiro volume, Casa de terra e sangue, conhecemos a história da semifeérica Bryce Quinlan, que busca vingança em um mundo de fantasia contemporâneo repleto de magia, perigo e romance abrasador. \n Bryce Quinlan tinha a vida perfeita - trabalhava duro o dia todo e festejava noite adentro -, até que um demônio assassina alguns de seus melhores amigos, deixando-a destruída e mudando sua vida para sempre. Sem entender como sobreviveu ao ataque da besta, a semifeérica tenta superar a perda, com o consolo de que o culpado por conjurar o demônio está atrás das grades. Mas quando os crimes recomeçam, dois anos depois e com as mesmas características, Bryce se vê no meio de uma investigação que pode ajudá-la a vingar a morte dos amigos.\n Hunt Athalar é um notório anjo caído, agora escravizado pelos arcanjos que um dia tentou derrubar. Suas habilidades brutais e força incrível foram definidas para alcançar um único objetivo: assassinar – sem perguntas – os inimigos do seu chefe. Mas com um demônio causando estragos na cidade, ele ofereceu um acordo irresistível: ajudar Bryce a encontrar o assassino, e sua liberdade estará ao seu alcance.\n Enquanto Bryce e Hunt se aprofundam nas entranhas da Cidade da Lua Crescente, eles descobrem um poder sombrio que ameaça tudo e todos que amam, e encontram um no outro uma paixão ardente – que teria o poder de libertar os dois, se eles apenas a aceitassem.\n Com personagens inesquecíveis, romance ardente e um suspense eletrizante a cada virar de página, Casa de terra e sangue é o primeiro volume da nova série de fantasia da autora best-seller no 1 do New York Times, Sarah J. Maas. Com mais de 1 milhão de exemplares vendidos em todo o mundo, Sarah é um fenômeno. Vencedora de três prêmios literários em anos consecutivos, a autora possui uma legião de fãs apaixonados. Agora, estreia brilhantemente no universo da ficção new adult.', '9786555871470', '2026-10-15 17:08:15', 'Editora Record', 2020, 'pt-BR', 'google_books', '6555871474', '9786555871470', NULL, 'pOH5DwAAQBAJ', NULL, 'google_books', '2026-10-15 14:08:15', NULL, NULL, 'encontrada', 'google_books+brasil_api');
 
 -- Copiando estrutura para tabela crownly.metas
 DROP TABLE IF EXISTS `metas`;
@@ -310,31 +314,6 @@ CREATE TABLE IF NOT EXISTS `sessoes_leitura` (
 -- Copiando dados para a tabela crownly.sessoes_leitura: ~0 rows (aproximadamente)
 DELETE FROM `sessoes_leitura`;
 
--- Copiando estrutura para tabela crownly.usuarios
-DROP TABLE IF EXISTS `usuarios`;
-CREATE TABLE IF NOT EXISTS `usuarios` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `nome` varchar(100) NOT NULL,
-  `username` varchar(50) NOT NULL,
-  `email` varchar(150) NOT NULL,
-  `senha_hash` varchar(255) NOT NULL,
-  `foto_url` text DEFAULT NULL,
-  `tema` varchar(10) DEFAULT 'light',
-  `saldo_tokens` int(11) NOT NULL DEFAULT 0,
-  `criado_em` timestamp NULL DEFAULT current_timestamp(),
-  `atualizado_em` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
-  `onboarding_concluido` tinyint(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `username` (`username`),
-  UNIQUE KEY `email` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Copiando dados para a tabela crownly.usuarios: ~2 rows (aproximadamente)
-DELETE FROM `usuarios`;
-INSERT INTO `usuarios` (`id`, `nome`, `username`, `email`, `senha_hash`, `foto_url`, `tema`, `saldo_tokens`, `criado_em`, `atualizado_em`, `onboarding_concluido`) VALUES
-	(1, 'Asheley', 'asheley', 'asheley@email.com', '$2b$10$ivdTrhvDHVolW.UB6PxJ0.tjdu.i0TErDZxHtqy6BDW4bZZpfC8Aq', NULL, 'light', 0, '2026-10-01 23:12:02', '2026-10-01 23:12:02', 0),
-	(2, 'Teste1', 'teste1', 'teste1@gmail.com', '$2b$10$./i5Tlu9GhnDefwBGLAT3eSZNQvj.2LY7nshqGnGcv3IbRxStosii', NULL, 'light', 0, '2026-10-01 23:26:10', '2026-10-09 18:13:30', 1);
-
 -- Copiando estrutura para tabela crownly.usuario_conquistas
 DROP TABLE IF EXISTS `usuario_conquistas`;
 CREATE TABLE IF NOT EXISTS `usuario_conquistas` (
@@ -384,6 +363,31 @@ INSERT INTO `usuario_generos` (`usuario_id`, `genero_id`) VALUES
 	(2, 1),
 	(2, 2),
 	(2, 3);
+
+-- Copiando estrutura para tabela crownly.usuarios
+DROP TABLE IF EXISTS `usuarios`;
+CREATE TABLE IF NOT EXISTS `usuarios` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `nome` varchar(100) NOT NULL,
+  `username` varchar(50) NOT NULL,
+  `email` varchar(150) NOT NULL,
+  `senha_hash` varchar(255) NOT NULL,
+  `foto_url` text DEFAULT NULL,
+  `tema` varchar(10) DEFAULT 'light',
+  `saldo_tokens` int(11) NOT NULL DEFAULT 0,
+  `criado_em` timestamp NULL DEFAULT current_timestamp(),
+  `atualizado_em` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `onboarding_concluido` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`),
+  UNIQUE KEY `email` (`email`)
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Copiando dados para a tabela crownly.usuarios: ~2 rows (aproximadamente)
+DELETE FROM `usuarios`;
+INSERT INTO `usuarios` (`id`, `nome`, `username`, `email`, `senha_hash`, `foto_url`, `tema`, `saldo_tokens`, `criado_em`, `atualizado_em`, `onboarding_concluido`) VALUES
+	(1, 'Asheley', 'asheley', 'asheley@email.com', '$2b$10$ivdTrhvDHVolW.UB6PxJ0.tjdu.i0TErDZxHtqy6BDW4bZZpfC8Aq', NULL, 'light', 0, '2026-10-01 23:12:02', '2026-10-01 23:12:02', 0),
+	(2, 'Teste1', 'teste1', 'teste1@gmail.com', '$2b$10$./i5Tlu9GhnDefwBGLAT3eSZNQvj.2LY7nshqGnGcv3IbRxStosii', NULL, 'light', 0, '2026-10-01 23:26:10', '2026-10-09 18:13:30', 1);
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
