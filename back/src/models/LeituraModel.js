@@ -26,7 +26,6 @@ async function buscarLivrosLendo(usuarioId) {
          ORDER BY b.atualizado_em DESC`,
         [usuarioId]
     );
-
     return livros;
 }
 
@@ -44,11 +43,57 @@ async function buscarMetaDiaria(usuarioId) {
          LIMIT 1`,
         [usuarioId]
     );
-
     return metas[0] ? Number(metas[0].valor_meta) : 40;
 }
 
 async function salvarMetaDiaria(usuarioId, minutos) {
+    const connection = await pool.getConnection();
+    try {
+        await connection.beginTransaction();
+        await connection.query(
+            `UPDATE metas
+             SET ativa = 0
+             WHERE usuario_id = ?
+             AND unidade = 'minutos'
+             AND periodicidade = 'diaria'
+             AND ativa = 1`,
+            [usuarioId]
+        );
+        await connection.query(
+            `INSERT INTO metas
+             (usuario_id, valor_meta, unidade, periodicidade, data_inicio, data_fim, ativa)
+             VALUES (?, ?, 'minutos', 'diaria', CURDATE(), NULL, 1)`,
+            [usuarioId, minutos]
+        );
+        await connection.commit();
+        return minutos;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
+async function buscarMetaSemanal(usuarioId) {
+    const [metas] = await pool.query(
+        `SELECT valor_meta
+         FROM metas
+         WHERE usuario_id = ?
+         AND unidade = 'minutos'
+         AND periodicidade = 'semanal'
+         AND ativa = 1
+         AND (data_inicio IS NULL OR data_inicio <= CURDATE())
+         AND (data_fim IS NULL OR data_fim >= CURDATE())
+         ORDER BY id DESC
+         LIMIT 1`,
+        [usuarioId]
+    );
+
+    return metas[0] ? Number(metas[0].valor_meta) : 300;
+}
+
+async function salvarMetaSemanal(usuarioId, minutos) {
     const connection = await pool.getConnection();
 
     try {
@@ -59,20 +104,19 @@ async function salvarMetaDiaria(usuarioId, minutos) {
              SET ativa = 0
              WHERE usuario_id = ?
              AND unidade = 'minutos'
-             AND periodicidade = 'diaria'
+             AND periodicidade = 'semanal'
              AND ativa = 1`,
             [usuarioId]
         );
 
         await connection.query(
             `INSERT INTO metas
-            (usuario_id, valor_meta, unidade, periodicidade, data_inicio, data_fim, ativa)
-            VALUES (?, ?, 'minutos', 'diaria', CURDATE(), NULL, 1)`,
+             (usuario_id, valor_meta, unidade, periodicidade, data_inicio, data_fim, ativa)
+             VALUES (?, ?, 'minutos', 'semanal', CURDATE(), NULL, 1)`,
             [usuarioId, minutos]
         );
 
         await connection.commit();
-
         return minutos;
     } catch (error) {
         await connection.rollback();
@@ -80,6 +124,19 @@ async function salvarMetaDiaria(usuarioId, minutos) {
     } finally {
         connection.release();
     }
+}
+
+async function buscarTempoSemana(usuarioId) {
+    const [resultado] = await pool.query(
+        `SELECT COALESCE(SUM(duracao_segundos), 0) AS total
+         FROM sessoes_leitura
+         WHERE usuario_id = ?
+         AND finalizado_em IS NOT NULL
+         AND YEARWEEK(iniciado_em, 1) = YEARWEEK(CURDATE(), 1)`,
+        [usuarioId]
+    );
+
+    return Number(resultado[0].total) || 0;
 }
 
 async function buscarTempoHoje(usuarioId) {
@@ -91,7 +148,6 @@ async function buscarTempoHoje(usuarioId) {
          AND DATE(iniciado_em) = CURDATE()`,
         [usuarioId]
     );
-
     return Number(resultado[0].total) || 0;
 }
 
@@ -104,7 +160,6 @@ async function buscarDiasSemana(usuarioId) {
          ORDER BY data`,
         [usuarioId]
     );
-
     return dias.map(item => item.data);
 }
 
@@ -113,7 +168,6 @@ async function buscarSessao(usuarioId, sessaoId = null) {
         's.usuario_id = ?',
         's.finalizado_em IS NULL'
     ];
-
     const parametros = [usuarioId];
 
     if (sessaoId) {
@@ -193,8 +247,8 @@ async function iniciarSessao(usuarioId, livroId) {
 
     const [resultado] = await pool.query(
         `INSERT INTO sessoes_leitura
-        (usuario_id, livro_id, iniciado_em, pagina_inicial, tempo_pausado_segundos)
-        VALUES (?, ?, NOW(), ?, 0)`,
+         (usuario_id, livro_id, iniciado_em, pagina_inicial, tempo_pausado_segundos)
+         VALUES (?, ?, NOW(), ?, 0)`,
         [
             usuarioId,
             livroId,
@@ -217,7 +271,6 @@ async function pausarSessao(usuarioId, sessaoId) {
     const sessao = await buscarSessao(usuarioId, sessaoId);
 
     if (!sessao) return null;
-
     if (sessao.pausada_em) return sessao;
 
     await pool.query(
@@ -237,7 +290,6 @@ async function continuarSessao(usuarioId, sessaoId) {
     const sessao = await buscarSessao(usuarioId, sessaoId);
 
     if (!sessao) return null;
-
     if (!sessao.pausada_em) return sessao;
 
     await pool.query(
@@ -299,10 +351,8 @@ async function finalizarSessao(
         const sessao = sessoes[0];
         const paginaInicial =
             Number(sessao.pagina_inicial) || 0;
-
         const totalPaginas =
             Number(sessao.total_paginas) || 0;
-
         const valorRecebido = String(
             paginaFinalRecebida ?? ''
         ).trim();
@@ -332,28 +382,22 @@ async function finalizarSessao(
 
         const pausaAnterior =
             Number(sessao.tempo_pausado_segundos) || 0;
-
         const pausaAtual =
             Number(sessao.pausa_atual_segundos) || 0;
-
         const tempoPausado =
             pausaAnterior + pausaAtual;
-
         const tempoTotal = Math.max(
             Number(sessao.tempo_total_decorrido) || 0,
             0
         );
-
         const duracao = Math.max(
             tempoTotal - tempoPausado,
             0
         );
-
         const paginasLidas = Math.max(
             paginaFinal - paginaInicial,
             0
         );
-
         const concluido =
             totalPaginas > 0 &&
             paginaFinal >= totalPaginas;
@@ -415,6 +459,9 @@ module.exports = {
     buscarLivrosLendo,
     buscarMetaDiaria,
     salvarMetaDiaria,
+    buscarMetaSemanal,
+    salvarMetaSemanal,
+    buscarTempoSemana,
     buscarTempoHoje,
     buscarDiasSemana,
     buscarSessaoAtiva,

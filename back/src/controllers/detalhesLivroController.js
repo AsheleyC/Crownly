@@ -13,7 +13,9 @@ function prepararImagem(imagemBase64, mimeRecebido) {
     let base64 = String(imagemBase64 || '').trim();
     let mime = String(mimeRecebido || '').trim().toLowerCase();
 
-    const dataUrl = base64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    const dataUrl = base64.match(
+        /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/
+    );
 
     if (dataUrl) {
         mime = dataUrl[1].toLowerCase();
@@ -61,6 +63,55 @@ async function buscarDetalhes(req, res) {
     }
 }
 
+async function salvarResenha(req, res) {
+    try {
+        const livroId = Number(req.params.id);
+
+        if (!Number.isSafeInteger(livroId) || livroId <= 0) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        if (typeof req.body?.resenha !== 'string') {
+            return res.status(400).json({
+                mensagem: 'Informe um texto válido para sua opinião.'
+            });
+        }
+
+        const resenha = req.body.resenha.trim();
+
+        if (resenha.length > 5000) {
+            return res.status(400).json({
+                mensagem: 'Sua opinião deve ter no máximo 5.000 caracteres.'
+            });
+        }
+
+        const atualizou = await DetalhesLivroModel.salvarResenha(
+            req.usuarioId,
+            livroId,
+            resenha
+        );
+
+        if (!atualizou) {
+            return res.status(404).json({
+                mensagem: 'Esse livro não está na sua biblioteca.'
+            });
+        }
+
+        return res.json({
+            mensagem: resenha ? 'Opinião salva.' : 'Opinião removida.',
+            resenha
+        });
+    } catch (error) {
+        console.error('Erro ao salvar resenha:', error);
+
+        return res.status(500).json({
+            mensagem: 'Não foi possível salvar sua opinião.'
+        });
+    }
+}
+
 async function salvarAparencia(req, res) {
     let caminhoArquivo = null;
 
@@ -88,10 +139,7 @@ async function salvarAparencia(req, res) {
             });
         }
 
-        const imagem = prepararImagem(
-            imagemBase64,
-            mime
-        );
+        const imagem = prepararImagem(imagemBase64, mime);
 
         if (!imagem) {
             return res.status(400).json({
@@ -144,7 +192,7 @@ async function salvarAparencia(req, res) {
         );
 
         if (!resultado) {
-            await fs.unlink(caminhoArquivo).catch(() => { });
+            await fs.unlink(caminhoArquivo).catch(() => {});
 
             return res.status(404).json({
                 mensagem: 'Livro não encontrado na sua biblioteca.'
@@ -167,7 +215,7 @@ async function salvarAparencia(req, res) {
         console.error(error);
 
         if (caminhoArquivo) {
-            await fs.unlink(caminhoArquivo).catch(() => { });
+            await fs.unlink(caminhoArquivo).catch(() => {});
         }
 
         return res.status(500).json({
@@ -252,5 +300,6 @@ module.exports = {
     buscarDetalhes,
     salvarAparencia,
     restaurarAparencia,
-    removerDaBiblioteca
+    removerDaBiblioteca,
+    salvarResenha
 };
