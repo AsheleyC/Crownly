@@ -79,6 +79,9 @@ export default function DetalhesLivroScreen({ route, navigation }) {
     const [salvandoStatus, setSalvandoStatus] = useState(false);
     const [salvandoNota, setSalvandoNota] = useState(false);
     const [salvandoResenha, setSalvandoResenha] = useState(false);
+    const [salvandoProgresso, setSalvandoProgresso] = useState(false);
+    const [dialogProgresso, setDialogProgresso] = useState(false);
+    const [paginaNova, setPaginaNova] = useState('');
     const [textoResenha, setTextoResenha] = useState('');
     const [erro, setErro] = useState('');
     const [aba, setAba] = useState('sobre');
@@ -143,7 +146,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
         setErro('');
         setSalvandoNota(true);
 
-        // Exibe a estrela escolhida imediatamente.
         setLivro(atual =>
             atual
                 ? { ...atual, nota }
@@ -158,9 +160,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     headers: {
                         Authorization: `Bearer ${token}`
                     },
-                    body: JSON.stringify({
-                        nota
-                    })
+                    body: JSON.stringify({ nota })
                 }
             );
 
@@ -173,7 +173,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     : atual
             );
         } catch (error) {
-            // Restaura a nota anterior caso o banco rejeite o salvamento.
             setLivro(atual =>
                 atual
                     ? {
@@ -212,17 +211,12 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 headers: {
                     Authorization: `Bearer ${token}`
                 },
-                body: JSON.stringify({
-                    nota: null
-                })
+                body: JSON.stringify({ nota: null })
             });
         } catch (error) {
             setLivro(atual =>
                 atual
-                    ? {
-                        ...atual,
-                        nota: notaAnterior
-                    }
+                    ? { ...atual, nota: notaAnterior }
                     : atual
             );
 
@@ -260,9 +254,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 headers: {
                     Authorization: `Bearer ${token}`
                 },
-                body: JSON.stringify({
-                    resenha
-                })
+                body: JSON.stringify({ resenha })
             });
 
             setLivro(atual =>
@@ -279,6 +271,88 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             );
         } finally {
             setSalvandoResenha(false);
+        }
+    }
+
+    function abrirEdicaoProgresso() {
+        if (!livro) return;
+
+        const total = Number(livro.total_paginas);
+
+        if (!Number.isInteger(total) || total < 1) {
+            setErro(
+                'Este livro precisa ter um total de páginas cadastrado para editar o progresso.'
+            );
+            return;
+        }
+
+        setPaginaNova(String(livro.pagina_atual ?? 0));
+        setDialogProgresso(true);
+    }
+
+    async function salvarProgresso() {
+        if (!livro || salvandoProgresso) return;
+
+        const valor = paginaNova.trim();
+        const pagina = Number(valor);
+        const total = Number(livro.total_paginas);
+
+        if (
+            !/^\d+$/.test(valor) ||
+            !Number.isSafeInteger(pagina)
+        ) {
+            setErro(
+                'Informe uma página válida, usando apenas números inteiros.'
+            );
+            return;
+        }
+
+        if (pagina > total) {
+            setErro(
+                `A página não pode ultrapassar o total de ${total} páginas.`
+            );
+            return;
+        }
+
+        if (pagina === Number(livro.pagina_atual || 0)) {
+            setDialogProgresso(false);
+            return;
+        }
+
+        try {
+            setErro('');
+            setSalvandoProgresso(true);
+
+            const resultado = await api(
+                `/livros/${livroId}/progresso`,
+                {
+                    method: 'PUT',
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        pagina_atual: pagina
+                    })
+                }
+            );
+
+            setLivro(atual =>
+                atual
+                    ? {
+                        ...atual,
+                        pagina_atual: Number(resultado.pagina_atual)
+                    }
+                    : atual
+            );
+
+            setDialogProgresso(false);
+        } catch (error) {
+            setErro(
+                error?.message ||
+                'Não foi possível atualizar o progresso do livro.'
+            );
+        } finally {
+            setSalvandoProgresso(false);
         }
     }
 
@@ -876,16 +950,40 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         />
                     </View>
 
-                    <Text
-                        style={[
-                            styles.progressDescription,
-                            { color: theme.colors.textSecondary }
-                        ]}
-                    >
-                        {livro.status === 'lido'
-                            ? 'Concluído'
-                            : `${livro.pagina_atual || 0} de ${livro.total_paginas || '?'} páginas`}
-                    </Text>
+                    <View style={styles.insightProgressFooter}>
+                        <Text
+                            style={[
+                                styles.progressDescription,
+                                { color: theme.colors.textSecondary }
+                            ]}
+                        >
+                            {livro.status === 'lido'
+                                ? 'Concluído'
+                                : `${livro.pagina_atual || 0} de ${livro.total_paginas || '?'} páginas`}
+                        </Text>
+
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Editar página atual"
+                            onPress={abrirEdicaoProgresso}
+                            style={styles.editProgressButton}
+                        >
+                            <Ionicons
+                                name="pencil-outline"
+                                size={17}
+                                color={theme.colors.primary}
+                            />
+
+                            <Text
+                                style={[
+                                    styles.editProgressText,
+                                    { color: theme.colors.primary }
+                                ]}
+                            >
+                                Editar
+                            </Text>
+                        </Pressable>
+                    </View>
                 </View>
 
                 <View style={styles.statsGrid}>
@@ -1391,14 +1489,30 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 />
                             </View>
 
-                            <Text
-                                style={[
-                                    styles.pageProgress,
-                                    { color: theme.colors.textSecondary }
-                                ]}
-                            >
-                                {livro.pagina_atual || 0} / {livro.total_paginas} páginas · {progresso()}% completo
-                            </Text>
+                            <View style={styles.mainProgressRow}>
+                                <Text
+                                    style={[
+                                        styles.pageProgress,
+                                        { color: theme.colors.textSecondary }
+                                    ]}
+                                >
+                                    {livro.pagina_atual || 0} / {livro.total_paginas} páginas · {progresso()}% completo
+                                </Text>
+
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Editar página atual"
+                                    accessibilityHint="Abre a edição manual do progresso de leitura"
+                                    onPress={abrirEdicaoProgresso}
+                                    style={styles.editProgressButton}
+                                >
+                                    <Ionicons
+                                        name="pencil-outline"
+                                        size={17}
+                                        color={theme.colors.primary}
+                                    />
+                                </Pressable>
+                            </View>
                         </>
                     )}
                 </View>
@@ -1522,9 +1636,84 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
             <Portal>
                 <Dialog
+                    visible={dialogProgresso}
+                    onDismiss={() => {
+                        if (!salvandoProgresso) {
+                            setDialogProgresso(false);
+                        }
+                    }}
+                    style={{ backgroundColor: theme.colors.surface }}
+                >
+                    <Dialog.Title style={{ color: theme.colors.text }}>
+                        Editar progresso
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <Text
+                            style={[
+                                styles.editProgressHint,
+                                { color: theme.colors.textSecondary }
+                            ]}
+                        >
+                            Em qual página você está? Este ajuste não altera
+                            o tempo de leitura, o histórico de sessões ou
+                            o status do livro.
+                        </Text>
+
+                        <TextInput
+                            value={paginaNova}
+                            onChangeText={setPaginaNova}
+                            placeholder="Página atual"
+                            placeholderTextColor={theme.colors.textSecondary}
+                            keyboardType="number-pad"
+                            maxLength={9}
+                            selectTextOnFocus
+                            editable={!salvandoProgresso}
+                            style={[
+                                styles.editProgressInput,
+                                {
+                                    color: theme.colors.text,
+                                    backgroundColor: theme.colors.background,
+                                    borderColor: theme.colors.outline
+                                }
+                            ]}
+                        />
+
+                        <Text
+                            style={[
+                                styles.editProgressLimit,
+                                { color: theme.colors.textSecondary }
+                            ]}
+                        >
+                            Página máxima: {livro.total_paginas}
+                        </Text>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        <Button
+                            onPress={() => setDialogProgresso(false)}
+                            disabled={salvandoProgresso}
+                            textColor={theme.colors.textSecondary}
+                        >
+                            Cancelar
+                        </Button>
+
+                        <Button
+                            onPress={salvarProgresso}
+                            loading={salvandoProgresso}
+                            disabled={salvandoProgresso}
+                        >
+                            Salvar
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+
+                <Dialog
                     visible={dialogStatus}
                     onDismiss={() => {
-                        if (!salvandoStatus) setDialogStatus(false);
+                        if (!salvandoStatus) {
+                            setDialogStatus(false);
+                        }
                     }}
                     style={{ backgroundColor: theme.colors.surface }}
                 >
@@ -1606,7 +1795,9 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 <Dialog
                     visible={dialogAparencia}
                     onDismiss={() => {
-                        if (!salvandoImagem) setDialogAparencia(false);
+                        if (!salvandoImagem) {
+                            setDialogAparencia(false);
+                        }
                     }}
                     style={{ backgroundColor: theme.colors.surface }}
                 >
@@ -1680,7 +1871,9 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 {!!livro.capa_personalizada_url && (
                                     <Button
                                         disabled={salvandoImagem}
-                                        onPress={() => restaurarAparencia('capa')}
+                                        onPress={() =>
+                                            restaurarAparencia('capa')
+                                        }
                                     >
                                         Usar capa original
                                     </Button>
@@ -1750,7 +1943,9 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 {!!livro.lombada_personalizada_url && (
                                     <Button
                                         disabled={salvandoImagem}
-                                        onPress={() => restaurarAparencia('lombada')}
+                                        onPress={() =>
+                                            restaurarAparencia('lombada')
+                                        }
                                     >
                                         Usar lombada original
                                     </Button>
@@ -1764,7 +1959,9 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     />
 
                                     <Text
-                                        style={{ color: theme.colors.textSecondary }}
+                                        style={{
+                                            color: theme.colors.textSecondary
+                                        }}
                                     >
                                         Salvando imagem...
                                     </Text>
@@ -1996,9 +2193,43 @@ const styles = StyleSheet.create({
         borderRadius: 7
     },
     pageProgress: {
-        marginTop: 11,
         fontSize: 14,
         fontWeight: '600'
+    },
+    mainProgressRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        marginTop: 11
+    },
+    editProgressButton: {
+        minWidth: 36,
+        minHeight: 36,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5
+    },
+    editProgressText: {
+        fontSize: 13,
+        fontWeight: '700'
+    },
+    editProgressHint: {
+        fontSize: 13,
+        lineHeight: 20,
+        marginBottom: 14
+    },
+    editProgressInput: {
+        minHeight: 50,
+        borderWidth: 1,
+        borderRadius: 13,
+        paddingHorizontal: 14,
+        fontSize: 16
+    },
+    editProgressLimit: {
+        marginTop: 9,
+        fontSize: 12
     },
     tabs: {
         flexDirection: 'row',
@@ -2089,7 +2320,14 @@ const styles = StyleSheet.create({
         height: '100%'
     },
     progressDescription: {
-        marginTop: 18
+        flex: 1,
+        marginTop: 0
+    },
+    insightProgressFooter: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 10,
+        justifyContent: 'space-between'
     },
     statsGrid: {
         flexDirection: 'row',

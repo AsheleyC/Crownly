@@ -14,6 +14,7 @@ const {
     removerDaBiblioteca,
     salvarResenha
 } = require('../controllers/detalhesLivroController');
+const { atualizarProgresso } = require('../controllers/progressoLivroController');
 
 const router = express.Router();
 
@@ -24,6 +25,7 @@ router.get('/:id/detalhes', authMiddleware, buscarDetalhes);
 router.put('/:id/aparencia', authMiddleware, salvarAparencia);
 router.delete('/:id/aparencia/:tipo', authMiddleware, restaurarAparencia);
 router.put('/:id/resenha', authMiddleware, salvarResenha);
+router.put('/:id/progresso', authMiddleware, atualizarProgresso);
 router.post('/:id/sincronizar', authMiddleware, sincronizarLivro);
 router.delete('/:id/biblioteca', authMiddleware, removerDaBiblioteca);
 router.post('/', authMiddleware, adicionar);
