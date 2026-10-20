@@ -812,6 +812,33 @@ export default function AdicionarLivroScreen({
         })
     ).current;
 
+    function renderAvisoSobreModal() {
+        return (
+            <View style={styles.avisoModalOverlay}>
+                <View style={[
+                    styles.avisoModalCard,
+                    { backgroundColor: theme.colors.surface }
+                ]}>
+                    <Text
+                        variant="titleLarge"
+                        style={{ color: theme.colors.text, fontWeight: '700' }}
+                    >
+                        Não foi possível concluir
+                    </Text>
+                    <Text style={[
+                        styles.avisoModalMensagem,
+                        { color: theme.colors.textSecondary }
+                    ]}>
+                        {erro}
+                    </Text>
+                    <Button mode="contained" onPress={() => setErro('')}>
+                        OK
+                    </Button>
+                </View>
+            </View>
+        );
+    }
+
     function abrirDialogo(
         titulo,
         mensagem,
@@ -2949,9 +2976,7 @@ export default function AdicionarLivroScreen({
                         transparent
                         visible
                         animationType="fade"
-                        onRequestClose={
-                            fecharEscolhaPrateleira
-                        }
+                        onRequestClose={erro ? () => setErro('') : fecharEscolhaPrateleira}
                     >
                         <View
                             style={
@@ -2991,6 +3016,7 @@ export default function AdicionarLivroScreen({
                                     {renderSeletorPrateleira()}
                                 </ScrollView>
                             </KeyboardAvoidingView>
+                            {Boolean(erro) && renderAvisoSobreModal()}
                         </View>
                     </Modal>
                 )}
@@ -2999,9 +3025,7 @@ export default function AdicionarLivroScreen({
                 transparent
                 visible={modalLivro}
                 animationType="fade"
-                onRequestClose={
-                    fecharModalLivroComAnimacao
-                }
+                onRequestClose={erro ? () => setErro('') : fecharModalLivroComAnimacao}
             >
                 <View style={styles.modalRoot}>
                     <Pressable
@@ -3273,12 +3297,13 @@ export default function AdicionarLivroScreen({
                             )}
                         </Animated.View>
                     </KeyboardAvoidingView>
+                    {Boolean(erro) && renderAvisoSobreModal()}
                 </View>
             </Modal>
 
             <Portal>
                 <Dialog
-                    visible={Boolean(erro)}
+                    visible={Boolean(erro) && !modalLivro && !(escolhendoPrateleira && origemEscolha === 'manual')}
                     onDismiss={() =>
                         setErro('')
                     }
@@ -3698,6 +3723,27 @@ const styles = StyleSheet.create({
         marginTop: 7
     },
 
+    avisoModalOverlay: {
+        ...StyleSheet.absoluteFillObject,
+        zIndex: 999,
+        elevation: 999,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 28,
+        backgroundColor: 'rgba(0,0,0,0.6)'
+    },
+    avisoModalCard: {
+        width: '100%',
+        maxWidth: 360,
+        borderRadius: 24,
+        padding: 24,
+        gap: 18,
+        elevation: 12
+    },
+    avisoModalMensagem: {
+        fontSize: 14,
+        lineHeight: 21
+    },
     modalRoot: {
         flex: 1,
         justifyContent: 'flex-end'

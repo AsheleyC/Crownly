@@ -1,352 +1,247 @@
 CROWNLY — PENDÊNCIAS OFICIAIS ATUALIZADAS
-Atualização: 17/10/2026
-Base: lista oficial de 16/10/2026 + alterações e testes confirmados pela usuária em 17/10/2026.
-LEGENDA
-- [CONCLUÍDO] — Implementado.
-- [TESTAR] — Implementado, aguardando validação.
-- [PARCIAL] — Implementado em parte.
-- [PENDENTE] — Ainda precisa ser desenvolvido.
-- [FORA DO ESCOPO] — Funcionalidade retirada do planejamento atual por decisão da usuária.
-1. BIBLIOTECA E PRATELEIRAS
-STATUS: CONCLUÍDO, COM AJUSTES A VALIDAR
-- [CONCLUÍDO] Tela "Todos os meus livros".
-- [CONCLUÍDO] Livros podem permanecer na biblioteca sem prateleira.
-- [CONCLUÍDO] Adicionar livros existentes a uma prateleira.
-- [CONCLUÍDO] Remover livros de uma prateleira sem excluí-los da biblioteca.
-- [CONCLUÍDO] Mover livros entre prateleiras pelo menu e por arrastar e soltar.
-- [CONCLUÍDO] Transferir pilhas completas entre prateleiras pela alça “Pilha”.
-- [CONCLUÍDO] Arraste com pré-visualização flutuante acima dos componentes e realce da prateleira de destino.
-- [CONCLUÍDO] Criar, renomear, reordenar e excluir prateleiras.
-- [CONCLUÍDO] Excluir prateleiras preservando os livros da biblioteca.
-- [CONCLUÍDO] Remover livros da biblioteca com confirmação.
-- [CONCLUÍDO] Seleção múltipla para remoção de livros.
-- [CONCLUÍDO] Filtros por status em "Todos os meus livros".
-- [CONCLUÍDO] Ajustes de alinhamento e padronização dos cards.
-- [CONCLUÍDO] Botão (+) abre a seleção de livros já salvos.
-- [CONCLUÍDO] Opção para acessar o catálogo.
-- [CONCLUÍDO] Capas e lombadas personalizadas nas prateleiras.
-- [TESTAR] Confirmar alinhamento com um, dois ou vários livros.
-- [TESTAR] Conferir os filtros de todos os status.
-- [TESTAR] Confirmar atualização automática após adicionar ou remover livros.
-- [TESTAR] Confirmar persistência das transferências entre prateleiras após fechar e reabrir o aplicativo.
-- [TESTAR] Verificar transferência com prateleira vazia e preservação de capa, lombada e posição.
-2. ORGANIZAÇÃO DAS PRATELEIRAS
-STATUS: FUNCIONALIDADES PRINCIPAIS CONCLUÍDAS, COM MELHORIAS AVANÇADAS PENDENTES
-- [CONCLUÍDO] Capas restauradas ao tamanho original de 93 × 140.
-- [CONCLUÍDO] Lombadas restauradas ao tamanho original.
-- [CONCLUÍDO] Espaçamento adicional entre o último livro e o botão (+).
-- [CONCLUÍDO] Visualizações: capa, lombada e deitado.
-- [CONCLUÍDO] Agrupamento visual de até quatro livros deitados.
-- [CONCLUÍDO] Arrastar e soltar livros individuais (capas, lombadas e deitados).
-- [CONCLUÍDO] Arrastar uma pilha inteira como uma unidade pela alça “Pilha”.
-- [CONCLUÍDO] Retirar apenas um livro de uma pilha arrastando-o individualmente.
-- [CONCLUÍDO] Manter pilhas deitadas separadas lado a lado.
-- [CONCLUÍDO] Unir livros e pilhas ao soltar no centro de outra pilha, respeitando quatro livros.
-- [CONCLUÍDO] Separar ou juntar pilhas pelo menu do livro.
-- [CONCLUÍDO] Mover livros individuais e pilhas completas entre prateleiras.
-- [CONCLUÍDO] Pré-visualização flutuante do item durante o arraste, acima dos outros componentes.
-- [CONCLUÍDO] Rota de backend para salvar a ordem dos livros.
-- [CONCLUÍDO] Utilização da coluna estante_livros.ordem.
-- [CONCLUÍDO] Campo estante_livros.inicio_pilha para diferenciar pilhas lado a lado.
-- [CONCLUÍDO] Salvamento da ordem e da separação das pilhas no backend.
-- [CONCLUÍDO] Card "Opções do Livro" com gesto de fechamento para baixo.
-- [CONCLUÍDO] Funcionamento básico do arraste individual e da alça de pilha validado no emulador pela usuária.
-- [CONCLUÍDO] Transferência entre prateleiras e pré-visualização por cima dos componentes confirmadas pela usuária.
-- [CONCLUÍDO] Card de opções com gesto de fechamento para baixo, validado anteriormente.
-- [TESTAR] Confirmar persistência da ordem, das separações e das transferências após reiniciar o aplicativo.
-- [TESTAR] Revalidar todas as combinações de capa, lombada, livro deitado e pilha completa.
-- [TESTAR] Conferir o limite de quatro livros ao juntar pilhas e as mensagens de erro.
-- [TESTAR] Verificar transferência para prateleira vazia e retorno à anterior.
-- [TESTAR] Confirmar ausência de sobreposições ou travamentos em cenários extremos.
-- [PENDENTE] Posicionamento realmente livre em qualquer espaço da prateleira (diferente da organização por ordem atual).
-- [PENDENTE] Melhorar a movimentação entre livros distantes, incluindo rolagem horizontal automática durante o arraste.
-- [PENDENTE] Persistir coordenadas de posições livres, apenas se o posicionamento totalmente livre for escolhido.
-  OBSERVAÇÃO: posicionar grupos antes/depois ou sobre outros não equivale a coordenadas livres arbitrárias; essa melhoria permanece opcional e pendente.
-  DECISÃO VISUAL:
-  Manter o tamanho antigo dos livros.
-  Não implementar seis capas por fileira.
-  Preservar a função de arrastar e soltar.
-3. CAPAS E LOMBADAS PERSONALIZADAS
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Capa personalizada por usuário.
-- [CONCLUÍDO] Capa global quando não existe original.
-- [CONCLUÍDO] Lombada personalizada.
-- [CONCLUÍDO] Lombada global quando não existe original.
-- [CONCLUÍDO] Restaurar capa original.
-- [CONCLUÍDO] Restaurar lombada original.
-- [CONCLUÍDO] Exibir lombada real nas visualizações correspondentes.
-- [CONCLUÍDO] Aplicar personalizações nas telas necessárias.
-4. CATÁLOGO
-STATUS: FUNCIONANDO, COM VALIDAÇÃO FINAL
-- [CONCLUÍDO] Pesquisa por título e autor.
-- [CONCLUÍDO] Pesquisa em português e outros idiomas.
-- [CONCLUÍDO] Priorização de edições brasileiras.
-- [CONCLUÍDO] Categorias literárias.
-- [CONCLUÍDO] Recomendações conforme preferências.
-- [CONCLUÍDO] Redução de duplicidades.
-- [CONCLUÍDO] Cache de resultados.
-- [CONCLUÍDO] Carregamento progressivo.
-- [CONCLUÍDO] Botão "Carregar mais livros".
-- [CONCLUÍDO] Card de informações deslizante.
-- [CONCLUÍDO] Separação dos botões de adição.
-- [TESTAR] Precisão das capas e dos autores.
-- [TESTAR] Identificação de edições diferentes.
-- [TESTAR] Pesquisas por livros menos conhecidos.
-- [TESTAR] Paginação e carregamento de novas páginas.
-- [TESTAR] Cancelamento ou descarte de pesquisas antigas.
-- [TESTAR] Desempenho em pesquisas sucessivas.
-- [TESTAR] Confirmar ausência dos avisos de ícones inválidos.
-5. SCANNER ISBN
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Câmera funcionando no Expo Go.
-- [CONCLUÍDO] Reconhecimento EAN-13.
-- [CONCLUÍDO] Identificação do ISBN.
-- [CONCLUÍDO] Pesquisa da edição correspondente.
-- [CONCLUÍDO] Abertura do card do livro.
-- [CONCLUÍDO] Adição mediante confirmação.
-  IMPORTANTE:
-  Preservar a versão funcional de ScannerIsbnCamera.js.
-  Não recuperar a alteração visual descartada.
-6. FLUXO DE ADICIONAR LIVROS
-STATUS: IMPLEMENTADO, COM TESTES FINAIS
-- [CONCLUÍDO] Adicionar livros pelo catálogo.
-- [CONCLUÍDO] Adicionar pelo ISBN.
-- [CONCLUÍDO] Cadastro manual.
-- [CONCLUÍDO] Verificação de livros existentes.
-- [CONCLUÍDO] Botão "Adicionar em Meus Livros".
-- [CONCLUÍDO] Adicionar somente à biblioteca, sem prateleira.
-- [CONCLUÍDO] Botão "Adicionar na Prateleira".
-- [CONCLUÍDO] Seleção de prateleira existente.
-- [CONCLUÍDO] Criar nova prateleira durante a adição.
-- [CONCLUÍDO] Adicionar o livro à biblioteca antes de associá-lo à prateleira.
-- [CONCLUÍDO] Verificação para evitar duplicidades.
-- [CONCLUÍDO] Reutilização de livros já salvos.
-- [TESTAR] Preservação do livro selecionado durante todo o processo.
-- [TESTAR] Adição de livros já existentes.
-- [TESTAR] Cadastro manual diretamente em uma prateleira.
-- [TESTAR] Mensagens de confirmação e tratamento de erros.
-7. DETALHES DO LIVRO
-STATUS: ALTERAÇÃO DE STATUS CONCLUÍDA; OUTRAS EDIÇÕES EM REVISÃO
-- [CONCLUÍDO] Adicionado seletor de status abaixo do título e do autor.
-- [CONCLUÍDO] Opções Quero ler, Lendo, Lido, Pausado e Abandonado no seletor.
-- [CONCLUÍDO] Alteração do status de leitura validada pela usuária em 17/10/2026.
-- [CONCLUÍDO] Botão Começar leitura integrado à alteração para Lendo antes de abrir a tela Ler.
-- [CONCLUÍDO] Visualização de informações, avaliação, progresso e estatísticas já disponíveis.
-- [TESTAR] Persistência de todos os status após reiniciar o aplicativo.
-- [TESTAR] Sincronização do status com a biblioteca e outras telas em todos os casos.
-- [PENDENTE] Completar e revisar informações bibliográficas.
-- [PENDENTE] Permitir revisar e editar as informações pessoais do livro.
-- [PENDENTE] Tornar a avaliação por estrelas interativa e salvar a nota no banco (atualmente é apenas exibida).
-- [PENDENTE] Revisar edição manual da página atual e do progresso de leitura.
-- [PENDENTE] Melhorar detalhes da aparência.
-- [TESTAR] Aplicação de capas e lombadas personalizadas em diferentes telas.
-- [PARCIAL] Integração básica com a tela Ler concluída; revisar situações de sessão ativa, pausa e conclusão.
-- [PENDENTE] Revisar integração entre alterações manuais, sessões e insights.
-8. SESSÃO DE LEITURA ESTILO ZIGGUR
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Tela própria de leitura.
-- [CONCLUÍDO] Capa do livro selecionado.
-- [CONCLUÍDO] Cronômetro.
-- [CONCLUÍDO] Pausar e continuar.
-- [CONCLUÍDO] Finalizar sessão.
-- [CONCLUÍDO] Registrar página final.
-- [CONCLUÍDO] Calcular páginas lidas.
-- [CONCLUÍDO] Salvar duração.
-- [CONCLUÍDO] Atualizar progresso.
-- [CONCLUÍDO] Atualizar calendário, sequência e insights.
-9. META DIÁRIA PERSONALIZADA
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Meta personalizada de minutos.
-- [CONCLUÍDO] Meta personalizada de páginas.
-- [CONCLUÍDO] Progresso conforme a meta do usuário.
-10. TELA LER
-STATUS: CONCLUÍDO — AJUSTES CONFIRMADOS EM 17/10/2026
-- [CONCLUÍDO] Meta diária.
-- [CONCLUÍDO] Progresso.
-- [CONCLUÍDO] Livros atuais.
-- [CONCLUÍDO] Acesso à sessão de leitura.
-- [CONCLUÍDO] Interface inspirada no Ziggur.
-- [CONCLUÍDO] Estado vazio quando não houver livros com status Lendo.
-- [CONCLUÍDO] Evitar repetição de alertas de carregamento.
-- [CONCLUÍDO] Botão Escolher na biblioteca no estado vazio.
-- [CONCLUÍDO] Toque simples na capa seleciona o livro para leitura.
-- [CONCLUÍDO] Segurar a capa abre DetalhesLivro do livro correto, validado pela usuária.
-- [CONCLUÍDO] Acesso aos detalhes pelo título do livro selecionado.
-- [TESTAR] Regressão da rolagem horizontal e pressão longa durante sessão ativa; não bloqueia a conclusão funcional da etapa.
-11. INSIGHTS
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Estatísticas semanais, mensais e anuais.
-- [CONCLUÍDO] Tempo de leitura.
-- [CONCLUÍDO] Páginas lidas.
-- [CONCLUÍDO] Ritmo de leitura.
-- [CONCLUÍDO] Sessões realizadas.
-- [CONCLUÍDO] Livros concluídos.
-12. CALENDÁRIO E STREAK
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Dias com leitura.
-- [CONCLUÍDO] Sequência de dias.
-- [CONCLUÍDO] Tempo de leitura por dia.
-- [CONCLUÍDO] Páginas lidas por dia.
-13. CONQUISTAS E TOKENS
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Conquistas com critérios próprios.
-- [CONCLUÍDO] Desbloqueio automático.
-- [CONCLUÍDO] Recompensas em tokens.
-- [CONCLUÍDO] Saldo de tokens no perfil.
-14. MEU CADERNO DE LEITURA
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Trechos.
-- [CONCLUÍDO] Observações.
-- [CONCLUÍDO] Notas por livro.
-- [CONCLUÍDO] Organização por livro.
-- [CONCLUÍDO] Página opcional.
-- [CONCLUÍDO] Criar, editar e excluir registros.
-15. TECLADO E FORMULÁRIOS
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Login.
-- [CONCLUÍDO] Cadastro.
-- [CONCLUÍDO] Ajustes para o teclado não cobrir campos.
-16. HOME
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Dashboard.
-- [CONCLUÍDO] Meta diária.
-- [CONCLUÍDO] Streak.
-- [CONCLUÍDO] Páginas.
-- [CONCLUÍDO] Livro atual.
-- [CONCLUÍDO] Insights rápidos.
-17. WIDGETS DO CELULAR
-STATUS: AGUARDANDO TESTES
+Data da atualização: 20/10/2026
+Base: lista oficial de 17/10/2026 e confirmações posteriores da usuária, incluindo testes em 17, 19 e 20/10/2026.
+Objetivo: concluir um primeiro lançamento funcional sem adicionar escopo desnecessário.
+Legenda
+- [VALIDADO] — implementado e confirmado pela usuária.
+- [CONCLUÍDO] — funcionalidade implementada; pode exigir apenas regressão geral.
+- [TESTAR] — implementado ou ajustado, mas ainda sem confirmação específica do teste.
+- [PARCIAL] — parte da funcionalidade concluída; há entregas essenciais pendentes.
+- [PENDENTE] — precisa ser implementado, revisado ou configurado.
+- [OPCIONAL] — melhoria que pode ser adiada para uma versão futura.
+- [FORA DO ESCOPO] — não desenvolver nesta fase.
+A. FUNCIONALIDADES DO APLICATIVO
+1. Biblioteca e prateleiras
+Situação: CONCLUÍDO — regressão final pendente.
+
+Entregue:
+- [CONCLUÍDO] Tela “Todos os meus livros”; filtros por status (Lendo, Quero ler, Lido, Pausado e Abandonado).
+- [CONCLUÍDO] Livro pode permanecer na biblioteca sem pertencer a uma prateleira.
+- [CONCLUÍDO] Adicionar livros já salvos por meio do botão (+), ou abrir o catálogo.
+- [CONCLUÍDO] Criar, renomear, reordenar e excluir prateleiras sem excluir os livros.
+- [CONCLUÍDO] Adicionar, retirar e mover livros entre prateleiras.
+- [CONCLUÍDO] Remoção individual ou múltipla de livros da biblioteca, com confirmação.
+- [CONCLUÍDO] Alinhamento e dimensões padronizadas dos cards.
+- [CONCLUÍDO] Capas e lombadas personalizadas na biblioteca e nas prateleiras.
+- [VALIDADO] Arrastar livros e pilhas entre prateleiras, com visualização flutuante, em testes anteriores.
+Ainda testar:
+- [TESTAR] Alinhamento com um, dois e muitos livros; filtros por todos os status.
+- [TESTAR] Atualização após adição, remoção, edição de status e reabertura do aplicativo.
+- [TESTAR] Persistência das transferências e transferência para prateleira vazia.
+- [TESTAR] Preservação de ordem, visualização, capa e lombada nos movimentos.
+2. Organização das prateleiras
+Situação: PRINCIPAL CONCLUÍDO — melhorias avançadas opcionais.
+
+Entregue:
+- [VALIDADO — 20/10] Novo tamanho das capas: 80 × 120, reduzido de 93 × 140.
+- [CONCLUÍDO] Lombadas e livros deitados reduzidos proporcionalmente; espaçamento entre livros e botão (+).
+- [CONCLUÍDO] Modos de visualização: capa, lombada e deitado.
+- [CONCLUÍDO] Pilhas automáticas de até quatro livros deitados; pilhas lado a lado.
+- [VALIDADO] Arraste de livro individual, arraste da pilha inteira pela alça “Pilha”, e transferências entre prateleiras.
+- [CONCLUÍDO] Retirar livro individual de pilha; juntar e separar pilhas, respeitando quatro livros.
+- [CONCLUÍDO] Salvar estante_livros.ordem e estante_livros.inicio_pilha no backend.
+- [VALIDADO] Pré-visualização flutuante no arraste e card de opções fechado por gesto para baixo.
+Ainda testar:
+- [TESTAR] Persistência da ordem, separações e transferências após reiniciar o aplicativo.
+- [TESTAR] Combinações de capa/lombada/deitado/pilha e limite de quatro livros.
+- [TESTAR] Prateleira vazia, movimentações rápidas, muitos livros e falhas de rede.
+- [TESTAR] Arrastar e soltar após a redução de dimensões de 20/10.
+Melhorias que podem esperar:
+- [OPCIONAL] Rolagem horizontal automática durante arrastes longos.
+- [OPCIONAL] Posicionamento livre em coordenadas XY e persistência dessas coordenadas; decidir antes se isso ainda é desejado.
+- Decisão preservada: não implementar seis capas por fileira; preservar o arrastar e soltar.
+3. Capas e lombadas personalizadas
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Capa e lombada por usuário.
+- [CONCLUÍDO] Imagem global quando não houver original.
+- [CONCLUÍDO] Restaurar capa ou lombada original.
+- [CONCLUÍDO] Exibir lombadas reais e personalizações nas telas relevantes.
+- [TESTAR] Regressão visual das imagens em detalhes, biblioteca, prateleiras e leitura.
+4. Catálogo
+Situação: FUNCIONAL — validação final em andamento.
+
+Entregue:
+- [CONCLUÍDO] Pesquisa por título e autor, em português e outros idiomas.
+- [CONCLUÍDO] Preferência por edições brasileiras e capas disponíveis.
+- [CONCLUÍDO] Categorias literárias e recomendações conforme preferências.
+- [CONCLUÍDO] Redução de duplicados, cache e carregamento progressivo.
+- [CONCLUÍDO] Botão “Carregar mais livros” e card de informações deslizante.
+- [CONCLUÍDO] Fluxos separados: “Adicionar em Meus Livros” e “Adicionar na Prateleira”.
+- [VALIDADO — 20/10] Correção do erro MySQL ER_DATA_TOO_LONG: coluna livros.genero alterada de VARCHAR(100) para TEXT; adição de livro confirmada.
+- [IMPLEMENTADO — TESTAR] Ajuste de camada do aviso “Não foi possível adicionar livro” para ficar acima do card aberto. Ainda não houve confirmação específica do alerta.
+Ainda testar:
+- [TESTAR] Reproduzir uma falha ao adicionar e confirmar que o aviso fica por cima e o botão OK funciona.
+- [TESTAR] Capas, autores e edições diferentes; livros pouco conhecidos.
+- [TESTAR] Paginação, cancelamento de buscas antigas e desempenho de pesquisas sucessivas.
+- [TESTAR] Ausência de alertas de ícones inválidos e tratamento de erros da API.
+5. Scanner ISBN
+Situação: CONCLUÍDO.
+- [VALIDADO] Câmera no Expo Go; leitura EAN-13/ISBN.
+- [CONCLUÍDO] Buscar edição, abrir card e adicionar mediante confirmação.
+- Preservar ScannerIsbnCamera.js na versão funcional; não retomar alteração visual descartada.
+6. Fluxo de adicionar livros
+Situação: CONCLUÍDO — testes finais pendentes.
+- [CONCLUÍDO] Adicionar via catálogo, scanner ISBN e cadastro manual.
+- [CONCLUÍDO] Verificar existência e prevenir duplicidades.
+- [CONCLUÍDO] Salvar na biblioteca antes de associar a uma prateleira.
+- [CONCLUÍDO] Escolher ou criar prateleira durante a adição; opção de não escolher prateleira.
+- [CONCLUÍDO] Reutilizar livros já salvos.
+- [TESTAR] Preservação da seleção, livros duplicados, cadastro manual diretamente em prateleira e mensagens de erro.
+7. Detalhes do Livro
+Situação: PARCIAL — PRÓXIMA IMPLEMENTAÇÃO PRIORITÁRIA.
+
+Já concluído:
+- [VALIDADO — 17/10] Seletor de status: Quero ler, Lendo, Lido, Pausado e Abandonado.
+- [CONCLUÍDO] Botão Começar leitura/Continuar leitura integrado à tela Ler.
+- [VALIDADO — 17/10] Avaliação interativa de 0,5 a 5 estrelas, em passos de 0,5, persistida no backend.
+- [VALIDADO] Opinião pessoal/resenha editável e persistida no banco.
+- [VALIDADO — 19/10] Edição manual da página atual em DetalhesLivroScreen, refletida em Detalhes e Insights por PUT /livros/:id/progresso.
+- [CONCLUÍDO] Preservação do histórico de sessões, tempo de leitura e status na edição manual.
+- [CONCLUÍDO] Capas e lombadas personalizadas e restauração das imagens originais.
+- [CONCLUÍDO] Visualização de sinopse, editora, ano, ISBN, avaliação, progresso e estatísticas.
+Falta implementar:
+- [PENDENTE — PRÓXIMO] Editar informações bibliográficas/pessoais: título, autor, páginas, capítulos, gênero, sinopse, editora, ano, idioma e ISBN.
+- [PENDENTE] Salvar personalizações por usuário em biblioteca, mantendo o catálogo global em livros intacto.
+- [PENDENTE] Garantir que dados personalizados (principalmente total de páginas) sejam respeitados em Detalhes, Biblioteca, Leitura e Insights, sem alterar sessões históricas.
+- [PENDENTE] Possibilitar restaurar os dados originais do catálogo.
+Testes finais:
+- [TESTAR] Persistência/sincronização de status em todas as telas.
+- [TESTAR] Bloqueio de progresso manual com sessão aberta e validação de limites de página.
+- [TESTAR] Mudança de total de páginas quando página atual já é maior; consistência de progresso, sessões e insights.
+- [TESTAR] Regressão das estrelas, resenha, capas e lombadas após editar os dados do livro.
+8. Sessão de leitura estilo Ziggur
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Tela de sessão com capa, cronômetro, pausa, continuação e finalização.
+- [CONCLUÍDO] Registro da página final, páginas lidas e duração.
+- [CONCLUÍDO] Atualização de progresso, calendário, streak e insights.
+- [TESTAR] Regressão de sessão ativa/pausada, retorno ao aplicativo e encerramento.
+9. Metas diária e semanal
+Situação: CONCLUÍDO E VALIDADO.
+- [CONCLUÍDO] Meta diária personalizada de minutos e páginas; progresso por meta.
+- [VALIDADO — 17/10] Carrossel horizontal na tela Ler, alternando entre meta diária e semanal.
+- [VALIDADO — 17/10] Meta semanal calculada como 8 × meta diária, sem configuração independente (ex.: 30 min/dia → 240 min/semana).
+- [CONCLUÍDO] Progresso semanal a partir do tempo de leitura registrado.
+10. Tela Ler
+Situação: CONCLUÍDO E AJUSTE VISUAL VALIDADO.
+- [CONCLUÍDO] Meta diária/semanal, progresso, livros atuais e acesso à sessão.
+- [CONCLUÍDO] Estado vazio sem alertas repetitivos e opção “Escolher na biblioteca”.
+- [VALIDADO — 17/10] Toque para selecionar livro e pressionar por alguns instantes para abrir Detalhes.
+- [VALIDADO — 20/10] Capas na fileira de leitura reduzidas de 102 × 155 para 87 × 132.
+- [TESTAR] Regressão da rolagem horizontal, toque e toque prolongado durante sessão ativa; preservação do carrossel após redução.
+11. Insights
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Estatísticas semanais, mensais e anuais; tempo, páginas, ritmo, sessões e livros concluídos.
+- [TESTAR] Consistência após alteração de status, progresso e futuros dados personalizados.
+12. Calendário e streak
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Dias com leitura, sequência diária, tempo e páginas por dia.
+- [TESTAR] Virada de dia/semana, dias sem leitura e atualização após sessão finalizada.
+13. Conquistas e tokens
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Critérios, desbloqueio automático, recompensa e saldo de tokens no perfil.
+- [TESTAR] Regressão de conquistas e saldo após ações reais no app.
+14. Meu caderno de leitura
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Trechos, observações e notas por livro, com página opcional.
+- [CONCLUÍDO] Criar, editar, excluir e organizar registros por livro.
+- [TESTAR] Persistência após reiniciar e edição/exclusão de entradas.
+15. Teclado e formulários
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Login, cadastro e ajustes para teclado não cobrir campos.
+- [TESTAR] Comportamento em telas pequenas e validações de formulário.
+16. Home
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Dashboard, metas, streak, páginas, livro atual e insights rápidos.
+- [TESTAR] Atualização dos dados ao voltar de leitura ou edição.
+17. Widgets do celular
+Situação: IMPLEMENTADO — AGUARDANDO TESTES EM DISPOSITIVO/BUILD COMPATÍVEL.
 - [TESTAR] Widget de sequência de leitura.
 - [TESTAR] Widget do livro atual.
 - [TESTAR] Widget da meta diária.
 - [TESTAR] Widget de progresso.
-18. CONFIGURAÇÕES
-STATUS: CONCLUÍDO
-- [CONCLUÍDO] Conta.
-- [CONCLUÍDO] Tema.
-- [CONCLUÍDO] Preferências literárias.
-19. IDENTIDADE VISUAL
-STATUS: PENDENTE PARA O FINAL
-- [PENDENTE] Substituir o símbolo atual da coroa.
-- [PENDENTE] Desenvolver logo definitivo.
-- [PENDENTE] Refinar identidade visual.
-- [PENDENTE] Revisar ícones.
-- [PENDENTE] Padronizar detalhes da interface.
-- [PENDENTE] Manter aparência clara, minimalista e elegante.
-20. BACKEND E BANCO DE DADOS
-STATUS: FUNCIONANDO, COM REVISÃO PENDENTE
-- [CONCLUÍDO] Estrutura de biblioteca e prateleiras.
-- [CONCLUÍDO] Coluna para ordem dos livros.
-- [CONCLUÍDO] Endpoint de reordenação dos livros.
-- [CONCLUÍDO] Salvamento transacional da sequência dos livros.
-- [CONCLUÍDO] Campo inicio_pilha e persistência de pilhas independentes.
-- [CONCLUÍDO] Rota de transferência transacional de livros e pilhas entre prateleiras, confirmada funcionalmente pela usuária.
-- [PENDENTE] Revisar integridade dos relacionamentos.
-- [PENDENTE] Revisar operações simultâneas e a segurança das demais formas de adicionar/mover livros, além da nova rota transacional.
-- [PENDENTE] Consolidar personalizações por usuário.
-- [PENDENTE] Otimizar consultas.
-- [PENDENTE] Revisar consistência entre biblioteca e prateleiras.
-- [PENDENTE] Desenvolver estrutura de posicionamento livre, caso necessária.
-- [PENDENTE] Preparar migração das imagens.
-21. HOSPEDAGEM
-STATUS: PENDENTE
-- [PENDENTE] Planejar migração para Supabase/PostgreSQL.
-- [PENDENTE] Migrar imagens para Supabase Storage.
-- [PENDENTE] Hospedar backend.
-- [PENDENTE] Configurar ambiente de produção.
-- [PENDENTE] Testar conexões, autenticação e permissões.
-22. FINALIZAÇÃO
-STATUS: PENDENTE
-- [PENDENTE] Revisão de segurança.
-- [PENDENTE] Otimização de desempenho.
-- [PENDENTE] Build Android.
-- [PENDENTE] Testes completos.
-- [PENDENTE] Revisão geral dos fluxos.
-- [PENDENTE] Preparação para distribuição.
-23. NAVEGAÇÃO POR GESTOS
-STATUS: PENDENTE
-- [PENDENTE] Trocar de abas deslizando horizontalmente.
-- [PENDENTE] Deslizar para a esquerda para avançar.
-- [PENDENTE] Deslizar para a direita para voltar.
-- [PENDENTE] Manter a barra inferior.
-- [PENDENTE] Preservar o estado das telas.
-- [PENDENTE] Evitar conflitos com listas, carrosséis e arrastar livros.
-24. RECONHECIMENTO POR FOTO DA CAPA (OCR)
-STATUS: FORA DO ESCOPO ATUAL — DECISÃO DA USUÁRIA EM 16/10/2026
-- [FORA DO ESCOPO] Reconhecimento de capa por câmera ou galeria.
-- [FORA DO ESCOPO] Extração de título/autor por OCR e busca de correspondências.
-- [FORA DO ESCOPO] Interface de sugestões de OCR e confirmação.
-  OBSERVAÇÃO: não iniciar a implementação de OCR; preservar o scanner ISBN funcional. Manter o item numerado apenas como registro histórico da decisão.
-FUTURO — LOJA E RECOMPENSAS
-- [PENDENTE] Loja de tokens.
-- [PENDENTE] Molduras de perfil.
-- [PENDENTE] Temas visuais.
-- [PENDENTE] Estilos de prateleiras.
-- [PENDENTE] Variações da coroa.
-- [PENDENTE] Personagens cosméticos.
-- [PENDENTE] Outras recompensas.
-ORDEM DE DESENVOLVIMENTO ATUALIZADA
-ETAPA 1 — TODOS OS MEUS LIVROS
-STATUS: CONCLUÍDA, AGUARDANDO VALIDAÇÃO
-- Alinhamento e tamanho dos cards.
-- Filtros por status.
-- Remoção de livros.
-ETAPA 2 — ADICIONAR LIVROS
-STATUS: CONCLUÍDA, AGUARDANDO VALIDAÇÃO
-- Livros existentes no botão (+).
-- Ver catálogo.
-- Dois botões de adição.
-- Escolher ou criar prateleira.
-- Prevenção de duplicidades.
-ETAPA 3 — PRATELEIRAS
-STATUS: FUNCIONALIDADES PRINCIPAIS CONCLUÍDAS — REVISÕES AVANÇADAS PENDENTES
-- Tamanho original restaurado.
-- Espaçamento do botão (+).
-- Arraste individual e arraste pela alça “Pilha” validados pela usuária.
-- Pilhas de até quatro livros; juntar, separar e posicionar lado a lado.
-- Livro individual pode sair de uma pilha sem levar os outros.
-- Transferência entre prateleiras de livro e pilha inteiros, confirmada pela usuária.
-- Pré-visualização flutuante acima de todos os componentes.
-- Salvamento transacional da ordem e das transferências.
-- Card de opções deslizante.
-  AINDA FALTA:
-- Testar persistência após reiniciar o aplicativo, caso a caso.
-- Refinar o arraste com rolagem horizontal e muitas capas.
-- Testar limites, destinos vazios, falhas de rede e casos extremos.
-- Posicionamento totalmente livre, se ainda for desejado; exigirá planejamento específico.
-ETAPA 4 — DETALHES DO LIVRO (PRÓXIMO DESENVOLVIMENTO)
-STATUS: EM REVISÃO — STATUS DE LEITURA JÁ CONCLUÍDO
-- Tornar a avaliação de 1 a 5 estrelas editável e persistente.
-- Revisar edição da página atual e das informações pessoais do livro.
-- Conferir reflexos das alterações em Leitura, Biblioteca e Insights.
-- Validar persistência e casos de sessão de leitura ativa.
-ETAPA 5 — NAVEGAÇÃO E AJUSTES
-STATUS: PARCIALMENTE CONCLUÍDA
-- [CONCLUÍDO] Estado vazio da tela Ler e botão da biblioteca.
-- [CONCLUÍDO] Alteração de status em Detalhes do Livro.
-- [CONCLUÍDO] Segurar a capa em Leitura abre os detalhes.
-- [PENDENTE] Gestos entre abas, sem conflito com carrosséis e livros.
-- [TESTAR] Widgets do celular.
-- [TESTAR] Catálogo, fluxo de adição, prateleiras e status em casos extremos.
-ETAPA 6 — FINALIZAÇÃO
-STATUS: PENDENTE
-- Revisão do backend e banco.
-- Migração e hospedagem.
-- Identidade visual.
-- Segurança.
-- Desempenho.
-- Build Android.
-- Testes finais.
-PRÓXIMO PASSO
-Revisar a avaliação por estrelas na tela Detalhes do Livro: hoje a nota e as estrelas são exibidas, mas ainda não há edição interativa; acrescentar seleção de 1 a 5 estrelas com salvamento no backend, após conferir a rota/modelo de avaliação existente.
-Em seguida, revisar edição manual de progresso, informações pessoais e sincronização com as sessões e os insights.
-O OCR foi retirado do escopo atual por decisão da usuária; não é uma pendência ativa e não deve ser proposto como próxima etapa.
-Continuam abertos os testes de regressão de biblioteca, catálogo, prateleiras, widgets e persistência, além dos itens de hospedagem, segurança e finalização.
-VALIDAÇÃO DO HISTÓRICO
-- 15/10/2026: usuária confirmou arraste individual e pilha completa por alça no emulador.
-- 16/10/2026: usuária confirmou correção do arraste flutuante e da transferência entre prateleiras.
-- 16/10/2026: usuária optou por não desenvolver OCR nesta etapa.
-- 17/10/2026: usuária validou estado vazio e acesso à biblioteca na tela Leitura.
-- 17/10/2026: usuária confirmou alteração do status para Lendo nos detalhes do livro.
-- 17/10/2026: usuária confirmou que segurar a capa em Leitura abre os detalhes.
-- Testes não confirmados diretamente continuam marcados [TESTAR], [PARCIAL] ou [PENDENTE]
+- [PENDENTE SE NECESSÁRIO] Corrigir integração nativa e atualização de dados após os testes.
+18. Configurações
+Situação: CONCLUÍDO.
+- [CONCLUÍDO] Conta, tema e preferências literárias.
+- [TESTAR] Persistência das preferências e aplicação do tema em todas as telas.
+B. PREPARAÇÃO PARA LANÇAMENTO
+19. Identidade visual
+Situação: PENDENTE.
+- [PENDENTE] Definir símbolo final da coroa e logo definitivo do Crownly.
+- [PENDENTE] Substituir símbolos temporários e revisar ícones.
+- [PENDENTE] Padronizar pequenos detalhes de tipografia, cores, espaçamentos e estados vazios.
+- [PENDENTE] Manter o estilo claro, minimalista e elegante.
+- [TESTAR] Aparência em diferentes tamanhos de tela e tema escuro, se habilitado.
+20. Backend e banco de dados
+Situação: FUNCIONAL — REVISÃO PENDENTE.
+
+Entregue:
+- [CONCLUÍDO] Relação entre usuários, biblioteca e prateleiras.
+- [CONCLUÍDO] Reordenação e transferência transacional de livros/pilhas.
+- [CONCLUÍDO] Campos estante_livros.ordem e inicio_pilha.
+- [VALIDADO — 20/10] livros.genero ampliado para TEXT.
+Falta:
+- [PENDENTE] Consolidar novas personalizações bibliográficas por usuário.
+- [PENDENTE] Conferir relacionamentos, chaves estrangeiras e índices.
+- [PENDENTE] Revisar transações e concorrência em outras rotas de adição/movimentação.
+- [PENDENTE] Validar autenticação, autorização por usuario_id e tratamento de erros.
+- [PENDENTE] Otimizar consultas mais pesadas e consistência entre Biblioteca, Leitura e Insights.
+- [PENDENTE] Planejar migração e armazenamento de imagens.
+- [OPCIONAL] Suporte a coordenadas de posições livres nas prateleiras se a melhoria for aprovada.
+21. Hospedagem
+Situação: PENDENTE — ESSENCIAL PARA USAR FORA DO AMBIENTE LOCAL.
+- [PENDENTE] Decidir a estratégia de banco em produção; plano existente: migração MySQL → Supabase/PostgreSQL.
+- [PENDENTE] Planejar migrações, fazer backup e conferir dados após a migração.
+- [PENDENTE] Migrar imagens para storage adequado (plano: Supabase Storage).
+- [PENDENTE] Hospedar a API Express.
+- [PENDENTE] Configurar variáveis de ambiente, URL pública, segredos e CORS.
+- [PENDENTE] Testar autenticação, permissões, upload, recuperação de imagens e conexões.
+22. Finalização e publicação Android
+Situação: PENDENTE — ESSENCIAL PARA DISTRIBUIÇÃO.
+- [PENDENTE] Revisão de segurança de API, tokens, uploads, endpoints e dados de usuários.
+- [PENDENTE] Tratamento amigável de erros e estados de carregamento.
+- [PENDENTE] Testes integrados de todos os fluxos, incluindo casos extremos e regressões.
+- [PENDENTE] Otimização de desempenho e verificação de erros no console.
+- [PENDENTE] Configurar identidade, ícones, splash screen e permissões de produção.
+- [PENDENTE] Gerar build Android com o sistema de build do Expo.
+- [PENDENTE] Testar a build em celular real e verificar comportamento fora do Expo Go.
+- [PENDENTE] Preparação final para distribuição.
+C. MELHORIAS QUE NÃO PRECISAM BLOQUEAR O LANÇAMENTO
+23. Navegação por gestos
+Situação: OPCIONAL — NÃO INICIADA.
+- [OPCIONAL] Alternar abas com deslizes horizontais, preservando barra inferior e estado das telas.
+- [OPCIONAL] Deslizar para esquerda/direita para avançar/voltar.
+- [OPCIONAL] Garantir ausência de conflitos com carrosséis, listas e arraste de prateleiras.
+- Recomendação de prioridade: somente após build e testes essenciais.
+24. Reconhecimento por foto da capa (OCR)
+Situação: FORA DO ESCOPO — DECISÃO DE 16/10/2026.
+- [FORA DO ESCOPO] OCR da foto da capa via câmera ou galeria.
+- [FORA DO ESCOPO] Extração de título e autor da imagem.
+- [FORA DO ESCOPO] Interface de reconhecimento e sugestões por foto.
+- Não propor nem implementar nesta fase. Preservar o scanner ISBN já funcional.
+Futuro: loja e recompensas cosméticas
+Situação: OPCIONAL — VERSÃO FUTURA.
+- [OPCIONAL] Loja para gastar tokens e cosméticos: molduras, temas, prateleiras, variações de coroa e personagens.
+- [OPCIONAL] Outros itens visuais e recompensas.
+D. ORDEM PRÁTICA DE FINALIZAÇÃO
+Etapa 1 — AGORA: Detalhes do Livro. Concluir a edição bibliográfica pessoal por usuário. Preservar o livro global e compatibilizar total de páginas com progresso, sessão e insights. Arquivos a conferir: detalhesLivroController.js, DetalhesLivroModel.js (nomes exatos conforme projeto); depois as consultas de leitura dependentes dos campos.
+
+Etapa 2 — Revisão rápida dos fluxos. Confirmar aviso de erro acima do card do catálogo. Testar cadastro/adicionar/duplicados, prateleiras e pilhas após redução, status, edição do progresso e resenha. Corrigir apenas problemas encontrados.
+
+Etapa 3 — Identidade visual. Definir logo/coroa, ícones e ajustes consistentes de interface.
+
+Etapa 4 — Backend e banco. Finalizar revisão de segurança, integridade, consultas e dados personalizados. Preparar migração e backups.
+
+Etapa 5 — Hospedagem. Publicar banco, storage e API; conectar aplicativo ao backend hospedado e testar rotas em rede externa.
+
+Etapa 6 — Build e validação. Gerar Android, testar em celular real, conferir widgets nativos e fazer regressão completa antes da distribuição.
+
+Depois da primeira versão: decidir se vale a pena implementar posicionamento XY totalmente livre, rolagem automática no arraste, navegação por gestos e loja de tokens. O OCR permanece fora do escopo atual.
+E. HISTÓRICO DAS VALIDAÇÕES MAIS RECENTES
+- 15/10/2026: arraste individual e da pilha inteira confirmados no emulador.
+- 16/10/2026: pré-visualização flutuante e transferência entre prateleiras confirmadas; OCR retirado do escopo.
+- 17/10/2026: seleção/estado vazio na tela Ler e status de leitura validados; estrelas em meios pontos, opinião pessoal e carrossel diário/semanal implementados e confirmados.
+- 19/10/2026: edição manual de página atual validada no emulador, com reflexo no progresso e Insights.
+- 20/10/2026: erro de gêneros extensos corrigido alterando coluna genero para TEXT, com novo teste bem-sucedido de adição; redução dos livros nas prateleiras e na tela Ler aprovada pela usuária.
+- 20/10/2026 — aguardando confirmação específica: aviso de erro sobre o card do catálogo; tamanho aprovado não confirma automaticamente a posição do aviso.
+Status de referência: funcionalidades principais estão implementadas; o principal desenvolvimento funcional restante é a edição bibliográfica pessoal. Antes de lançar, ainda faltam revisão, identidade visual, hospedagem, build Android e testes reais.

@@ -24,27 +24,130 @@ function prepararImagem(imagemBase64, mimeRecebido) {
 
     const extensao = extensoes[mime];
 
-    if (!extensao) {
-        return null;
-    }
+    if (!extensao) return null;
 
     const buffer = Buffer.from(base64, 'base64');
 
-    if (!buffer.length) {
-        return null;
+    if (!buffer.length) return null;
+
+    return { buffer, extensao };
+}
+
+function idValido(req) {
+    const id = Number(req.params.id);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function erroValidacao(mensagem) {
+    const erro = new Error(mensagem);
+    erro.status = 400;
+    return erro;
+}
+
+function campoTexto(objeto, nome, limite, obrigatorio = false) {
+    if (typeof objeto?.[nome] !== 'string') {
+        throw erroValidacao(
+            `Informe um valor de texto para ${nome}.`
+        );
+    }
+
+    const valor = objeto[nome].trim();
+
+    if (obrigatorio && !valor) {
+        throw erroValidacao('O título do livro é obrigatório.');
+    }
+
+    if (valor.length > limite) {
+        throw erroValidacao(
+            `O campo ${nome} aceita no máximo ${limite} caracteres.`
+        );
+    }
+
+    return valor;
+}
+
+function campoNumero(objeto, nome, maximo) {
+    const valor = objeto?.[nome];
+
+    if (valor === '' || valor === null) return null;
+
+    if (valor === undefined || typeof valor === 'boolean') {
+        throw erroValidacao(
+            `Informe um número válido para ${nome}, ou deixe em branco.`
+        );
+    }
+
+    const numero = Number(valor);
+
+    if (
+        !Number.isSafeInteger(numero) ||
+        numero < 1 ||
+        numero > maximo
+    ) {
+        throw erroValidacao(
+            `O campo ${nome} deve ser um número inteiro entre 1 e ${maximo}.`
+        );
+    }
+
+    return numero;
+}
+
+function validarInformacoes(body) {
+    if (
+        !body ||
+        typeof body !== 'object' ||
+        Array.isArray(body)
+    ) {
+        throw erroValidacao(
+            'Dados inválidos para a edição do livro.'
+        );
+    }
+
+    const isbn = campoTexto(
+        body,
+        'isbn',
+        25
+    ).replace(/[\s-]/g, '').toUpperCase();
+
+    if (
+        isbn &&
+        !(
+            /^[0-9]{13}$/.test(isbn) ||
+            /^[0-9]{9}[0-9X]$/.test(isbn)
+        )
+    ) {
+        throw erroValidacao(
+            'O ISBN deve ter 10 ou 13 caracteres válidos.'
+        );
     }
 
     return {
-        buffer,
-        extensao
+        titulo: campoTexto(body, 'titulo', 200, true),
+        autor: campoTexto(body, 'autor', 150),
+        total_paginas: campoNumero(body, 'total_paginas', 100000),
+        total_capitulos: campoNumero(body, 'total_capitulos', 100000),
+        genero: campoTexto(body, 'genero', 5000),
+        descricao: campoTexto(body, 'descricao', 20000),
+        isbn,
+        editora: campoTexto(body, 'editora', 150),
+        ano_publicacao: campoNumero(body, 'ano_publicacao', 2100),
+        idioma: campoTexto(body, 'idioma', 50)
     };
 }
 
 async function buscarDetalhes(req, res) {
     try {
+        const livroId = idValido(req);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
         const livro = await DetalhesLivroModel.buscar(
             req.usuarioId,
-            Number(req.params.id)
+            livroId
         );
 
         if (!livro) {
@@ -63,11 +166,84 @@ async function buscarDetalhes(req, res) {
     }
 }
 
+async function salvarInformacoes(req, res) {
+    try {
+        const livroId = idValido(req);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        const informacoes = validarInformacoes(req.body);
+
+        await DetalhesLivroModel.salvarInformacoes(
+            req.usuarioId,
+            livroId,
+            informacoes
+        );
+
+        const livro = await DetalhesLivroModel.buscar(
+            req.usuarioId,
+            livroId
+        );
+
+        return res.json({
+            mensagem: 'Informações pessoais salvas.',
+            livro
+        });
+    } catch (error) {
+        console.error('Erro ao salvar informações:', error);
+
+        return res.status(error.status || 500).json({
+            mensagem: error.status
+                ? error.message
+                : 'Não foi possível salvar as informações.'
+        });
+    }
+}
+
+async function restaurarInformacoes(req, res) {
+    try {
+        const livroId = idValido(req);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
+        await DetalhesLivroModel.restaurarInformacoes(
+            req.usuarioId,
+            livroId
+        );
+
+        const livro = await DetalhesLivroModel.buscar(
+            req.usuarioId,
+            livroId
+        );
+
+        return res.json({
+            mensagem: 'Informações originais restauradas.',
+            livro
+        });
+    } catch (error) {
+        console.error('Erro ao restaurar informações:', error);
+
+        return res.status(error.status || 500).json({
+            mensagem: error.status
+                ? error.message
+                : 'Não foi possível restaurar as informações.'
+        });
+    }
+}
+
 async function salvarResenha(req, res) {
     try {
-        const livroId = Number(req.params.id);
+        const livroId = idValido(req);
 
-        if (!Number.isSafeInteger(livroId) || livroId <= 0) {
+        if (!livroId) {
             return res.status(400).json({
                 mensagem: 'Livro inválido.'
             });
@@ -100,7 +276,9 @@ async function salvarResenha(req, res) {
         }
 
         return res.json({
-            mensagem: resenha ? 'Opinião salva.' : 'Opinião removida.',
+            mensagem: resenha
+                ? 'Opinião salva.'
+                : 'Opinião removida.',
             resenha
         });
     } catch (error) {
@@ -116,10 +294,10 @@ async function salvarAparencia(req, res) {
     let caminhoArquivo = null;
 
     try {
-        const livroId = Number(req.params.id);
-        const tipo = String(req.body.tipo || '').trim();
-        const imagemBase64 = req.body.imagem_base64;
-        const mime = req.body.mime;
+        const livroId = idValido(req);
+        const tipo = String(req.body?.tipo || '').trim();
+        const imagemBase64 = req.body?.imagem_base64;
+        const mime = req.body?.mime;
 
         if (!livroId) {
             return res.status(400).json({
@@ -139,7 +317,10 @@ async function salvarAparencia(req, res) {
             });
         }
 
-        const imagem = prepararImagem(imagemBase64, mime);
+        const imagem = prepararImagem(
+            imagemBase64,
+            mime
+        );
 
         if (!imagem) {
             return res.status(400).json({
@@ -226,7 +407,7 @@ async function salvarAparencia(req, res) {
 
 async function restaurarAparencia(req, res) {
     try {
-        const livroId = Number(req.params.id);
+        const livroId = idValido(req);
         const tipo = String(req.params.tipo || '').trim();
 
         if (!livroId) {
@@ -273,9 +454,17 @@ async function restaurarAparencia(req, res) {
 
 async function removerDaBiblioteca(req, res) {
     try {
+        const livroId = idValido(req);
+
+        if (!livroId) {
+            return res.status(400).json({
+                mensagem: 'Livro inválido.'
+            });
+        }
+
         const removeu = await DetalhesLivroModel.removerDaBiblioteca(
             req.usuarioId,
-            Number(req.params.id)
+            livroId
         );
 
         if (!removeu) {
@@ -301,5 +490,7 @@ module.exports = {
     salvarAparencia,
     restaurarAparencia,
     removerDaBiblioteca,
-    salvarResenha
+    salvarResenha,
+    salvarInformacoes,
+    restaurarInformacoes
 };

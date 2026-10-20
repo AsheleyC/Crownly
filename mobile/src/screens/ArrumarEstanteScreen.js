@@ -29,12 +29,12 @@ import CrownlyInput from '../components/CrownlyInput';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-const LARGURA_CAPA = 93;
-const ALTURA_CAPA = 140;
-const LARGURA_LOMBADA = 34;
-const ALTURA_LIVRO = 140;
-const ALTURA_DEITADO = 25;
-const LARGURA_DEITADO = 115;
+const LARGURA_CAPA = 80;
+const ALTURA_CAPA = 120;
+const LARGURA_LOMBADA = 29;
+const ALTURA_LIVRO = 120;
+const ALTURA_DEITADO = 21;
+const LARGURA_DEITADO = 100;
 const ESPACO_LIVROS = 3;
 
 const coresLivros = [
@@ -499,7 +499,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
         new Animated.Value(0)
     ).current;
 
-    const fecharSheetRef = useRef(() => {});
+    const fecharSheetRef = useRef(() => { });
 
     useFocusEffect(
         useCallback(() => {
@@ -829,7 +829,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                             String(livroSelecionado.livro_id)
                     )
                     : String(item.livro.livro_id) ===
-                        String(livroSelecionado.livro_id)
+                    String(livroSelecionado.livro_id)
         );
 
         if (!grupo) return;
@@ -925,10 +925,10 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 String(regiao.estanteId) !== String(origemId) &&
                 gesto.moveX >= regiao.area.x - 8 &&
                 gesto.moveX <=
-                    regiao.area.x + regiao.area.width + 8 &&
+                regiao.area.x + regiao.area.width + 8 &&
                 gesto.moveY >= regiao.area.y - 8 &&
                 gesto.moveY <=
-                    regiao.area.y + regiao.area.height + 8
+                regiao.area.y + regiao.area.height + 8
         ) || null;
     }
 
@@ -1035,7 +1035,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
             regiao.area.x +
             (
                 offsetsHorizontaisRef.current[
-                    String(estante.id)
+                String(estante.id)
                 ] || 0
             );
 
@@ -1167,7 +1167,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 Math.min(
                     destinoGrupos.length,
                     colocacao.indice +
-                        (colocacao.lado === 'depois' ? 1 : 0)
+                    (colocacao.lado === 'depois' ? 1 : 0)
                 )
             );
 
@@ -1748,7 +1748,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
         const indiceAlvo =
             removeuGrupo &&
-            soltura.indice > origem
+                soltura.indice > origem
                 ? soltura.indice - 1
                 : soltura.indice;
 
@@ -1916,7 +1916,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
             contexto.indiceLivro !== 0 ||
             contexto.anterior?.tipo !== 'pilha' ||
             contexto.anterior.livros.length +
-                contexto.grupo.livros.length > 4
+            contexto.grupo.livros.length > 4
         ) {
             return;
         }
@@ -1960,7 +1960,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
         const arrastandoGrupo =
             arrastando?.grupoId === grupo.id &&
             String(arrastando?.estanteId) ===
-                String(estante.id) &&
+            String(estante.id) &&
             arrastando?.tipo === 'grupo';
 
         return (
@@ -2218,7 +2218,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
         contextoPilha.indiceLivro === 0 &&
         contextoPilha.anterior?.tipo === 'pilha' &&
         contextoPilha.anterior.livros.length +
-            contextoPilha.grupo.livros.length <= 4
+        contextoPilha.grupo.livros.length <= 4
     );
 
     return (
@@ -2388,7 +2388,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     ]}
                 >
                     {visualFlutuante.tipo === 'grupo' &&
-                    visualFlutuante.grupo.tipo === 'pilha' ? (
+                        visualFlutuante.grupo.tipo === 'pilha' ? (
                         <View style={styles.pilha}>
                             {visualFlutuante.grupo.livros.map(
                                 livro => (
