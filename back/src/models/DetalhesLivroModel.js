@@ -182,13 +182,25 @@ async function modificarInformacoes(usuarioId, livroId, informacoes, restaurar =
             );
         }
 
-        const colunas = CAMPOS.map(campo => `${campo}_personalizado`);
-        const valores = CAMPOS.map(campo => novos[campo]);
+        const mapaColunas = {
+            titulo: 'titulo_personalizado',
+            autor: 'autor_personalizado',
+            total_paginas: 'total_paginas_personalizado',
+            total_capitulos: 'total_capitulos_personalizado',
+            genero: 'genero_personalizado',
+            descricao: 'descricao_personalizada',
+            isbn: 'isbn_personalizado',
+            editora: 'editora_personalizada',
+            ano_publicacao: 'ano_publicacao_personalizado',
+            idioma: 'idioma_personalizado'
+        };
 
-        const colunasReais = colunas.map(coluna =>
-            coluna === 'descricao_personalizado'
-                ? 'descricao_personalizada'
-                : coluna
+        const colunasReais = CAMPOS.map(
+            campo => mapaColunas[campo]
+        );
+
+        const valores = CAMPOS.map(
+            campo => novos[campo]
         );
 
         await connection.query(

@@ -24,6 +24,19 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import BookCover from '../components/BookCover';
 
+const CAMPOS_INFORMACOES = [
+    { chave: 'titulo', rotulo: 'Título', limite: 200 },
+    { chave: 'autor', rotulo: 'Autor', limite: 150 },
+    { chave: 'total_paginas', rotulo: 'Total de páginas', numerico: true },
+    { chave: 'total_capitulos', rotulo: 'Total de capítulos', numerico: true },
+    { chave: 'genero', rotulo: 'Gêneros' },
+    { chave: 'descricao', rotulo: 'Sinopse', limite: 20000, multiline: true },
+    { chave: 'isbn', rotulo: 'ISBN da sua edição', limite: 25 },
+    { chave: 'editora', rotulo: 'Editora', limite: 150 },
+    { chave: 'ano_publicacao', rotulo: 'Ano de publicação', numerico: true },
+    { chave: 'idioma', rotulo: 'Idioma', limite: 50 }
+];
+
 const OPCOES_STATUS = [
     { id: 'quero_ler', nome: 'Quero ler', icone: 'bookmark-outline' },
     { id: 'lendo', nome: 'Lendo', icone: 'book-outline' },
@@ -31,6 +44,63 @@ const OPCOES_STATUS = [
     { id: 'pausado', nome: 'Pausado', icone: 'pause-circle-outline' },
     { id: 'abandonado', nome: 'Abandonado', icone: 'close-circle-outline' }
 ];
+
+function organizarGenerosEmTags(genero) {
+    if (!genero) return [];
+
+    const traducoes = {
+        'young adult fiction': 'Juvenil',
+        'juvenile fiction': 'Juvenil',
+        'young adult': 'Juvenil',
+        fantasy: 'Fantasia',
+        romance: 'Romance',
+        romantic: 'Romance',
+        historical: 'Histórico',
+        history: 'História',
+        mystery: 'Mistério',
+        thriller: 'Suspense',
+        thrillers: 'Suspense',
+        fiction: 'Ficção',
+        'science fiction': 'Ficção Científica',
+        adventure: 'Aventura',
+        horror: 'Terror',
+        biography: 'Biografia',
+        poetry: 'Poesia',
+        classics: 'Clássicos',
+        contemporary: 'Contemporâneo',
+        literary: 'Literário',
+        paranormal: 'Paranormal',
+        dystopian: 'Distopia'
+    };
+
+    const normalizar = valor =>
+        String(valor)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+    const resultado = [];
+    const encontrados = new Set();
+
+    const partes = String(genero)
+        .replace(/#/g, '')
+        .split(/[/,;]+/)
+        .map(item => item.trim())
+        .filter(Boolean);
+
+    for (const parte of partes) {
+        const nome = traducoes[normalizar(parte)] || parte;
+        const chave = normalizar(nome);
+
+        if (!encontrados.has(chave)) {
+            encontrados.add(chave);
+            resultado.push(nome);
+        }
+    }
+
+    return resultado;
+}
 
 function StatCard({ icon, titulo, valor, theme }) {
     return (
@@ -80,16 +150,30 @@ export default function DetalhesLivroScreen({ route, navigation }) {
     const [salvandoNota, setSalvandoNota] = useState(false);
     const [salvandoResenha, setSalvandoResenha] = useState(false);
     const [salvandoProgresso, setSalvandoProgresso] = useState(false);
+    const [salvandoInformacoes, setSalvandoInformacoes] = useState(false);
+    const [restaurandoInformacoes, setRestaurandoInformacoes] = useState(false);
+
     const [dialogProgresso, setDialogProgresso] = useState(false);
-    const [paginaNova, setPaginaNova] = useState('');
-    const [textoResenha, setTextoResenha] = useState('');
-    const [erro, setErro] = useState('');
-    const [aba, setAba] = useState('sobre');
-    const [menuAberto, setMenuAberto] = useState(false);
+    const [dialogInformacoes, setDialogInformacoes] = useState(false);
+    const [dialogRestaurarInformacoes, setDialogRestaurarInformacoes] = useState(false);
     const [dialogRemover, setDialogRemover] = useState(false);
     const [dialogAparencia, setDialogAparencia] = useState(false);
     const [dialogStatus, setDialogStatus] = useState(false);
+
+    const [paginaNova, setPaginaNova] = useState('');
+    const [textoResenha, setTextoResenha] = useState('');
+    const [formInformacoes, setFormInformacoes] = useState({});
+    const [generosEdicao, setGenerosEdicao] = useState([]);
+    const [novoGenero, setNovoGenero] = useState('');
+
+    const [erro, setErro] = useState('');
+    const [aba, setAba] = useState('sobre');
+    const [menuAberto, setMenuAberto] = useState(false);
     const [sinopseExpandida, setSinopseExpandida] = useState(false);
+
+    const autorizacao = {
+        Authorization: `Bearer ${token}`
+    };
 
     useFocusEffect(
         useCallback(() => {
@@ -111,10 +195,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             setLivro(dados);
             setTextoResenha(dados?.resenha || '');
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível carregar o livro.'
-            );
+            setErro(error?.message || 'Não foi possível carregar o livro.');
         } finally {
             setCarregando(false);
         }
@@ -134,58 +215,37 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             return;
         }
 
-        if (
-            livro.nota != null &&
-            Number(livro.nota) === nota
-        ) {
+        if (Number(livro.nota) === nota && livro.nota != null) {
             return;
         }
 
-        const notaAnterior = livro.nota;
+        const anterior = livro.nota;
 
         setErro('');
         setSalvandoNota(true);
-
-        setLivro(atual =>
-            atual
-                ? { ...atual, nota }
-                : atual
-        );
+        setLivro(atual => atual ? { ...atual, nota } : atual);
 
         try {
             const resultado = await api(
                 `/anotacoes/livro/${livroId}/nota`,
                 {
                     method: 'PUT',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
+                    headers: autorizacao,
                     body: JSON.stringify({ nota })
                 }
             );
 
             setLivro(atual =>
                 atual
-                    ? {
-                        ...atual,
-                        nota: resultado?.nota ?? nota
-                    }
+                    ? { ...atual, nota: resultado?.nota ?? nota }
                     : atual
             );
         } catch (error) {
             setLivro(atual =>
-                atual
-                    ? {
-                        ...atual,
-                        nota: notaAnterior
-                    }
-                    : atual
+                atual ? { ...atual, nota: anterior } : atual
             );
 
-            setErro(
-                error?.message ||
-                'Não foi possível salvar sua avaliação.'
-            );
+            setErro(error?.message || 'Não foi possível salvar a avaliação.');
         } finally {
             setSalvandoNota(false);
         }
@@ -194,36 +254,23 @@ export default function DetalhesLivroScreen({ route, navigation }) {
     async function removerNota() {
         if (!livro || salvandoNota) return;
 
-        const notaAnterior = livro.nota;
+        const anterior = livro.nota;
 
         setErro('');
         setSalvandoNota(true);
-
-        setLivro(atual =>
-            atual
-                ? { ...atual, nota: null }
-                : atual
-        );
+        setLivro(atual => atual ? { ...atual, nota: null } : atual);
 
         try {
             await api(`/anotacoes/livro/${livroId}/nota`, {
                 method: 'PUT',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
+                headers: autorizacao,
                 body: JSON.stringify({ nota: null })
             });
         } catch (error) {
             setLivro(atual =>
-                atual
-                    ? { ...atual, nota: notaAnterior }
-                    : atual
+                atual ? { ...atual, nota: anterior } : atual
             );
-
-            setErro(
-                error?.message ||
-                'Não foi possível remover a avaliação.'
-            );
+            setErro(error?.message || 'Não foi possível remover a nota.');
         } finally {
             setSalvandoNota(false);
         }
@@ -235,15 +282,11 @@ export default function DetalhesLivroScreen({ route, navigation }) {
         const resenha = textoResenha.trim();
 
         if (resenha.length > 5000) {
-            setErro(
-                'Sua opinião deve ter no máximo 5.000 caracteres.'
-            );
+            setErro('Sua opinião deve ter no máximo 5.000 caracteres.');
             return;
         }
 
-        if (resenha === (livro.resenha || '')) {
-            return;
-        }
+        if (resenha === (livro.resenha || '')) return;
 
         try {
             setErro('');
@@ -251,26 +294,199 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
             await api(`/livros/${livroId}/resenha`, {
                 method: 'PUT',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
+                headers: autorizacao,
                 body: JSON.stringify({ resenha })
             });
 
             setLivro(atual =>
-                atual
-                    ? { ...atual, resenha }
-                    : atual
+                atual ? { ...atual, resenha } : atual
             );
-
             setTextoResenha(resenha);
+        } catch (error) {
+            setErro(error?.message || 'Não foi possível salvar a opinião.');
+        } finally {
+            setSalvandoResenha(false);
+        }
+    }
+
+    function abrirEdicaoInformacoes() {
+        if (!livro) return;
+
+        const formulario = {};
+
+        for (const campo of CAMPOS_INFORMACOES) {
+            formulario[campo.chave] = String(livro[campo.chave] ?? '');
+        }
+
+        setFormInformacoes(formulario);
+        setGenerosEdicao(organizarGenerosEmTags(livro.genero));
+        setNovoGenero('');
+        setDialogInformacoes(true);
+    }
+
+    function alterarCampoInformacoes(chave, valor) {
+        setFormInformacoes(anterior => ({
+            ...anterior,
+            [chave]: valor
+        }));
+    }
+
+    function normalizarGenero(valor) {
+        return String(valor)
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+    }
+
+    function adicionarGenero() {
+        const nome = novoGenero
+            .replace(/^#+/, '')
+            .trim()
+            .replace(/\s+/g, ' ');
+
+        if (!nome) return;
+
+        if (nome.length > 100 || /[#,;/]/.test(nome)) {
+            setErro('Digite um gênero válido, sem vírgulas ou barras.');
+            return;
+        }
+
+        const existe = generosEdicao.some(
+            genero => normalizarGenero(genero) === normalizarGenero(nome)
+        );
+
+        if (!existe) {
+            setGenerosEdicao(anterior => [...anterior, nome]);
+        }
+
+        setNovoGenero('');
+    }
+
+    function removerGenero(nome) {
+        setGenerosEdicao(anterior =>
+            anterior.filter(genero => genero !== nome)
+        );
+    }
+
+    async function salvarInformacoes() {
+        if (!livro || salvandoInformacoes) return;
+
+        const titulo = String(formInformacoes.titulo || '').trim();
+
+        if (!titulo) {
+            setErro('O título do livro é obrigatório.');
+            return;
+        }
+
+        const paginas = String(formInformacoes.total_paginas || '').trim();
+
+        if (
+            paginas &&
+            (!/^\d+$/.test(paginas) ||
+                !Number.isSafeInteger(Number(paginas)) ||
+                Number(paginas) < 1)
+        ) {
+            setErro('Informe um total de páginas válido.');
+            return;
+        }
+
+        if (
+            paginas &&
+            Number(paginas) < Number(livro.pagina_atual || 0)
+        ) {
+            setErro('O total de páginas não pode ser menor que o progresso atual.');
+            return;
+        }
+
+        const pendente = novoGenero
+            .replace(/^#+/, '')
+            .trim()
+            .replace(/\s+/g, ' ');
+
+        if (pendente && (pendente.length > 100 || /[#,;/]/.test(pendente))) {
+            setErro('Confira o novo gênero antes de salvar.');
+            return;
+        }
+
+        const tags = [...generosEdicao];
+
+        if (
+            pendente &&
+            !tags.some(genero =>
+                normalizarGenero(genero) === normalizarGenero(pendente)
+            )
+        ) {
+            tags.push(pendente);
+        }
+
+        const dados = {};
+
+        for (const campo of CAMPOS_INFORMACOES) {
+            const valor = String(formInformacoes[campo.chave] ?? '').trim();
+
+            dados[campo.chave] = campo.numerico
+                ? (valor === '' ? null : Number(valor))
+                : valor;
+        }
+
+        dados.genero = tags.join(' / ');
+
+        try {
+            setErro('');
+            setSalvandoInformacoes(true);
+
+            const resultado = await api(`/livros/${livroId}/informacoes`, {
+                method: 'PUT',
+                headers: autorizacao,
+                body: JSON.stringify(dados)
+            });
+
+            if (resultado?.livro) {
+                setLivro(resultado.livro);
+            } else {
+                await carregar();
+            }
+
+            setGenerosEdicao(tags);
+            setNovoGenero('');
+            setDialogInformacoes(false);
         } catch (error) {
             setErro(
                 error?.message ||
-                'Não foi possível salvar sua opinião.'
+                'Não foi possível salvar as informações do livro.'
             );
         } finally {
-            setSalvandoResenha(false);
+            setSalvandoInformacoes(false);
+        }
+    }
+
+    async function restaurarInformacoes() {
+        if (!livro || restaurandoInformacoes) return;
+
+        try {
+            setErro('');
+            setRestaurandoInformacoes(true);
+
+            const resultado = await api(`/livros/${livroId}/informacoes`, {
+                method: 'DELETE',
+                headers: autorizacao
+            });
+
+            if (resultado?.livro) {
+                setLivro(resultado.livro);
+            } else {
+                await carregar();
+            }
+
+            setDialogRestaurarInformacoes(false);
+        } catch (error) {
+            setErro(
+                error?.message ||
+                'Não foi possível restaurar as informações originais.'
+            );
+        } finally {
+            setRestaurandoInformacoes(false);
         }
     }
 
@@ -281,7 +497,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
         if (!Number.isInteger(total) || total < 1) {
             setErro(
-                'Este livro precisa ter um total de páginas cadastrado para editar o progresso.'
+                'Este livro precisa ter um total de páginas cadastrado.'
             );
             return;
         }
@@ -297,20 +513,13 @@ export default function DetalhesLivroScreen({ route, navigation }) {
         const pagina = Number(valor);
         const total = Number(livro.total_paginas);
 
-        if (
-            !/^\d+$/.test(valor) ||
-            !Number.isSafeInteger(pagina)
-        ) {
-            setErro(
-                'Informe uma página válida, usando apenas números inteiros.'
-            );
+        if (!/^\d+$/.test(valor) || !Number.isSafeInteger(pagina)) {
+            setErro('Informe uma página válida.');
             return;
         }
 
         if (pagina > total) {
-            setErro(
-                `A página não pode ultrapassar o total de ${total} páginas.`
-            );
+            setErro(`A página não pode ultrapassar ${total}.`);
             return;
         }
 
@@ -323,18 +532,11 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             setErro('');
             setSalvandoProgresso(true);
 
-            const resultado = await api(
-                `/livros/${livroId}/progresso`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        pagina_atual: pagina
-                    })
-                }
-            );
+            const resultado = await api(`/livros/${livroId}/progresso`, {
+                method: 'PUT',
+                headers: autorizacao,
+                body: JSON.stringify({ pagina_atual: pagina })
+            });
 
             setLivro(atual =>
                 atual
@@ -347,30 +549,19 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
             setDialogProgresso(false);
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível atualizar o progresso do livro.'
-            );
+            setErro(error?.message || 'Não foi possível atualizar o progresso.');
         } finally {
             setSalvandoProgresso(false);
         }
     }
 
     function progresso() {
-        if (
-            !livro?.total_paginas ||
-            Number(livro.total_paginas) <= 0
-        ) {
-            return 0;
-        }
+        const total = Number(livro?.total_paginas);
+
+        if (!total || total < 1) return 0;
 
         return Math.min(
-            Math.round(
-                (
-                    Number(livro.pagina_atual || 0) /
-                    Number(livro.total_paginas)
-                ) * 100
-            ),
+            Math.round((Number(livro.pagina_atual || 0) / total) * 100),
             100
         );
     }
@@ -399,14 +590,10 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
         try {
             await Share.share({
-                message:
-                    `${livro.titulo}${livro.autor ? ` — ${livro.autor}` : ''}`
+                message: `${livro.titulo}${livro.autor ? ` — ${livro.autor}` : ''}`
             });
         } catch (error) {
-            setErro(
-                error?.message ||
-                'Não foi possível compartilhar o livro.'
-            );
+            setErro(error?.message || 'Não foi possível compartilhar.');
         } finally {
             setMenuAberto(false);
         }
@@ -416,27 +603,18 @@ export default function DetalhesLivroScreen({ route, navigation }) {
         try {
             await api(`/livros/${livroId}/biblioteca`, {
                 method: 'DELETE',
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                headers: autorizacao
             });
 
             setDialogRemover(false);
             navigation.goBack();
         } catch (error) {
             setDialogRemover(false);
-
-            setErro(
-                error?.message ||
-                'Não foi possível remover o livro.'
-            );
+            setErro(error?.message || 'Não foi possível remover o livro.');
         }
     }
 
-    async function atualizarStatus(
-        novoStatus,
-        abrirDepois = false
-    ) {
+    async function atualizarStatus(novoStatus, abrirDepois = false) {
         if (!livro || salvandoStatus) return;
 
         if (novoStatus !== livro.status) {
@@ -444,33 +622,20 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 setErro('');
                 setSalvandoStatus(true);
 
-                await api(
-                    `/anotacoes/livro/${livroId}/status`,
-                    {
-                        method: 'PUT',
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        },
-                        body: JSON.stringify({
-                            status: novoStatus
-                        })
-                    }
-                );
+                await api(`/anotacoes/livro/${livroId}/status`, {
+                    method: 'PUT',
+                    headers: autorizacao,
+                    body: JSON.stringify({ status: novoStatus })
+                });
 
                 setLivro(atual =>
-                    atual
-                        ? { ...atual, status: novoStatus }
-                        : atual
+                    atual ? { ...atual, status: novoStatus } : atual
                 );
 
                 try {
                     const atualizado = await api(
                         `/livros/${livroId}/detalhes`,
-                        {
-                            headers: {
-                                Authorization: `Bearer ${token}`
-                            }
-                        }
+                        { headers: autorizacao }
                     );
 
                     if (atualizado) {
@@ -479,14 +644,11 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             status: novoStatus
                         });
                     }
-                } catch (errorAtualizacao) {
+                } catch (erroAtualizacao) {
                     // O status já foi salvo.
                 }
             } catch (error) {
-                setErro(
-                    error?.message ||
-                    'Não foi possível atualizar o status do livro.'
-                );
+                setErro(error?.message || 'Não foi possível atualizar o status.');
                 return;
             } finally {
                 setSalvandoStatus(false);
@@ -495,17 +657,13 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
         setDialogStatus(false);
 
-        if (abrirDepois) {
-            abrirLeitura();
-        }
+        if (abrirDepois) abrirLeitura();
     }
 
     function abrirLeitura() {
         navigation.navigate('Tabs', {
             screen: 'Ler',
-            params: {
-                livroId
-            }
+            params: { livroId }
         });
     }
 
@@ -528,9 +686,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
             if (!permissao.granted) {
                 setDialogAparencia(false);
-                setErro(
-                    'Permita o acesso às suas fotos para escolher uma imagem.'
-                );
+                setErro('Permita o acesso às fotos.');
                 return;
             }
 
@@ -538,9 +694,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 await ImagePicker.launchImageLibraryAsync({
                     mediaTypes: ['images'],
                     allowsEditing: true,
-                    aspect: tipo === 'capa'
-                        ? [2, 3]
-                        : [1, 4],
+                    aspect: tipo === 'capa' ? [2, 3] : [1, 4],
                     quality: 0.75,
                     base64: true
                 });
@@ -550,9 +704,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             const imagem = resultado.assets?.[0];
 
             if (!imagem?.base64) {
-                setErro(
-                    'Não foi possível ler a imagem selecionada.'
-                );
+                setErro('Não foi possível ler a imagem.');
                 return;
             }
 
@@ -563,10 +715,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             );
         } catch (error) {
             setDialogAparencia(false);
-            setErro(
-                error?.message ||
-                'Não foi possível selecionar a imagem.'
-            );
+            setErro(error?.message || 'Não foi possível selecionar a imagem.');
         }
     }
 
@@ -574,28 +723,20 @@ export default function DetalhesLivroScreen({ route, navigation }) {
         try {
             setSalvandoImagem(true);
 
-            const resposta = await api(
-                `/livros/${livroId}/aparencia`,
-                {
-                    method: 'PUT',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        tipo,
-                        imagem_base64: imagemBase64,
-                        mime
-                    })
-                }
-            );
+            const resposta = await api(`/livros/${livroId}/aparencia`, {
+                method: 'PUT',
+                headers: autorizacao,
+                body: JSON.stringify({
+                    tipo,
+                    imagem_base64: imagemBase64,
+                    mime
+                })
+            });
 
             setLivro(resposta.livro);
         } catch (error) {
             setDialogAparencia(false);
-            setErro(
-                error?.message ||
-                'Não foi possível salvar a imagem.'
-            );
+            setErro(error?.message || 'Não foi possível salvar a imagem.');
         } finally {
             setSalvandoImagem(false);
         }
@@ -609,19 +750,14 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 `/livros/${livroId}/aparencia/${tipo}`,
                 {
                     method: 'DELETE',
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                    headers: autorizacao
                 }
             );
 
             setLivro(resposta.livro);
         } catch (error) {
             setDialogAparencia(false);
-            setErro(
-                error?.message ||
-                'Não foi possível restaurar a imagem.'
-            );
+            setErro(error?.message || 'Não foi possível restaurar a imagem.');
         } finally {
             setSalvandoImagem(false);
         }
@@ -652,34 +788,19 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     );
 
                     if (!interativas) {
-                        return (
-                            <View key={estrela}>
-                                {icone}
-                            </View>
-                        );
+                        return <View key={estrela}>{icone}</View>;
                     }
 
                     return (
                         <Pressable
                             key={estrela}
                             accessibilityRole="button"
-                            accessibilityLabel={
-                                `Avaliar com ${estrela - 0.5} ou ${estrela} estrelas`
-                            }
-                            accessibilityHint={
-                                'Metade esquerda: meia estrela. Metade direita: estrela inteira.'
-                            }
+                            accessibilityLabel={`Avaliar com ${estrela - 0.5} ou ${estrela} estrelas`}
                             disabled={salvandoNota}
                             onPress={evento => {
-                                const x =
-                                    evento?.nativeEvent?.locationX;
-
-                                const esquerda =
-                                    typeof x === 'number' &&
-                                    x < 22;
-
+                                const x = evento?.nativeEvent?.locationX;
                                 salvarNota(
-                                    esquerda
+                                    typeof x === 'number' && x < 22
                                         ? estrela - 0.5
                                         : estrela
                                 );
@@ -689,9 +810,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 {
                                     opacity: salvandoNota
                                         ? 0.45
-                                        : pressed
-                                            ? 0.65
-                                            : 1
+                                        : pressed ? 0.65 : 1
                                 }
                             ]}
                         >
@@ -704,8 +823,57 @@ export default function DetalhesLivroScreen({ route, navigation }) {
     }
 
     function renderSobre() {
+        const generosTags = organizarGenerosEmTags(livro.genero);
+
         return (
             <View style={styles.tabContent}>
+                <View style={styles.informacoesActions}>
+                    <View style={styles.informacoesHeaderText}>
+                        <Text
+                            style={[
+                                styles.informacoesSectionTitle,
+                                { color: theme.colors.text }
+                            ]}
+                        >
+                            Informações do livro
+                        </Text>
+
+                        {Boolean(livro.possui_personalizacoes) && (
+                            <Text
+                                style={[
+                                    styles.informacoesSubtitle,
+                                    { color: theme.colors.textSecondary }
+                                ]}
+                            >
+                                Dados personalizados para você
+                            </Text>
+                        )}
+                    </View>
+
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={abrirEdicaoInformacoes}
+                        style={[
+                            styles.informacoesEditButton,
+                            { borderColor: theme.colors.primary }
+                        ]}
+                    >
+                        <Ionicons
+                            name="pencil-outline"
+                            size={17}
+                            color={theme.colors.primary}
+                        />
+                        <Text
+                            style={[
+                                styles.informacoesEditText,
+                                { color: theme.colors.primary }
+                            ]}
+                        >
+                            Editar
+                        </Text>
+                    </Pressable>
+                </View>
+
                 <View
                     style={[
                         styles.card,
@@ -725,9 +893,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     </Text>
 
                     <Text
-                        numberOfLines={
-                            sinopseExpandida ? undefined : 5
-                        }
+                        numberOfLines={sinopseExpandida ? undefined : 5}
                         style={[
                             styles.description,
                             { color: theme.colors.text }
@@ -737,38 +903,28 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             'Ainda não temos uma sinopse cadastrada para este livro.'}
                     </Text>
 
-                    {!!livro.descricao &&
-                        livro.descricao.length > 220 && (
-                            <Pressable
-                                onPress={() =>
-                                    setSinopseExpandida(
-                                        valor => !valor
-                                    )
-                                }
-                                style={styles.verMais}
+                    {!!livro.descricao && livro.descricao.length > 220 && (
+                        <Pressable
+                            onPress={() =>
+                                setSinopseExpandida(valor => !valor)
+                            }
+                            style={styles.verMais}
+                        >
+                            <Text
+                                style={[
+                                    styles.verMaisTexto,
+                                    { color: theme.colors.primary }
+                                ]}
                             >
-                                <Text
-                                    style={[
-                                        styles.verMaisTexto,
-                                        { color: theme.colors.primary }
-                                    ]}
-                                >
-                                    {sinopseExpandida
-                                        ? 'Ver menos'
-                                        : 'Ver mais'}
-                                </Text>
-
-                                <Ionicons
-                                    name={
-                                        sinopseExpandida
-                                            ? 'chevron-up'
-                                            : 'chevron-down'
-                                    }
-                                    size={17}
-                                    color={theme.colors.primary}
-                                />
-                            </Pressable>
-                        )}
+                                {sinopseExpandida ? 'Ver menos' : 'Ver mais'}
+                            </Text>
+                            <Ionicons
+                                name={sinopseExpandida ? 'chevron-up' : 'chevron-down'}
+                                size={17}
+                                color={theme.colors.primary}
+                            />
+                        </Pressable>
+                    )}
                 </View>
 
                 <View style={styles.infoRow}>
@@ -786,7 +942,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             size={25}
                             color={theme.colors.primary}
                         />
-
                         <Text
                             style={[
                                 styles.infoLabel,
@@ -795,7 +950,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         >
                             Total de páginas
                         </Text>
-
                         <Text
                             style={[
                                 styles.infoValue,
@@ -820,7 +974,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             size={26}
                             color={theme.colors.secondary}
                         />
-
                         <Text
                             style={[
                                 styles.infoLabel,
@@ -829,7 +982,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         >
                             Sua avaliação
                         </Text>
-
                         <Text
                             style={[
                                 styles.infoValue,
@@ -841,59 +993,98 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     </View>
                 </View>
 
-                {!!livro.editora && (
-                    <View
-                        style={[
-                            styles.card,
-                            {
-                                backgroundColor: theme.colors.surface,
-                                borderColor: theme.colors.outline
-                            }
-                        ]}
-                    >
-                        <Text
+                {(!!livro.editora ||
+                    !!livro.ano_publicacao ||
+                    !!livro.total_capitulos ||
+                    !!livro.idioma ||
+                    !!livro.isbn ||
+                    generosTags.length > 0) && (
+                        <View
                             style={[
-                                styles.metadata,
-                                { color: theme.colors.text }
+                                styles.card,
+                                {
+                                    backgroundColor: theme.colors.surface,
+                                    borderColor: theme.colors.outline
+                                }
                             ]}
                         >
-                            Editora: {livro.editora}
-                        </Text>
+                            {!!livro.editora && (
+                                <Text style={[styles.metadata, { color: theme.colors.text }]}>
+                                    Editora: {livro.editora}
+                                </Text>
+                            )}
 
-                        {!!livro.ano_publicacao && (
-                            <Text
-                                style={[
-                                    styles.metadata,
-                                    { color: theme.colors.textSecondary }
-                                ]}
-                            >
-                                Publicação: {livro.ano_publicacao}
-                            </Text>
-                        )}
+                            {!!livro.ano_publicacao && (
+                                <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                                    Publicação: {livro.ano_publicacao}
+                                </Text>
+                            )}
 
-                        {!!livro.genero && (
-                            <Text
-                                style={[
-                                    styles.metadata,
-                                    { color: theme.colors.textSecondary }
-                                ]}
-                            >
-                                Gênero: {livro.genero}
-                            </Text>
-                        )}
+                            {!!livro.total_capitulos && (
+                                <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                                    Capítulos: {livro.total_capitulos}
+                                </Text>
+                            )}
 
-                        {!!livro.isbn && (
-                            <Text
-                                style={[
-                                    styles.metadata,
-                                    { color: theme.colors.textSecondary }
-                                ]}
-                            >
-                                ISBN: {livro.isbn}
-                            </Text>
-                        )}
-                    </View>
-                )}
+                            {!!livro.idioma && (
+                                <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                                    Idioma: {livro.idioma}
+                                </Text>
+                            )}
+
+                            {!!livro.isbn && (
+                                <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                                    ISBN: {livro.isbn}
+                                </Text>
+                            )}
+
+                            {generosTags.length > 0 && (
+                                <View style={{ marginTop: 16 }}>
+                                    <Text
+                                        style={[
+                                            styles.cardLabel,
+                                            {
+                                                color: theme.colors.textSecondary,
+                                                marginBottom: 12
+                                            }
+                                        ]}
+                                    >
+                                        GÊNEROS
+                                    </Text>
+
+                                    <View
+                                        style={{
+                                            flexDirection: 'row',
+                                            flexWrap: 'wrap',
+                                            gap: 8
+                                        }}
+                                    >
+                                        {generosTags.map(genero => (
+                                            <View
+                                                key={genero}
+                                                style={{
+                                                    backgroundColor: theme.colors.surfaceVariant,
+                                                    borderRadius: 20,
+                                                    paddingHorizontal: 13,
+                                                    paddingVertical: 8
+                                                }}
+                                            >
+                                                <Text
+                                                    style={{
+                                                        color: theme.colors.primary,
+                                                        fontSize: 12,
+                                                        fontWeight: '600'
+                                                    }}
+                                                >
+                                                    #{genero.replace(/\s+/g, '')}
+                                                </Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                </View>
+                            )}
+                        </View>
+                    )}
             </View>
         );
     }
@@ -919,7 +1110,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         >
                             PROGRESSO
                         </Text>
-
                         <Text
                             style={[
                                 styles.progressNumber,
@@ -933,10 +1123,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     <View
                         style={[
                             styles.progressTrack,
-                            {
-                                backgroundColor:
-                                    theme.colors.surfaceVariant
-                            }
+                            { backgroundColor: theme.colors.surfaceVariant }
                         ]}
                     >
                         <View
@@ -961,10 +1148,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 ? 'Concluído'
                                 : `${livro.pagina_atual || 0} de ${livro.total_paginas || '?'} páginas`}
                         </Text>
-
                         <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Editar página atual"
                             onPress={abrirEdicaoProgresso}
                             style={styles.editProgressButton}
                         >
@@ -973,7 +1157,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 size={17}
                                 color={theme.colors.primary}
                             />
-
                             <Text
                                 style={[
                                     styles.editProgressText,
@@ -993,21 +1176,18 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         valor={livro.dias_para_terminar || '—'}
                         theme={theme}
                     />
-
                     <StatCard
                         icon="repeat-outline"
                         titulo="Total de sessões"
                         valor={livro.total_sessoes}
                         theme={theme}
                     />
-
                     <StatCard
                         icon="time-outline"
                         titulo="Tempo de leitura"
                         valor={formatarTempo(livro.tempo_total_segundos)}
                         theme={theme}
                     />
-
                     <StatCard
                         icon="speedometer-outline"
                         titulo="Páginas / minuto"
@@ -1063,12 +1243,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 size="small"
                                 color={theme.colors.primary}
                             />
-
-                            <Text
-                                style={{
-                                    color: theme.colors.textSecondary
-                                }}
-                            >
+                            <Text style={{ color: theme.colors.textSecondary }}>
                                 Salvando avaliação...
                             </Text>
                         </View>
@@ -1157,10 +1332,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         icon="content-save-outline"
                         onPress={salvarResenha}
                         loading={salvandoResenha}
-                        disabled={
-                            salvandoResenha ||
-                            !resenhaAlterada
-                        }
+                        disabled={salvandoResenha || !resenhaAlterada}
                         style={styles.reviewButton}
                     >
                         Salvar opinião
@@ -1197,7 +1369,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 <Text style={{ color: theme.colors.text }}>
                     Livro não encontrado.
                 </Text>
-
                 <Button onPress={() => navigation.goBack()}>
                     Voltar
                 </Button>
@@ -1269,7 +1440,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     size={22}
                                     color={theme.colors.text}
                                 />
-
                                 <Text
                                     style={[
                                         styles.menuText,
@@ -1292,7 +1462,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     size={22}
                                     color={theme.colors.text}
                                 />
-
                                 <Text
                                     style={[
                                         styles.menuText,
@@ -1315,7 +1484,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     size={22}
                                     color={theme.colors.text}
                                 />
-
                                 <Text
                                     style={[
                                         styles.menuText,
@@ -1338,7 +1506,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     size={22}
                                     color={theme.colors.error}
                                 />
-
                                 <Text
                                     style={[
                                         styles.menuText,
@@ -1368,9 +1535,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             ]}
                         >
                             {salvandoImagem ? (
-                                <ActivityIndicator
-                                    color={theme.colors.primary}
-                                />
+                                <ActivityIndicator color={theme.colors.primary} />
                             ) : livro.lombada_url ? (
                                 <>
                                     <Image
@@ -1378,7 +1543,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                         resizeMode="cover"
                                         style={styles.heroSpine}
                                     />
-
                                     <View
                                         style={[
                                             styles.spineEdit,
@@ -1433,8 +1597,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     </Text>
 
                     <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Alterar status de leitura"
                         onPress={() => setDialogStatus(true)}
                         disabled={salvandoStatus}
                         style={[
@@ -1450,7 +1612,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             size={19}
                             color={theme.colors.primary}
                         />
-
                         <Text
                             style={[
                                 styles.statusButtonText,
@@ -1459,7 +1620,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         >
                             {statusAtual?.nome || 'Definir status'}
                         </Text>
-
                         <Ionicons
                             name="chevron-down"
                             size={17}
@@ -1472,10 +1632,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             <View
                                 style={[
                                     styles.mainProgressTrack,
-                                    {
-                                        backgroundColor:
-                                            theme.colors.surfaceVariant
-                                    }
+                                    { backgroundColor: theme.colors.surfaceVariant }
                                 ]}
                             >
                                 <View
@@ -1498,11 +1655,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 >
                                     {livro.pagina_atual || 0} / {livro.total_paginas} páginas · {progresso()}% completo
                                 </Text>
-
                                 <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Editar página atual"
-                                    accessibilityHint="Abre a edição manual do progresso de leitura"
                                     onPress={abrirEdicaoProgresso}
                                     style={styles.editProgressButton}
                                 >
@@ -1542,7 +1695,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                         : theme.colors.textSecondary
                                 }
                             />
-
                             <Text
                                 style={{
                                     color: aba === id
@@ -1583,7 +1735,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                         size={20}
                         color={theme.colors.primary}
                     />
-
                     <Text
                         style={[
                             styles.secondaryButtonText,
@@ -1606,9 +1757,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     ]}
                 >
                     {salvandoStatus ? (
-                        <ActivityIndicator
-                            color={theme.colors.onPrimary}
-                        />
+                        <ActivityIndicator color={theme.colors.onPrimary} />
                     ) : (
                         <Ionicons
                             name="play"
@@ -1616,7 +1765,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             color={theme.colors.onPrimary}
                         />
                     )}
-
                     <Text
                         style={[
                             styles.primaryButtonText,
@@ -1636,18 +1784,251 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
             <Portal>
                 <Dialog
+                    visible={dialogInformacoes}
+                    onDismiss={() => {
+                        if (!salvandoInformacoes) setDialogInformacoes(false);
+                    }}
+                    style={{ backgroundColor: theme.colors.surface }}
+                >
+                    <Dialog.Title style={{ color: theme.colors.text }}>
+                        Editar informações
+                    </Dialog.Title>
+
+                    <Dialog.Content>
+                        <ScrollView
+                            style={styles.informacoesScroll}
+                            keyboardShouldPersistTaps="handled"
+                            showsVerticalScrollIndicator={false}
+                        >
+                            <Text
+                                style={[
+                                    styles.informacoesHelper,
+                                    { color: theme.colors.textSecondary }
+                                ]}
+                            >
+                                As alterações serão visíveis apenas na sua biblioteca.
+                                Os dados do catálogo serão preservados.
+                            </Text>
+
+                            {CAMPOS_INFORMACOES.map(campo => (
+                                <View
+                                    key={campo.chave}
+                                    style={styles.informacoesCampo}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.informacoesLabel,
+                                            { color: theme.colors.text }
+                                        ]}
+                                    >
+                                        {campo.rotulo}
+                                    </Text>
+
+                                    {campo.chave === 'genero' ? (
+                                        <View>
+                                            <View
+                                                style={{
+                                                    flexDirection: 'row',
+                                                    flexWrap: 'wrap',
+                                                    gap: 8,
+                                                    marginBottom: 12
+                                                }}
+                                            >
+                                                {generosEdicao.map(genero => (
+                                                    <Pressable
+                                                        key={genero}
+                                                        disabled={salvandoInformacoes}
+                                                        onPress={() => removerGenero(genero)}
+                                                        style={{
+                                                            flexDirection: 'row',
+                                                            alignItems: 'center',
+                                                            gap: 7,
+                                                            backgroundColor: theme.colors.surfaceVariant,
+                                                            borderRadius: 20,
+                                                            paddingHorizontal: 12,
+                                                            paddingVertical: 8
+                                                        }}
+                                                    >
+                                                        <Text
+                                                            style={{
+                                                                color: theme.colors.primary,
+                                                                fontSize: 12,
+                                                                fontWeight: '600'
+                                                            }}
+                                                        >
+                                                            #{genero.replace(/\s+/g, '')}
+                                                        </Text>
+                                                        <Ionicons
+                                                            name="close-circle"
+                                                            size={17}
+                                                            color={theme.colors.textSecondary}
+                                                        />
+                                                    </Pressable>
+                                                ))}
+                                            </View>
+
+                                            <View
+                                                style={{
+                                                    flexDirection: 'row',
+                                                    alignItems: 'center',
+                                                    gap: 8
+                                                }}
+                                            >
+                                                <TextInput
+                                                    value={novoGenero}
+                                                    onChangeText={setNovoGenero}
+                                                    placeholder="Ex.: Fantasia"
+                                                    placeholderTextColor={theme.colors.textSecondary}
+                                                    maxLength={100}
+                                                    editable={!salvandoInformacoes}
+                                                    onSubmitEditing={adicionarGenero}
+                                                    returnKeyType="done"
+                                                    style={[
+                                                        styles.informacoesInput,
+                                                        {
+                                                            flex: 1,
+                                                            color: theme.colors.text,
+                                                            backgroundColor: theme.colors.background,
+                                                            borderColor: theme.colors.outline
+                                                        }
+                                                    ]}
+                                                />
+                                                <Pressable
+                                                    onPress={adicionarGenero}
+                                                    disabled={salvandoInformacoes}
+                                                    style={{
+                                                        width: 46,
+                                                        height: 46,
+                                                        borderRadius: 14,
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        backgroundColor: theme.colors.primary
+                                                    }}
+                                                >
+                                                    <Ionicons
+                                                        name="add"
+                                                        size={24}
+                                                        color={theme.colors.onPrimary}
+                                                    />
+                                                </Pressable>
+                                            </View>
+
+                                            <Text
+                                                style={{
+                                                    fontSize: 11,
+                                                    marginTop: 8,
+                                                    color: theme.colors.textSecondary
+                                                }}
+                                            >
+                                                Toque no + para adicionar ou no X para remover.
+                                            </Text>
+                                        </View>
+                                    ) : (
+                                        <TextInput
+                                            value={formInformacoes[campo.chave] ?? ''}
+                                            onChangeText={valor =>
+                                                alterarCampoInformacoes(
+                                                    campo.chave,
+                                                    valor
+                                                )
+                                            }
+                                            placeholder={campo.rotulo}
+                                            placeholderTextColor={theme.colors.textSecondary}
+                                            keyboardType={campo.numerico ? 'number-pad' : 'default'}
+                                            multiline={Boolean(campo.multiline)}
+                                            textAlignVertical={campo.multiline ? 'top' : 'center'}
+                                            maxLength={campo.limite || 9}
+                                            editable={!salvandoInformacoes}
+                                            style={[
+                                                styles.informacoesInput,
+                                                campo.multiline && styles.informacoesMultiline,
+                                                {
+                                                    color: theme.colors.text,
+                                                    backgroundColor: theme.colors.background,
+                                                    borderColor: theme.colors.outline
+                                                }
+                                            ]}
+                                        />
+                                    )}
+                                </View>
+                            ))}
+                        </ScrollView>
+                    </Dialog.Content>
+
+                    <Dialog.Actions>
+                        {Boolean(livro.possui_personalizacoes) && (
+                            <Button
+                                disabled={salvandoInformacoes}
+                                textColor={theme.colors.textSecondary}
+                                onPress={() => {
+                                    setDialogInformacoes(false);
+                                    setDialogRestaurarInformacoes(true);
+                                }}
+                            >
+                                Restaurar
+                            </Button>
+                        )}
+                        <Button
+                            disabled={salvandoInformacoes}
+                            onPress={() => setDialogInformacoes(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            loading={salvandoInformacoes}
+                            disabled={salvandoInformacoes}
+                            onPress={salvarInformacoes}
+                        >
+                            Salvar
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+
+                <Dialog
+                    visible={dialogRestaurarInformacoes}
+                    onDismiss={() => {
+                        if (!restaurandoInformacoes) {
+                            setDialogRestaurarInformacoes(false);
+                        }
+                    }}
+                    style={{ backgroundColor: theme.colors.surface }}
+                >
+                    <Dialog.Title style={{ color: theme.colors.text }}>
+                        Restaurar dados do catálogo?
+                    </Dialog.Title>
+                    <Dialog.Content>
+                        <Text style={{ color: theme.colors.textSecondary }}>
+                            Suas informações personalizadas serão removidas.
+                            O progresso, as notas e a resenha serão mantidos.
+                        </Text>
+                    </Dialog.Content>
+                    <Dialog.Actions>
+                        <Button
+                            disabled={restaurandoInformacoes}
+                            onPress={() => setDialogRestaurarInformacoes(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            loading={restaurandoInformacoes}
+                            disabled={restaurandoInformacoes}
+                            onPress={restaurarInformacoes}
+                        >
+                            Restaurar
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+
+                <Dialog
                     visible={dialogProgresso}
                     onDismiss={() => {
-                        if (!salvandoProgresso) {
-                            setDialogProgresso(false);
-                        }
+                        if (!salvandoProgresso) setDialogProgresso(false);
                     }}
                     style={{ backgroundColor: theme.colors.surface }}
                 >
                     <Dialog.Title style={{ color: theme.colors.text }}>
                         Editar progresso
                     </Dialog.Title>
-
                     <Dialog.Content>
                         <Text
                             style={[
@@ -1656,10 +2037,8 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             ]}
                         >
                             Em qual página você está? Este ajuste não altera
-                            o tempo de leitura, o histórico de sessões ou
-                            o status do livro.
+                            o tempo, as sessões ou o status do livro.
                         </Text>
-
                         <TextInput
                             value={paginaNova}
                             onChangeText={setPaginaNova}
@@ -1678,7 +2057,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 }
                             ]}
                         />
-
                         <Text
                             style={[
                                 styles.editProgressLimit,
@@ -1688,20 +2066,17 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             Página máxima: {livro.total_paginas}
                         </Text>
                     </Dialog.Content>
-
                     <Dialog.Actions>
                         <Button
-                            onPress={() => setDialogProgresso(false)}
                             disabled={salvandoProgresso}
-                            textColor={theme.colors.textSecondary}
+                            onPress={() => setDialogProgresso(false)}
                         >
                             Cancelar
                         </Button>
-
                         <Button
-                            onPress={salvarProgresso}
                             loading={salvandoProgresso}
                             disabled={salvandoProgresso}
+                            onPress={salvarProgresso}
                         >
                             Salvar
                         </Button>
@@ -1711,16 +2086,13 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 <Dialog
                     visible={dialogStatus}
                     onDismiss={() => {
-                        if (!salvandoStatus) {
-                            setDialogStatus(false);
-                        }
+                        if (!salvandoStatus) setDialogStatus(false);
                     }}
                     style={{ backgroundColor: theme.colors.surface }}
                 >
                     <Dialog.Title style={{ color: theme.colors.text }}>
                         Status de leitura
                     </Dialog.Title>
-
                     <Dialog.Content>
                         <Text
                             style={[
@@ -1760,7 +2132,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                                 : theme.colors.textSecondary
                                         }
                                     />
-
                                     <Text
                                         style={[
                                             styles.statusOptionText,
@@ -1769,7 +2140,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     >
                                         {opcao.nome}
                                     </Text>
-
                                     {selecionado && (
                                         <Ionicons
                                             name="checkmark-circle"
@@ -1781,11 +2151,10 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             );
                         })}
                     </Dialog.Content>
-
                     <Dialog.Actions>
                         <Button
-                            onPress={() => setDialogStatus(false)}
                             disabled={salvandoStatus}
+                            onPress={() => setDialogStatus(false)}
                         >
                             Fechar
                         </Button>
@@ -1795,16 +2164,13 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 <Dialog
                     visible={dialogAparencia}
                     onDismiss={() => {
-                        if (!salvandoImagem) {
-                            setDialogAparencia(false);
-                        }
+                        if (!salvandoImagem) setDialogAparencia(false);
                     }}
                     style={{ backgroundColor: theme.colors.surface }}
                 >
                     <Dialog.Title style={{ color: theme.colors.text }}>
                         Personalizar aparência
                     </Dialog.Title>
-
                     <Dialog.Content>
                         <ScrollView
                             showsVerticalScrollIndicator={false}
@@ -1818,7 +2184,7 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             >
                                 Se o livro não tiver uma imagem cadastrada,
                                 a primeira poderá ser usada por todos.
-                                Se já houver uma imagem, sua alteração ficará
+                                Se já houver uma imagem, a alteração ficará
                                 apenas na sua conta.
                             </Text>
 
@@ -1836,7 +2202,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 >
                                     Capa
                                 </Text>
-
                                 <BookCover
                                     uri={livro.capa_url}
                                     isbn={livro.isbn}
@@ -1844,7 +2209,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                     style={styles.appearanceCover}
                                     iconSize={28}
                                 />
-
                                 <Text
                                     style={[
                                         styles.appearanceStatus,
@@ -1857,7 +2221,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                             ? 'Capa principal do livro'
                                             : 'Sem capa cadastrada'}
                                 </Text>
-
                                 <Button
                                     mode="outlined"
                                     icon="image-outline"
@@ -1867,13 +2230,10 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 >
                                     Trocar capa
                                 </Button>
-
                                 {!!livro.capa_personalizada_url && (
                                     <Button
                                         disabled={salvandoImagem}
-                                        onPress={() =>
-                                            restaurarAparencia('capa')
-                                        }
+                                        onPress={() => restaurarAparencia('capa')}
                                     >
                                         Usar capa original
                                     </Button>
@@ -1894,7 +2254,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 >
                                     Lombada
                                 </Text>
-
                                 {livro.lombada_url ? (
                                     <Image
                                         source={{ uri: livro.lombada_url }}
@@ -1916,7 +2275,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                         />
                                     </View>
                                 )}
-
                                 <Text
                                     style={[
                                         styles.appearanceStatus,
@@ -1929,7 +2287,6 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                             ? 'Lombada principal do livro'
                                             : 'Sem lombada cadastrada'}
                                 </Text>
-
                                 <Button
                                     mode="outlined"
                                     icon="image-outline"
@@ -1939,13 +2296,10 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                                 >
                                     Trocar lombada
                                 </Button>
-
                                 {!!livro.lombada_personalizada_url && (
                                     <Button
                                         disabled={salvandoImagem}
-                                        onPress={() =>
-                                            restaurarAparencia('lombada')
-                                        }
+                                        onPress={() => restaurarAparencia('lombada')}
                                     >
                                         Usar lombada original
                                     </Button>
@@ -1954,22 +2308,14 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 
                             {salvandoImagem && (
                                 <View style={styles.savingArea}>
-                                    <ActivityIndicator
-                                        color={theme.colors.primary}
-                                    />
-
-                                    <Text
-                                        style={{
-                                            color: theme.colors.textSecondary
-                                        }}
-                                    >
+                                    <ActivityIndicator color={theme.colors.primary} />
+                                    <Text style={{ color: theme.colors.textSecondary }}>
                                         Salvando imagem...
                                     </Text>
                                 </View>
                             )}
                         </ScrollView>
                     </Dialog.Content>
-
                     <Dialog.Actions>
                         <Button
                             disabled={salvandoImagem}
@@ -1988,20 +2334,16 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     <Dialog.Title style={{ color: theme.colors.text }}>
                         Remover da biblioteca?
                     </Dialog.Title>
-
                     <Dialog.Content>
                         <Text style={{ color: theme.colors.textSecondary }}>
                             Deseja remover "{livro.titulo}" da sua biblioteca?
-                            O histórico relacionado a esse livro também
-                            poderá ser afetado.
+                            O histórico relacionado também poderá ser afetado.
                         </Text>
                     </Dialog.Content>
-
                     <Dialog.Actions>
                         <Button onPress={() => setDialogRemover(false)}>
                             Cancelar
                         </Button>
-
                         <Button
                             onPress={remover}
                             textColor={theme.colors.error}
@@ -2019,13 +2361,11 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                     <Dialog.Title style={{ color: theme.colors.text }}>
                         Não foi possível concluir
                     </Dialog.Title>
-
                     <Dialog.Content>
                         <Text style={{ color: theme.colors.textSecondary }}>
                             {erro}
                         </Text>
                     </Dialog.Content>
-
                     <Dialog.Actions>
                         <Button onPress={() => setErro('')}>
                             OK
@@ -2296,6 +2636,65 @@ const styles = StyleSheet.create({
         marginTop: 9,
         fontSize: 28,
         fontWeight: '700'
+    },
+    informacoesActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        marginBottom: 16
+    },
+    informacoesHeaderText: {
+        flex: 1
+    },
+    informacoesSectionTitle: {
+        fontSize: 17,
+        fontWeight: '700'
+    },
+    informacoesSubtitle: {
+        fontSize: 11,
+        marginTop: 4
+    },
+    informacoesEditButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        borderWidth: 1,
+        borderRadius: 14,
+        paddingHorizontal: 12,
+        paddingVertical: 9
+    },
+    informacoesEditText: {
+        fontSize: 13,
+        fontWeight: '700'
+    },
+    informacoesScroll: {
+        maxHeight: 430
+    },
+    informacoesHelper: {
+        fontSize: 12,
+        lineHeight: 18,
+        marginBottom: 16
+    },
+    informacoesCampo: {
+        marginBottom: 13
+    },
+    informacoesLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        marginBottom: 6
+    },
+    informacoesInput: {
+        height: 48,
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        fontSize: 14
+    },
+    informacoesMultiline: {
+        minHeight: 130,
+        height: 130,
+        paddingTop: 12
     },
     metadata: {
         fontSize: 14,
