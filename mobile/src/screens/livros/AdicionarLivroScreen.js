@@ -10,6 +10,7 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    TextInput,
     View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -997,15 +998,23 @@ export default function AdicionarLivroScreen({
 
             cacheCategorias.current.set(id, dados);
             aplicarDadosCategoria(id, dados);
+
         } catch (error) {
-            if (
-                numero === requisicaoAtual.current
-            ) {
+            if (numero === requisicaoAtual.current) {
+                const mensagem = mensagemDoErro(error);
+
+                const falhaTemporaria =
+                    mensagem.includes('503') ||
+                    mensagem.includes('429') ||
+                    mensagem.includes('Não foi possível pesquisar o catálogo');
+
                 setErro(
-                    mensagemDoErro(
-                        error,
-                        'Não foi possível carregar a categoria.'
-                    )
+                    falhaTemporaria
+                        ? 'O catálogo está temporariamente indisponível. Tente novamente em alguns instantes ou pesquise um livro pelo nome.'
+                        : mensagemDoErro(
+                            error,
+                            'Não foi possível carregar a categoria.'
+                        )
                 );
             }
         } finally {
@@ -2383,46 +2392,78 @@ export default function AdicionarLivroScreen({
         return (
             <View style={styles.catalogTop}>
                 {renderCabecalho()}
-
                 <View style={styles.searchRow}>
-                    <View style={styles.searchInput}>
-                        <CrownlyInput
+                    <View
+                        style={[
+                            styles.searchInput,
+                            {
+                                height: 50,
+                                minWidth: 0,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                backgroundColor: theme.colors.surface,
+                                borderColor: theme.colors.outline,
+                                borderWidth: 1,
+                                borderRadius: 17,
+                                paddingHorizontal: 14
+                            }
+                        ]}
+                    >
+                        <Ionicons
+                            name="search-outline"
+                            size={20}
+                            color={theme.colors.textSecondary}
+                            style={{ marginRight: 10 }}
+                        />
+
+                        <TextInput
                             value={busca}
-                            onChangeText={
-                                alterarBusca
-                            }
+                            onChangeText={alterarBusca}
                             placeholder="Buscar livros, autores..."
-                            icon="search-outline"
+                            placeholderTextColor={theme.colors.textSecondary}
                             returnKeyType="search"
-                            onSubmitEditing={
-                                pesquisarCatalogo
-                            }
+                            onSubmitEditing={pesquisarCatalogo}
+                            autoCorrect={false}
+                            autoCapitalize="none"
+                            style={{
+                                flex: 1,
+                                minWidth: 0,
+                                height: 48,
+                                paddingVertical: 0,
+                                paddingHorizontal: 0,
+                                margin: 0,
+                                fontSize: 14,
+                                color: theme.colors.text,
+                                textAlignVertical: 'center',
+                                includeFontPadding: false
+                            }}
                         />
                     </View>
 
                     <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Pesquisar livros"
                         onPress={pesquisarCatalogo}
                         disabled={carregando}
                         style={({ pressed }) => [
                             styles.searchButton,
                             {
-                                backgroundColor:
-                                    theme.colors.primary,
-                                opacity:
-                                    carregando
-                                        ? 0.65
-                                        : pressed
-                                            ? 0.78
-                                            : 1
+                                width: 50,
+                                height: 50,
+                                borderRadius: 17,
+                                backgroundColor: theme.colors.primary,
+                                opacity: carregando
+                                    ? 0.65
+                                    : pressed
+                                        ? 0.78
+                                        : 1
                             }
                         ]}
                     >
                         <Ionicons
                             name="search"
                             size={23}
-                            color={
-                                theme.colors.onPrimary
-                            }
+                            color={theme.colors.onPrimary}
                         />
                     </Pressable>
                 </View>

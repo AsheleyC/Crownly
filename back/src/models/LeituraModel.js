@@ -11,11 +11,11 @@ async function buscarLivrosLendo(usuarioId) {
         `SELECT
             b.id AS biblioteca_id,
             l.id AS livro_id,
-            l.titulo,
-            l.autor,
+            COALESCE(NULLIF(b.titulo_personalizado, ''), l.titulo) AS titulo,
+            COALESCE(NULLIF(b.autor_personalizado, ''), l.autor) AS autor,
             COALESCE(NULLIF(b.capa_personalizada_url, ''), l.capa_url) AS capa_url,
-            l.total_paginas,
-            l.isbn,
+            COALESCE(b.total_paginas_personalizado, l.total_paginas) AS total_paginas,
+            COALESCE(NULLIF(b.isbn_personalizado, ''), l.isbn) AS isbn,
             b.pagina_atual,
             b.status,
             b.formato
@@ -26,6 +26,7 @@ async function buscarLivrosLendo(usuarioId) {
          ORDER BY b.atualizado_em DESC`,
         [usuarioId]
     );
+
     return livros;
 }
 
@@ -43,13 +44,16 @@ async function buscarMetaDiaria(usuarioId) {
          LIMIT 1`,
         [usuarioId]
     );
+
     return metas[0] ? Number(metas[0].valor_meta) : 40;
 }
 
 async function salvarMetaDiaria(usuarioId, minutos) {
     const connection = await pool.getConnection();
+
     try {
         await connection.beginTransaction();
+
         await connection.query(
             `UPDATE metas
              SET ativa = 0
@@ -59,13 +63,16 @@ async function salvarMetaDiaria(usuarioId, minutos) {
              AND ativa = 1`,
             [usuarioId]
         );
+
         await connection.query(
             `INSERT INTO metas
              (usuario_id, valor_meta, unidade, periodicidade, data_inicio, data_fim, ativa)
              VALUES (?, ?, 'minutos', 'diaria', CURDATE(), NULL, 1)`,
             [usuarioId, minutos]
         );
+
         await connection.commit();
+
         return minutos;
     } catch (error) {
         await connection.rollback();
@@ -117,6 +124,7 @@ async function salvarMetaSemanal(usuarioId, minutos) {
         );
 
         await connection.commit();
+
         return minutos;
     } catch (error) {
         await connection.rollback();
@@ -148,6 +156,7 @@ async function buscarTempoHoje(usuarioId) {
          AND DATE(iniciado_em) = CURDATE()`,
         [usuarioId]
     );
+
     return Number(resultado[0].total) || 0;
 }
 
@@ -160,6 +169,7 @@ async function buscarDiasSemana(usuarioId) {
          ORDER BY data`,
         [usuarioId]
     );
+
     return dias.map(item => item.data);
 }
 
@@ -168,6 +178,7 @@ async function buscarSessao(usuarioId, sessaoId = null) {
         's.usuario_id = ?',
         's.finalizado_em IS NULL'
     ];
+
     const parametros = [usuarioId];
 
     if (sessaoId) {
@@ -184,11 +195,11 @@ async function buscarSessao(usuarioId, sessaoId = null) {
             s.tempo_pausado_segundos,
             s.pagina_inicial,
             b.pagina_atual,
-            l.titulo,
-            l.autor,
+            COALESCE(NULLIF(b.titulo_personalizado, ''), l.titulo) AS titulo,
+            COALESCE(NULLIF(b.autor_personalizado, ''), l.autor) AS autor,
             COALESCE(NULLIF(b.capa_personalizada_url, ''), l.capa_url) AS capa_url,
-            l.total_paginas,
-            l.isbn,
+            COALESCE(b.total_paginas_personalizado, l.total_paginas) AS total_paginas,
+            COALESCE(NULLIF(b.isbn_personalizado, ''), l.isbn) AS isbn,
             GREATEST(
                 TIMESTAMPDIFF(
                     SECOND,
@@ -224,7 +235,10 @@ async function iniciarSessao(usuarioId, livroId) {
     }
 
     const [biblioteca] = await pool.query(
-        `SELECT b.id, b.pagina_atual, l.total_paginas
+        `SELECT
+            b.id,
+            b.pagina_atual,
+            COALESCE(b.total_paginas_personalizado, l.total_paginas) AS total_paginas
          FROM biblioteca b
          INNER JOIN livros l ON l.id = b.livro_id
          WHERE b.usuario_id = ?
@@ -271,6 +285,7 @@ async function pausarSessao(usuarioId, sessaoId) {
     const sessao = await buscarSessao(usuarioId, sessaoId);
 
     if (!sessao) return null;
+
     if (sessao.pausada_em) return sessao;
 
     await pool.query(
@@ -290,6 +305,7 @@ async function continuarSessao(usuarioId, sessaoId) {
     const sessao = await buscarSessao(usuarioId, sessaoId);
 
     if (!sessao) return null;
+
     if (!sessao.pausada_em) return sessao;
 
     await pool.query(
@@ -332,7 +348,7 @@ async function finalizarSessao(
                     ELSE GREATEST(TIMESTAMPDIFF(SECOND, s.pausada_em, NOW()), 0)
                 END AS pausa_atual_segundos,
                 b.pagina_atual,
-                l.total_paginas
+                COALESCE(b.total_paginas_personalizado, l.total_paginas) AS total_paginas
              FROM sessoes_leitura s
              INNER JOIN biblioteca b ON b.usuario_id = s.usuario_id AND b.livro_id = s.livro_id
              INNER JOIN livros l ON l.id = s.livro_id
@@ -349,10 +365,13 @@ async function finalizarSessao(
         }
 
         const sessao = sessoes[0];
+
         const paginaInicial =
             Number(sessao.pagina_inicial) || 0;
+
         const totalPaginas =
             Number(sessao.total_paginas) || 0;
+
         const valorRecebido = String(
             paginaFinalRecebida ?? ''
         ).trim();
@@ -364,6 +383,12 @@ async function finalizarSessao(
         }
 
         const paginaFinal = Number(valorRecebido);
+
+        if (!Number.isSafeInteger(paginaFinal)) {
+            throw criarErro(
+                'Informe uma página final válida.'
+            );
+        }
 
         if (paginaFinal < paginaInicial) {
             throw criarErro(
@@ -382,22 +407,28 @@ async function finalizarSessao(
 
         const pausaAnterior =
             Number(sessao.tempo_pausado_segundos) || 0;
+
         const pausaAtual =
             Number(sessao.pausa_atual_segundos) || 0;
+
         const tempoPausado =
             pausaAnterior + pausaAtual;
+
         const tempoTotal = Math.max(
             Number(sessao.tempo_total_decorrido) || 0,
             0
         );
+
         const duracao = Math.max(
             tempoTotal - tempoPausado,
             0
         );
+
         const paginasLidas = Math.max(
             paginaFinal - paginaInicial,
             0
         );
+
         const concluido =
             totalPaginas > 0 &&
             paginaFinal >= totalPaginas;

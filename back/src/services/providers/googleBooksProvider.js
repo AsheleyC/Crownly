@@ -9,6 +9,14 @@ const MAX_TENTATIVAS_429 = 1;
 const TIMEOUT_MS = 15000;
 const TAMANHO_LOTE = 40;
 
+const MAX_TENTATIVAS_503 = 2;
+const ESPERA_INICIAL_503 = 2000;
+const TEMPO_PAUSA_503 = 30000;
+const CACHE_RESERVA_TEMPO = 24 * 60 * 60 * 1000;
+
+const cacheReserva = new Map();
+let bloqueado503Ate = 0;
+
 const cache = new Map();
 const pendentes = new Map();
 
@@ -235,8 +243,15 @@ async function comCache(chave, carregar) {
     const tarefa = Promise.resolve()
         .then(carregar)
         .then(valor => {
+            const agora = Date.now();
+
             cache.set(chave, {
-                criadoEm: Date.now(),
+                criadoEm: agora,
+                valor
+            });
+
+            cacheReserva.set(chave, {
+                criadoEm: agora,
                 valor
             });
 
@@ -246,9 +261,39 @@ async function comCache(chave, carregar) {
                 );
             }
 
+            while (cacheReserva.size > CACHE_LIMITE) {
+                cacheReserva.delete(
+                    cacheReserva.keys().next().value
+                );
+            }
+
             return valor;
         })
-        .finally(() => pendentes.delete(chave));
+        .catch(error => {
+            const reserva = cacheReserva.get(chave);
+
+            const erroTemporario =
+                error?.status === 503 ||
+                error?.status === 429;
+
+            if (
+                erroTemporario &&
+                reserva &&
+                Date.now() - reserva.criadoEm <
+                    CACHE_RESERVA_TEMPO
+            ) {
+                console.warn(
+                    'Google Books: usando resultado anterior em cache.'
+                );
+
+                return reserva.valor;
+            }
+
+            throw error;
+        })
+        .finally(() => {
+            pendentes.delete(chave);
+        });
 
     pendentes.set(chave, tarefa);
 
@@ -334,14 +379,15 @@ function erroGoogle(status) {
     return erro;
 }
 
-async function requisitarDireto(
-    url,
-    tentativa = 0
-) {
-    // Não enviar novas consultas enquanto o Google
-    // estiver em pausa por excesso de requisições.
-    if (Date.now() < bloqueado429Ate) {
+async function requisitarDireto(url, tentativa = 0) {
+    const agora = Date.now();
+
+    if (agora < bloqueado429Ate) {
         throw erroGoogle(429);
+    }
+
+    if (agora < bloqueado503Ate) {
+        throw erroGoogle(503);
     }
 
     const controller = new AbortController();
@@ -373,6 +419,7 @@ async function requisitarDireto(
     }
 
     if (resposta.ok) {
+        bloqueado503Ate = 0;
         return resposta.json();
     }
 
@@ -386,18 +433,14 @@ async function requisitarDireto(
             retryAfter ?? ESPERA_PADRAO_429
         );
 
-        // Evita novas chamadas sucessivas quando
-        // o Google continua respondendo 429.
         if (
             tentativa >= MAX_TENTATIVAS_429 ||
             espera > 15000
         ) {
-            bloqueado429Ate =
-                Date.now() +
-                Math.max(
-                    TEMPO_PAUSA_429,
-                    espera
-                );
+            bloqueado429Ate = Date.now() + Math.max(
+                TEMPO_PAUSA_429,
+                espera
+            );
 
             throw erroGoogle(429);
         }
@@ -410,16 +453,32 @@ async function requisitarDireto(
         );
     }
 
-    if (
-        resposta.status === 503 &&
-        tentativa < 1
-    ) {
-        await esperar(2000);
-
-        return requisitarDireto(
-            url,
-            tentativa + 1
+    if (resposta.status === 503) {
+        const retryAfter = obterTempoRetryAfter(
+            resposta.headers?.get?.('retry-after')
         );
+
+        if (tentativa < MAX_TENTATIVAS_503) {
+            const espera = Math.min(
+                Math.max(
+                    ESPERA_INICIAL_503 * (2 ** tentativa),
+                    retryAfter ?? 0
+                ),
+                15000
+            );
+
+            await esperar(espera);
+
+            return requisitarDireto(
+                url,
+                tentativa + 1
+            );
+        }
+
+        bloqueado503Ate =
+            Date.now() + TEMPO_PAUSA_503;
+
+        throw erroGoogle(503);
     }
 
     throw erroGoogle(resposta.status);
