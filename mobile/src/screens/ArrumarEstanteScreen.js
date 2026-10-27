@@ -26,6 +26,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import CrownlyInput from '../components/CrownlyInput';
+import DecoracoesPrateleira from '../components/DecoracoesPrateleira';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -2192,6 +2193,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
                             />
                         </Pressable>
                     </ScrollView>
+
+                    <DecoracoesPrateleira
+                        estanteId={estante.id}
+                        editavel
+                    />
 
                     <View style={styles.prateleira}>
                         <View style={styles.tabuado} />
