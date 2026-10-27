@@ -403,6 +403,10 @@ function consultasCategoria(id, pagina, preferencias) {
         ? generos[(pagina - 1) % generos.length]
         : id;
 
+    const categoria = CATEGORIAS.find(
+        item => item.id === genero
+    );
+
     const autores = DESTAQUES_GENEROS[genero] || [];
 
     const indiceAutor = Math.floor(
@@ -414,17 +418,29 @@ function consultasCategoria(id, pagina, preferencias) {
         ? autores[indiceAutor % autores.length]
         : null;
 
-    const categoria = CATEGORIAS.find(
-        item => item.id === genero
-    );
-
     const consultaAssunto =
         categoria?.query || 'subject:fiction';
 
+    // Evita consultar autor e categoria simultaneamente.
+    // A cada página é escolhida uma fonte de recomendações.
+    if (autor && pagina % 2 === 1) {
+        return [
+            {
+                termo: autor,
+                pagina: 1
+            }
+        ];
+    }
+
     return [
-        autor ? { termo: autor, pagina: 1 } : null,
-        { termo: consultaAssunto, pagina }
-    ].filter(Boolean);
+        {
+            termo: consultaAssunto,
+            pagina: Math.max(
+                1,
+                Math.ceil(pagina / 2)
+            )
+        }
+    ];
 }
 
 async function obterPaginaCategoria(
