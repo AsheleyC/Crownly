@@ -1,3 +1,4 @@
+
 import React, { useCallback, useRef, useState } from 'react';
 import {
     Animated,
@@ -277,6 +278,7 @@ function GrupoArrastavel({
 
                 arrasteAtivoRef.current = false;
                 modoRef.current = null;
+                dadosRef.current.aoPressionar?.(false);
             },
 
             onPanResponderTerminate: () => {
@@ -284,6 +286,7 @@ function GrupoArrastavel({
                 modoRef.current = null;
 
                 dadosRef.current.aoSoltar?.(null);
+                dadosRef.current.aoPressionar?.(false);
             }
         })
     ).current;
@@ -400,6 +403,14 @@ function GrupoArrastavel({
                         accessibilityRole="button"
                         accessibilityLabel="Segure para mover a pilha inteira"
                         delayLongPress={300}
+                        onPressIn={() =>
+                            dadosRef.current.aoPressionar?.(true)
+                        }
+                        onPressOut={() => {
+                            if (!arrasteAtivoRef.current) {
+                                dadosRef.current.aoPressionar?.(false);
+                            }
+                        }}
                         onLongPress={evento =>
                             iniciar('grupo', null, evento)
                         }
@@ -444,6 +455,12 @@ function GrupoArrastavel({
                             delayLongPress={300}
                             onPressIn={() => {
                                 ignorarCliqueRef.current = false;
+                                dadosRef.current.aoPressionar?.(true);
+                            }}
+                            onPressOut={() => {
+                                if (!arrasteAtivoRef.current) {
+                                    dadosRef.current.aoPressionar?.(false);
+                                }
                             }}
                             onLongPress={evento =>
                                 iniciar(
@@ -484,6 +501,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
     const [arrastando, setArrastando] = useState(null);
     const [prateleiraDestacada, setPrateleiraDestacada] = useState(null);
     const [visualFlutuante, setVisualFlutuante] = useState(null);
+    const [interagindoLivro, setInteragindoLivro] = useState(false);
 
     const medidasRef = useRef({});
     const bloqueioRef = useRef(false);
@@ -520,6 +538,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
                 try {
                     setCarregando(true);
+
                     const dados = await api('/estantes', {
                         headers: {
                             Authorization: `Bearer ${token}`
@@ -1992,6 +2011,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     aoIniciar={iniciarArraste}
                     aoMover={acompanharArraste}
                     aoSoltar={soltarGrupo}
+                    aoPressionar={setInteragindoLivro}
                 />
             </View>
         );
@@ -2153,7 +2173,10 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     <View style={styles.areaDecoravel}>
                         <ScrollView
                             horizontal
-                            scrollEnabled={!arrastando}
+                            scrollEnabled={
+                                !arrastando &&
+                                !interagindoLivro
+                            }
                             showsHorizontalScrollIndicator={false}
                             scrollEventThrottle={16}
                             onScroll={evento => {
@@ -2200,7 +2223,6 @@ export default function ArrumarEstanteScreen({ navigation }) {
                             estanteId={estante.id}
                             editavel
                         />
-
                     </View>
 
                     <View style={styles.prateleira}>
@@ -2247,7 +2269,7 @@ export default function ArrumarEstanteScreen({ navigation }) {
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
-                scrollEnabled={!arrastando}
+                scrollEnabled={!arrastando && !interagindoLivro}
                 contentContainerStyle={styles.content}
             >
                 <View style={styles.header}>

@@ -4,7 +4,6 @@ import React, {
     useState
 } from 'react';
 import {
-    Animated,
     Modal,
     PanResponder,
     Pressable,
@@ -31,21 +30,20 @@ function limitar(valor, minimo, maximo) {
 }
 
 function obterPosicao(registro) {
+    const numero = Number(registro.xPercent);
+
     if (
         registro.xPercent !== null &&
         registro.xPercent !== undefined &&
-        registro.xPercent !== ''
+        registro.xPercent !== '' &&
+        Number.isFinite(numero)
     ) {
-        const numero = Number(registro.xPercent);
-
-        if (Number.isFinite(numero)) {
-            return limitar(numero, 0, 100);
-        }
+        return limitar(numero, 0, 100);
     }
 
-    const indice = Number(registro.posicao) || 0;
-
-    return POSICOES_INICIAIS[indice] ?? 50;
+    return POSICOES_INICIAIS[
+        Number(registro.posicao) || 0
+    ] ?? 50;
 }
 
 function TrilhaPosicao({
@@ -60,27 +58,21 @@ function TrilhaPosicao({
         obterPosicao(registro)
     );
 
-    const deslocamento = useRef(
-        new Animated.Value(0)
-    ).current;
-
     const dadosRef = useRef({
-        largura: 0,
         percentual: obterPosicao(registro),
         inicial: obterPosicao(registro),
+        largura: 0,
         bloqueado: false,
         aoMover: null,
         unidadeId: registro.unidadeId
     });
-
-    const posicaoBanco = obterPosicao(registro);
 
     dadosRef.current.largura = largura;
     dadosRef.current.bloqueado = bloqueado;
     dadosRef.current.aoMover = aoMover;
     dadosRef.current.unidadeId = registro.unidadeId;
 
-    function atualizarPercentual(valor) {
+    function mudarVisual(valor) {
         const novo = limitar(valor, 0, 100);
 
         dadosRef.current.percentual = novo;
@@ -89,74 +81,44 @@ function TrilhaPosicao({
         return novo;
     }
 
-    const panResponder = useRef(
+    const responder = useRef(
         PanResponder.create({
-            onStartShouldSetPanResponder: () => {
-                return !dadosRef.current.bloqueado;
-            },
-            onMoveShouldSetPanResponder: (_, gesto) => {
-                return (
-                    !dadosRef.current.bloqueado &&
-                    Math.abs(gesto.dx) > 3 &&
-                    Math.abs(gesto.dx) >
-                    Math.abs(gesto.dy)
-                );
-            },
+            onStartShouldSetPanResponder: () =>
+                !dadosRef.current.bloqueado,
+            onMoveShouldSetPanResponder: (_, gesto) =>
+                !dadosRef.current.bloqueado &&
+                Math.abs(gesto.dx) > 3,
             onPanResponderGrant: () => {
                 dadosRef.current.inicial =
                     dadosRef.current.percentual;
-
-                deslocamento.setValue(0);
             },
             onPanResponderMove: (_, gesto) => {
-                const larguraAtual =
-                    dadosRef.current.largura;
+                if (dadosRef.current.bloqueado) return;
 
                 const percurso = Math.max(
                     1,
-                    larguraAtual - TAMANHO_DECORACAO
+                    dadosRef.current.largura -
+                    TAMANHO_DECORACAO
                 );
 
-                if (larguraAtual <= 0) return;
-
-                const variacao =
-                    gesto.dx / percurso * 100;
-
-                const novo = limitar(
-                    dadosRef.current.inicial + variacao,
-                    0,
-                    100
+                mudarVisual(
+                    dadosRef.current.inicial +
+                    gesto.dx * 100 / percurso
                 );
-
-                deslocamento.setValue(
-                    gesto.dx
-                );
-
-                atualizarPercentual(novo);
             },
             onPanResponderRelease: (_, gesto) => {
-                const larguraAtual =
-                    dadosRef.current.largura;
+                if (dadosRef.current.bloqueado) return;
 
                 const percurso = Math.max(
                     1,
-                    larguraAtual - TAMANHO_DECORACAO
+                    dadosRef.current.largura -
+                    TAMANHO_DECORACAO
                 );
 
-                if (larguraAtual <= 0) return;
-
-                const variacao =
-                    gesto.dx / percurso * 100;
-
-                const novo = limitar(
-                    dadosRef.current.inicial + variacao,
-                    0,
-                    100
+                const novo = mudarVisual(
+                    dadosRef.current.inicial +
+                    gesto.dx * 100 / percurso
                 );
-
-                deslocamento.setValue(0);
-
-                atualizarPercentual(novo);
 
                 if (
                     Math.abs(
@@ -170,9 +132,7 @@ function TrilhaPosicao({
                 }
             },
             onPanResponderTerminate: () => {
-                deslocamento.setValue(0);
-
-                atualizarPercentual(
+                mudarVisual(
                     dadosRef.current.inicial
                 );
             },
@@ -180,36 +140,25 @@ function TrilhaPosicao({
         })
     ).current;
 
-    function moverPorBotao(diferenca) {
+    function moverPorBotao(passo) {
         if (bloqueado) return;
 
-        const novo = atualizarPercentual(
-            dadosRef.current.percentual + diferenca
-        );
+        const anterior = dadosRef.current.percentual;
+        const novo = mudarVisual(anterior + passo);
 
-        if (
-            Math.abs(
-                novo - dadosRef.current.percentualSalvo
-            ) < 0.01
-        ) {
-            return;
+        if (Math.abs(novo - anterior) >= 0.01) {
+            aoMover(
+                registro.unidadeId,
+                Number(novo.toFixed(2))
+            );
         }
-
-        aoMover(
-            registro.unidadeId,
-            Number(novo.toFixed(2))
-        );
     }
 
-    dadosRef.current.percentualSalvo = posicaoBanco;
-
-    const percurso = Math.max(
-        0,
-        largura - TAMANHO_DECORACAO
-    );
-
     const posicaoPixels =
-        percurso * percentual / 100;
+        Math.max(
+            0,
+            largura - TAMANHO_DECORACAO
+        ) * percentual / 100;
 
     return (
         <View
@@ -230,12 +179,13 @@ function TrilhaPosicao({
                     />
                     <Text
                         variant="titleSmall"
-                        style={styles.nomeTexto}
                         numberOfLines={1}
+                        style={styles.nomeTexto}
                     >
                         {item.nome || 'Decoração'}
                     </Text>
                 </View>
+
                 <Text
                     variant="labelMedium"
                     style={{
@@ -248,12 +198,11 @@ function TrilhaPosicao({
 
             <View
                 style={styles.trilha}
-                onLayout={evento => {
-                    const novaLargura =
-                        evento.nativeEvent.layout.width;
-
-                    setLargura(novaLargura);
-                }}
+                onLayout={evento =>
+                    setLargura(
+                        evento.nativeEvent.layout.width
+                    )
+                }
             >
                 <View
                     style={[
@@ -264,8 +213,9 @@ function TrilhaPosicao({
                         }
                     ]}
                 />
-                <Animated.View
-                    {...panResponder.panHandlers}
+
+                <View
+                    {...responder.panHandlers}
                     style={[
                         styles.enfeiteArrastavel,
                         {
@@ -279,49 +229,38 @@ function TrilhaPosicao({
                 >
                     <Ionicons
                         name={item.icone || 'star-outline'}
-                        size={27}
+                        size={26}
                         color={theme.colors.primary}
                     />
-                </Animated.View>
+                </View>
             </View>
 
             <View style={styles.controlesTrilha}>
                 <Pressable
                     disabled={bloqueado}
                     onPress={() => moverPorBotao(-5)}
-                    style={styles.botaoAjuste}
+                    hitSlop={6}
                 >
                     <Ionicons
                         name="chevron-back-circle-outline"
-                        size={29}
-                        color={
-                            bloqueado
-                                ? theme.colors.outline
-                                : theme.colors.primary
-                        }
+                        size={32}
+                        color={theme.colors.primary}
                     />
                 </Pressable>
-                <Text
-                    variant="bodySmall"
-                    style={{
-                        color: theme.colors.onSurfaceVariant
-                    }}
-                >
-                    Arraste ou ajuste a posição
+
+                <Text variant="bodySmall">
+                    Arraste ou use as setas
                 </Text>
+
                 <Pressable
                     disabled={bloqueado}
                     onPress={() => moverPorBotao(5)}
-                    style={styles.botaoAjuste}
+                    hitSlop={6}
                 >
                     <Ionicons
                         name="chevron-forward-circle-outline"
-                        size={29}
-                        color={
-                            bloqueado
-                                ? theme.colors.outline
-                                : theme.colors.primary
-                        }
+                        size={32}
+                        color={theme.colors.primary}
                     />
                 </Pressable>
             </View>
@@ -339,8 +278,11 @@ export default function DecoracoesPrateleira({
     const [loja, setLoja] = useState([]);
     const [unidades, setUnidades] = useState([]);
     const [colocados, setColocados] = useState([]);
-    const [larguraPrateleira, setLarguraPrateleira] =
-        useState(0);
+    const [
+        larguraPrateleira,
+        setLarguraPrateleira
+    ] = useState(0);
+
     const [aberto, setAberto] = useState(false);
     const [carregando, setCarregando] = useState(false);
     const [salvando, setSalvando] = useState(false);
@@ -356,9 +298,9 @@ export default function DecoracoesPrateleira({
             return;
         }
 
-        try {
-            setCarregando(true);
+        setCarregando(true);
 
+        try {
             const headers = {
                 Authorization: `Bearer ${token}`
             };
@@ -500,18 +442,18 @@ export default function DecoracoesPrateleira({
             limitar(xPercent, 0, 100).toFixed(2)
         );
 
-        salvandoRef.current = true;
-        setSalvando(true);
-        setErro('');
-
         const anteriores = colocados.map(
             registro => ({ ...registro })
         );
 
+        salvandoRef.current = true;
+        setSalvando(true);
+        setErro('');
+
         setColocados(lista =>
             lista.map(registro =>
                 Number(registro.unidadeId) ===
-                    Number(unidadeId)
+                Number(unidadeId)
                     ? {
                         ...registro,
                         xPercent: valor
@@ -521,6 +463,15 @@ export default function DecoracoesPrateleira({
         );
 
         try {
+            console.log(
+                '[DECORACAO] Salvando:',
+                {
+                    estanteId,
+                    unidadeId,
+                    xPercent: valor
+                }
+            );
+
             await api(
                 `/conquistas/decoracoes/${estanteId}/unidades/${unidadeId}`,
                 {
@@ -532,6 +483,10 @@ export default function DecoracoesPrateleira({
                         xPercent: valor
                     })
                 }
+            );
+
+            console.log(
+                '[DECORACAO] PATCH concluído'
             );
 
             await carregar();
@@ -562,63 +517,66 @@ export default function DecoracoesPrateleira({
                 Number(a.posicao) - Number(b.posicao)
         );
 
+    const possuidos = loja.filter(
+        item => totalDoItem(item.id) > 0
+    );
+
     return (
         <>
             <View
                 pointerEvents="box-none"
                 style={styles.camada}
-                onLayout={evento => {
-                    const novaLargura =
-                        evento.nativeEvent.layout.width;
-
-                    setLarguraPrateleira(anterior =>
-                        anterior === novaLargura
-                            ? anterior
-                            : novaLargura
-                    );
-                }}
+                onLayout={evento =>
+                    setLarguraPrateleira(
+                        evento.nativeEvent.layout.width
+                    )
+                }
             >
-                {exibidos.map(registro => {
-                    const item = encontrarItem(
-                        registro.itemId
-                    );
+                <View
+                    pointerEvents="none"
+                    style={StyleSheet.absoluteFill}
+                >
+                    {exibidos.map(registro => {
+                        const item = encontrarItem(
+                            registro.itemId
+                        );
 
-                    const percentual = obterPosicao(
-                        registro
-                    );
+                        const posicao = obterPosicao(
+                            registro
+                        );
 
-                    const percurso = Math.max(
-                        0,
-                        larguraPrateleira -
-                        TAMANHO_DECORACAO
-                    );
+                        const percurso = Math.max(
+                            0,
+                            larguraPrateleira -
+                            TAMANHO_DECORACAO
+                        );
 
-                    const esquerda =
-                        percurso * percentual / 100;
-
-                    return (
-                        <View
-                            key={String(registro.unidadeId)}
-                            pointerEvents="none"
-                            style={[
-                                styles.decoracaoPrateleira,
-                                {
-                                    left: esquerda
-                                }
-                            ]}
-                        >
-                            <Ionicons
-                                name={
-                                    item.icone ||
-                                    'star-outline'
-                                }
-                                size={32}
-                                color={theme.colors.primary}
-                                style={styles.iconeDecoracao}
-                            />
-                        </View>
-                    );
-                })}
+                        return (
+                            <View
+                                key={String(
+                                    registro.unidadeId
+                                )}
+                                style={[
+                                    styles.decoracaoPrateleira,
+                                    {
+                                        left:
+                                            percurso *
+                                            posicao / 100
+                                    }
+                                ]}
+                            >
+                                <Ionicons
+                                    name={
+                                        item.icone ||
+                                        'star-outline'
+                                    }
+                                    size={32}
+                                    color={theme.colors.primary}
+                                />
+                            </View>
+                        );
+                    })}
+                </View>
 
                 {editavel && (
                     <Pressable
@@ -626,6 +584,7 @@ export default function DecoracoesPrateleira({
                             setAberto(true);
                             carregar();
                         }}
+                        hitSlop={4}
                         style={[
                             styles.botaoDecorar,
                             {
@@ -638,9 +597,10 @@ export default function DecoracoesPrateleira({
                     >
                         <Ionicons
                             name="color-palette-outline"
-                            size={16}
+                            size={17}
                             color={theme.colors.primary}
                         />
+
                         <Text
                             variant="labelSmall"
                             style={{
@@ -680,18 +640,13 @@ export default function DecoracoesPrateleira({
                                     size={25}
                                     color={theme.colors.primary}
                                 />
+
                                 <View>
                                     <Text variant="titleLarge">
                                         Decorar prateleira
                                     </Text>
-                                    <Text
-                                        variant="bodySmall"
-                                        style={{
-                                            color:
-                                                theme.colors
-                                                    .onSurfaceVariant
-                                        }}
-                                    >
+
+                                    <Text variant="bodySmall">
                                         Organize seus enfeites
                                     </Text>
                                 </View>
@@ -699,8 +654,9 @@ export default function DecoracoesPrateleira({
 
                             <Pressable
                                 disabled={salvando}
-                                onPress={() => setAberto(false)}
-                                style={styles.fecharModal}
+                                onPress={() =>
+                                    setAberto(false)
+                                }
                             >
                                 <Ionicons
                                     name="close"
@@ -714,12 +670,15 @@ export default function DecoracoesPrateleira({
 
                         {salvando && (
                             <View
-                                style={styles.indicadorSalvando}
+                                style={
+                                    styles.indicadorSalvando
+                                }
                             >
                                 <ActivityIndicator
                                     size="small"
                                     color={theme.colors.primary}
                                 />
+
                                 <Text variant="bodySmall">
                                     Salvando alteração...
                                 </Text>
@@ -736,19 +695,9 @@ export default function DecoracoesPrateleira({
                                     }
                                 ]}
                             >
-                                <Ionicons
-                                    name="alert-circle-outline"
-                                    size={20}
-                                    color={
-                                        theme.colors.error
-                                    }
-                                />
                                 <Text
-                                    variant="bodySmall"
                                     style={{
-                                        flex: 1,
-                                        color:
-                                            theme.colors.error
+                                        color: theme.colors.error
                                     }}
                                 >
                                     {erro}
@@ -767,23 +716,18 @@ export default function DecoracoesPrateleira({
                                 <Text variant="titleMedium">
                                     Enfeites na prateleira
                                 </Text>
-                                <Text
-                                    variant="bodySmall"
-                                    style={{
-                                        color:
-                                            theme.colors
-                                                .onSurfaceVariant
-                                    }}
-                                >
-                                    Arraste para os lados ou use
-                                    as setas para ajustar.
+
+                                <Text variant="bodySmall">
+                                    Arraste ou use as setas
+                                    para ajustar.
                                 </Text>
 
                                 {carregando &&
                                     exibidos.length === 0 && (
                                         <ActivityIndicator
-                                            style={styles.carregamento}
-                                            color={theme.colors.primary}
+                                            color={
+                                                theme.colors.primary
+                                            }
                                         />
                                     )}
 
@@ -801,245 +745,168 @@ export default function DecoracoesPrateleira({
                                         >
                                             <Ionicons
                                                 name="sparkles-outline"
-                                                size={32}
+                                                size={30}
                                                 color={
                                                     theme.colors.primary
                                                 }
                                             />
-                                            <Text
-                                                variant="bodyMedium"
-                                                style={
-                                                    styles.textoCentral
-                                                }
-                                            >
-                                                Sua prateleira ainda
+
+                                            <Text>
+                                                Esta prateleira ainda
                                                 não possui enfeites.
                                             </Text>
                                         </View>
                                     )}
 
-                                {exibidos.map(registro => {
-                                    const item = encontrarItem(
-                                        registro.itemId
-                                    );
-
-                                    return (
-                                        <View
+                                {exibidos.map(registro => (
+                                    <View
+                                        key={String(
+                                            registro.unidadeId
+                                        )}
+                                        style={styles.editorItem}
+                                    >
+                                        <TrilhaPosicao
                                             key={
-                                                String(
+                                                `${registro.unidadeId}-${obterPosicao(registro)}`
+                                            }
+                                            registro={registro}
+                                            item={
+                                                encontrarItem(
+                                                    registro.itemId
+                                                )
+                                            }
+                                            bloqueado={salvando}
+                                            aoMover={mover}
+                                            theme={theme}
+                                        />
+
+                                        <Pressable
+                                            disabled={salvando}
+                                            onPress={() =>
+                                                remover(
                                                     registro.unidadeId
                                                 )
                                             }
-                                            style={styles.editorItem}
+                                            style={styles.botaoRemover}
                                         >
-                                            <TrilhaPosicao
-                                                key={
-                                                    `${registro.unidadeId}-${obterPosicao(registro)}`
+                                            <Ionicons
+                                                name="remove-circle-outline"
+                                                size={18}
+                                                color={
+                                                    theme.colors.error
                                                 }
-                                                registro={registro}
-                                                item={item}
-                                                bloqueado={salvando}
-                                                aoMover={mover}
-                                                theme={theme}
                                             />
 
-                                            <Pressable
-                                                disabled={salvando}
-                                                onPress={() =>
-                                                    remover(
-                                                        registro.unidadeId
-                                                    )
-                                                }
-                                                style={[
-                                                    styles.botaoRemover,
-                                                    {
-                                                        borderColor:
-                                                            theme.colors
-                                                                .outlineVariant
-                                                    }
-                                                ]}
-                                            >
-                                                <Ionicons
-                                                    name="remove-circle-outline"
-                                                    size={18}
-                                                    color={
+                                            <Text
+                                                variant="labelMedium"
+                                                style={{
+                                                    color:
                                                         theme.colors.error
-                                                    }
-                                                />
-                                                <Text
-                                                    variant="labelMedium"
-                                                    style={{
-                                                        color:
-                                                            theme.colors
-                                                                .error
-                                                    }}
-                                                >
-                                                    Retirar da prateleira
-                                                </Text>
-                                            </Pressable>
-                                        </View>
-                                    );
-                                })}
+                                                }}
+                                            >
+                                                Retirar da prateleira
+                                            </Text>
+                                        </Pressable>
+                                    </View>
+                                ))}
                             </View>
 
                             <View style={styles.secao}>
                                 <Text variant="titleMedium">
                                     Minhas decorações
                                 </Text>
-                                <Text
-                                    variant="bodySmall"
-                                    style={{
-                                        color:
-                                            theme.colors
-                                                .onSurfaceVariant
-                                    }}
-                                >
-                                    Escolha quais enfeites deseja
-                                    colocar nesta prateleira.
-                                </Text>
 
-                                {loja
-                                    .filter(item =>
-                                        totalDoItem(item.id) > 0
-                                    )
-                                    .map(item => {
-                                        const total =
-                                            totalDoItem(item.id);
+                                {possuidos.map(item => {
+                                    const total =
+                                        totalDoItem(item.id);
 
-                                        const disponiveis =
-                                            disponiveisDoItem(
-                                                item.id
-                                            );
+                                    const disponiveis =
+                                        disponiveisDoItem(
+                                            item.id
+                                        );
 
-                                        return (
+                                    return (
+                                        <View
+                                            key={String(item.id)}
+                                            style={[
+                                                styles.itemInventario,
+                                                {
+                                                    borderColor:
+                                                        theme.colors
+                                                            .outlineVariant
+                                                }
+                                            ]}
+                                        >
+                                            <Ionicons
+                                                name={
+                                                    item.icone ||
+                                                    'star-outline'
+                                                }
+                                                size={29}
+                                                color={
+                                                    theme.colors.primary
+                                                }
+                                            />
+
                                             <View
-                                                key={String(item.id)}
+                                                style={
+                                                    styles.dadosInventario
+                                                }
+                                            >
+                                                <Text
+                                                    variant="titleSmall"
+                                                >
+                                                    {item.nome}
+                                                </Text>
+
+                                                <Text
+                                                    variant="bodySmall"
+                                                >
+                                                    {disponiveis} disponíveis
+                                                    {' '}de {total}
+                                                </Text>
+                                            </View>
+
+                                            <Pressable
+                                                disabled={
+                                                    salvando ||
+                                                    disponiveis <= 0
+                                                }
+                                                onPress={() =>
+                                                    adicionar(item)
+                                                }
                                                 style={[
-                                                    styles.itemInventario,
+                                                    styles.botaoAdicionar,
                                                     {
-                                                        borderColor:
-                                                            theme.colors
-                                                                .outlineVariant
+                                                        backgroundColor:
+                                                            disponiveis > 0
+                                                                ? theme.colors
+                                                                    .primary
+                                                                : theme.colors
+                                                                    .surfaceDisabled
                                                     }
                                                 ]}
                                             >
-                                                <View
-                                                    style={[
-                                                        styles.iconeInventario,
-                                                        {
-                                                            backgroundColor:
-                                                                theme.colors
-                                                                    .surfaceVariant
-                                                        }
-                                                    ]}
-                                                >
-                                                    <Ionicons
-                                                        name={
-                                                            item.icone ||
-                                                            'star-outline'
-                                                        }
-                                                        size={28}
-                                                        color={
-                                                            theme.colors
-                                                                .primary
-                                                        }
-                                                    />
-                                                </View>
-
-                                                <View
-                                                    style={
-                                                        styles.dadosInventario
+                                                <Ionicons
+                                                    name="add"
+                                                    size={23}
+                                                    color={
+                                                        theme.colors
+                                                            .onPrimary
                                                     }
-                                                >
-                                                    <Text
-                                                        variant="titleSmall"
-                                                        numberOfLines={1}
-                                                    >
-                                                        {item.nome}
-                                                    </Text>
-                                                    <Text
-                                                        variant="bodySmall"
-                                                        style={{
-                                                            color:
-                                                                theme.colors
-                                                                    .onSurfaceVariant
-                                                        }}
-                                                    >
-                                                        {disponiveis} disponíveis
-                                                        {' '}de {total}
-                                                    </Text>
-                                                </View>
-
-                                                <Pressable
-                                                    disabled={
-                                                        salvando ||
-                                                        disponiveis <= 0
-                                                    }
-                                                    onPress={() =>
-                                                        adicionar(item)
-                                                    }
-                                                    style={[
-                                                        styles.botaoAdicionar,
-                                                        {
-                                                            backgroundColor:
-                                                                disponiveis > 0
-                                                                    ? theme.colors
-                                                                        .primary
-                                                                    : theme.colors
-                                                                        .surfaceDisabled
-                                                        }
-                                                    ]}
-                                                >
-                                                    <Ionicons
-                                                        name="add"
-                                                        size={23}
-                                                        color={
-                                                            disponiveis > 0
-                                                                ? theme.colors
-                                                                    .onPrimary
-                                                                : theme.colors
-                                                                    .onSurfaceDisabled
-                                                        }
-                                                    />
-                                                </Pressable>
-                                            </View>
-                                        );
-                                    })}
+                                                />
+                                            </Pressable>
+                                        </View>
+                                    );
+                                })}
 
                                 {!carregando &&
-                                    loja.filter(item =>
-                                        totalDoItem(item.id) > 0
-                                    ).length === 0 && (
-                                        <View
-                                            style={styles.estadoInventarioVazio}
-                                        >
-                                            <Ionicons
-                                                name="bag-outline"
-                                                size={30}
-                                                color={
-                                                    theme.colors.outline
-                                                }
-                                            />
-                                            <Text
-                                                variant="bodyMedium"
-                                                style={styles.textoCentral}
-                                            >
-                                                Você ainda não possui
-                                                decorações.
-                                            </Text>
-                                            <Text
-                                                variant="bodySmall"
-                                                style={{
-                                                    color:
-                                                        theme.colors
-                                                            .onSurfaceVariant,
-                                                    textAlign: 'center'
-                                                }}
-                                            >
-                                                Adquira enfeites na loja
-                                                de conquistas.
-                                            </Text>
-                                        </View>
+                                    possuidos.length === 0 && (
+                                        <Text>
+                                            Você ainda não possui
+                                            decorações. Veja a loja
+                                            de conquistas.
+                                        </Text>
                                     )}
                             </View>
                         </ScrollView>
@@ -1056,8 +923,9 @@ export default function DecoracoesPrateleira({
                             <Button
                                 mode="contained"
                                 disabled={salvando}
-                                onPress={() => setAberto(false)}
-                                style={styles.botaoConcluir}
+                                onPress={() =>
+                                    setAberto(false)
+                                }
                             >
                                 Concluir
                             </Button>
@@ -1082,21 +950,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
-    iconeDecoracao: {
-        textAlign: 'center'
-    },
     botaoDecorar: {
         position: 'absolute',
-        right: 5,
         top: 5,
+        right: 5,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 5,
         paddingHorizontal: 10,
-        paddingVertical: 7,
-        borderRadius: 18,
+        paddingVertical: 8,
+        borderRadius: 16,
         borderWidth: 1,
-        elevation: 2
+        elevation: 3,
+        zIndex: 5
     },
     modalFundo: {
         flex: 1,
@@ -1115,8 +981,8 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 21,
-        paddingBottom: 15
+        paddingTop: 20,
+        paddingBottom: 14
     },
     tituloModal: {
         flexDirection: 'row',
@@ -1124,27 +990,18 @@ const styles = StyleSheet.create({
         gap: 12,
         flex: 1
     },
-    fecharModal: {
-        width: 36,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
     indicadorSalvando: {
         flexDirection: 'row',
-        justifyContent: 'center',
         alignItems: 'center',
-        gap: 9,
+        justifyContent: 'center',
+        gap: 8,
         paddingVertical: 8
     },
     caixaErro: {
         marginHorizontal: 18,
         marginBottom: 9,
         borderRadius: 10,
-        padding: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8
+        padding: 12
     },
     conteudoRolavel: {
         flex: 1
@@ -1154,31 +1011,25 @@ const styles = StyleSheet.create({
         paddingBottom: 30
     },
     secao: {
-        marginTop: 12,
-        marginBottom: 21,
+        marginTop: 14,
+        marginBottom: 20,
         gap: 12
     },
-    carregamento: {
-        marginVertical: 25
-    },
     estadoVazio: {
-        minHeight: 115,
+        minHeight: 110,
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 18,
-        gap: 10
-    },
-    textoCentral: {
-        textAlign: 'center'
+        gap: 10,
+        padding: 15
     },
     editorItem: {
-        marginBottom: 7
+        marginBottom: 6
     },
     trilhaContainer: {
         borderRadius: 16,
         padding: 14,
-        gap: 13
+        gap: 12
     },
     trilhaCabecalho: {
         flexDirection: 'row',
@@ -1189,8 +1040,8 @@ const styles = StyleSheet.create({
     nomeDecoracao: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 9,
-        flex: 1
+        flex: 1,
+        gap: 9
     },
     nomeTexto: {
         flexShrink: 1
@@ -1204,12 +1055,12 @@ const styles = StyleSheet.create({
         left: 18,
         right: 18,
         height: 5,
-        borderRadius: 5
+        borderRadius: 4
     },
     enfeiteArrastavel: {
         position: 'absolute',
-        width: TAMANHO_DECORACAO,
         height: TAMANHO_DECORACAO,
+        width: TAMANHO_DECORACAO,
         borderRadius: 12,
         borderWidth: 1.5,
         alignItems: 'center',
@@ -1221,41 +1072,25 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between'
     },
-    botaoAjuste: {
-        width: 40,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center'
-    },
     botaoRemover: {
         alignSelf: 'flex-end',
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
         marginTop: 7,
-        paddingHorizontal: 10,
-        paddingVertical: 7,
-        borderWidth: 1,
-        borderRadius: 10
+        padding: 7
     },
     itemInventario: {
         flexDirection: 'row',
         alignItems: 'center',
         borderWidth: 1,
         borderRadius: 14,
-        padding: 11,
+        padding: 12,
         gap: 12
-    },
-    iconeInventario: {
-        width: 48,
-        height: 48,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center'
     },
     dadosInventario: {
         flex: 1,
-        gap: 3
+        gap: 4
     },
     botaoAdicionar: {
         width: 38,
@@ -1264,18 +1099,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
-    estadoInventarioVazio: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 25,
-        gap: 9
-    },
     modalRodape: {
         borderTopWidth: 1,
         paddingHorizontal: 20,
         paddingVertical: 14
-    },
-    botaoConcluir: {
-        borderRadius: 11
     }
 });
