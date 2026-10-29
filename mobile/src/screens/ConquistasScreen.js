@@ -1,7 +1,19 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
+import {
+    ActivityIndicator,
+    Button,
+    Dialog,
+    Portal,
+    Text,
+    useTheme
+} from 'react-native-paper';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
@@ -11,6 +23,19 @@ const filtros = [
     { id: 'todas', label: 'Todas' },
     { id: 'andamento', label: 'Em andamento' },
     { id: 'concluidas', label: 'Concluídas' }
+];
+
+const categoriasLoja = [
+    {
+        id: 'coroa',
+        nome: 'Coroas',
+        icone: 'ribbon-outline'
+    },
+    {
+        id: 'decoracao',
+        nome: 'Decorações',
+        icone: 'flower-outline'
+    }
 ];
 
 export default function ConquistasScreen({ navigation }) {
@@ -25,17 +50,28 @@ export default function ConquistasScreen({ navigation }) {
 
     const [loja, setLoja] = useState(null);
     const [mostrandoLoja, setMostrandoLoja] = useState(false);
+    const [categoriaLoja, setCategoriaLoja] = useState('coroa');
     const [processandoItem, setProcessandoItem] = useState(null);
     const [mensagemLoja, setMensagemLoja] = useState('');
 
-    useFocusEffect(
-        useCallback(() => {
-            carregar();
-        }, [token])
-    );
+    const carregarLoja = useCallback(async () => {
+        if (!token) return null;
 
-    async function carregar() {
-        if (!token) return;
+        const resposta = await api('/conquistas/loja', {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        setLoja(resposta);
+        return resposta;
+    }, [token]);
+
+    const carregar = useCallback(async () => {
+        if (!token) {
+            setCarregando(false);
+            return;
+        }
 
         try {
             setErro('');
@@ -63,22 +99,20 @@ export default function ConquistasScreen({ navigation }) {
                 setNovasConquistas(resposta.novasConquistas);
             }
         } catch (error) {
-            setErro(error?.message || 'Não foi possível carregar suas conquistas.');
+            setErro(
+                error?.message ||
+                'Não foi possível carregar suas conquistas.'
+            );
         } finally {
             setCarregando(false);
         }
-    }
+    }, [token, carregarLoja]);
 
-    async function carregarLoja() {
-        const resposta = await api('/conquistas/loja', {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-        });
-
-        setLoja(resposta);
-        return resposta;
-    }
+    useFocusEffect(
+        useCallback(() => {
+            carregar();
+        }, [carregar])
+    );
 
     async function comprarRecompensa(item) {
         if (processandoItem !== null) return;
@@ -98,15 +132,18 @@ export default function ConquistasScreen({ navigation }) {
 
             const atualizada = await carregarLoja();
 
-            setDados(anterior => anterior
-                ? {
-                    ...anterior,
-                    saldoTokens: atualizada.saldoTokens
-                }
-                : anterior
+            setDados(anterior =>
+                anterior
+                    ? {
+                        ...anterior,
+                        saldoTokens: atualizada.saldoTokens
+                    }
+                    : anterior
             );
 
-            setMensagemLoja(`${item.nome} desbloqueada!`);
+            setMensagemLoja(
+                `${item.nome} desbloqueada!`
+            );
         } catch (error) {
             setErro(
                 error?.mensagem ||
@@ -165,6 +202,28 @@ export default function ConquistasScreen({ navigation }) {
         return lista;
     }, [dados, filtro]);
 
+    const itensLoja = useMemo(() => {
+        const itens = Array.isArray(loja?.itens)
+            ? loja.itens
+            : [];
+
+        return itens.filter(item => {
+            const tipo = String(item.tipo || '').toLowerCase();
+
+            if (categoriaLoja === 'coroa') {
+                return tipo === 'coroa';
+            }
+
+            return tipo === 'decoracao';
+        });
+    }, [loja, categoriaLoja]);
+
+    const coroaAtiva = useMemo(() => {
+        return (loja?.itens || []).find(item =>
+            item.tipo === 'coroa' && item.equipado
+        );
+    }, [loja]);
+
     function formatarData(valor) {
         if (!valor) return '';
 
@@ -180,7 +239,11 @@ export default function ConquistasScreen({ navigation }) {
     }
 
     function formatarProgresso(conquista) {
-        const progresso = Math.min(Number(conquista.progresso) || 0, Number(conquista.meta) || 0);
+        const progresso = Math.min(
+            Number(conquista.progresso) || 0,
+            Number(conquista.meta) || 0
+        );
+
         const meta = Number(conquista.meta) || 0;
 
         const unidades = {
@@ -201,24 +264,34 @@ export default function ConquistasScreen({ navigation }) {
 
         if (meta <= 0) return 0;
 
-        return Math.min(((Number(conquista.progresso) || 0) / meta) * 100, 100);
+        return Math.min(
+            ((Number(conquista.progresso) || 0) / meta) * 100,
+            100
+        );
     }
 
     function totalTokensNovos() {
-        return novasConquistas.reduce((total, item) => total + Number(item.recompensaTokens || 0), 0);
+        return novasConquistas.reduce(
+            (total, item) =>
+                total + Number(item.recompensaTokens || 0),
+            0
+        );
     }
 
-    function ConquistaCard({ conquista }) {
+    function renderConquista(conquista) {
         const concluida = conquista.desbloqueada;
         const progresso = porcentagem(conquista);
 
         return (
             <View
+                key={String(conquista.id)}
                 style={[
                     styles.card,
                     {
                         backgroundColor: theme.colors.surface,
-                        borderColor: concluida ? theme.colors.primary : theme.colors.outline
+                        borderColor: concluida
+                            ? theme.colors.primary
+                            : theme.colors.outline
                     }
                 ]}
             >
@@ -234,46 +307,93 @@ export default function ConquistasScreen({ navigation }) {
                         ]}
                     >
                         <Ionicons
-                            name={conquista.icone}
+                            name={conquista.icone || 'trophy-outline'}
                             size={28}
-                            color={concluida ? theme.colors.primary : theme.colors.textSecondary}
+                            color={concluida
+                                ? theme.colors.primary
+                                : theme.colors.textSecondary}
                         />
                     </View>
 
                     <View style={styles.cardText}>
                         <View style={styles.nameRow}>
-                            <Text style={[styles.cardName, { color: theme.colors.text }]}>
+                            <Text
+                                style={[
+                                    styles.cardName,
+                                    { color: theme.colors.text }
+                                ]}
+                            >
                                 {conquista.nome}
                             </Text>
 
                             {concluida && (
-                                <Ionicons name="checkmark-circle" size={19} color={theme.colors.primary} />
+                                <Ionicons
+                                    name="checkmark-circle"
+                                    size={19}
+                                    color={theme.colors.primary}
+                                />
                             )}
                         </View>
 
-                        <Text style={[styles.description, { color: theme.colors.textSecondary }]}>
+                        <Text
+                            style={[
+                                styles.description,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
                             {conquista.descricao}
                         </Text>
                     </View>
                 </View>
 
                 <View style={styles.progressHeader}>
-                    <Text style={[styles.progressText, { color: theme.colors.textSecondary }]}>
+                    <Text
+                        style={[
+                            styles.progressText,
+                            { color: theme.colors.textSecondary }
+                        ]}
+                    >
                         {concluida
                             ? `Concluída em ${formatarData(conquista.desbloqueadaEm)}`
                             : formatarProgresso(conquista)}
                     </Text>
 
-                    <View style={[styles.reward, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <MaterialCommunityIcons name="crown-outline" size={15} color={theme.colors.secondary} />
-
-                        <Text style={[styles.rewardText, { color: theme.colors.text }]}>
+                    <View
+                        style={[
+                            styles.reward,
+                            {
+                                backgroundColor:
+                                    theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <MaterialCommunityIcons
+                            name="crown-outline"
+                            size={15}
+                            color={theme.colors.secondary}
+                        />
+                        <Text
+                            style={[
+                                styles.rewardText,
+                                { color: theme.colors.text }
+                            ]}
+                        >
                             +{conquista.recompensaTokens}
                         </Text>
                     </View>
                 </View>
 
-                <View style={[styles.progressTrack, { backgroundColor: theme.colors.surfaceVariant }]}>
+                <View
+                    style={[
+                        styles.progressTrack,
+                        {
+                            backgroundColor:
+                                theme.colors.surfaceVariant
+                        }
+                    ]}
+                >
                     <View
                         style={[
                             styles.progressFill,
@@ -290,32 +410,200 @@ export default function ConquistasScreen({ navigation }) {
         );
     }
 
+    function renderRecompensa(item) {
+        const ehCoroa = item.tipo === 'coroa';
+        const adquirido = Boolean(item.adquirido);
+        const equipado = ehCoroa && Boolean(item.equipado);
+        const ocupado = processandoItem !== null;
+        const saldo = Number(loja?.saldoTokens) || 0;
+        const preco = Number(item.preco) || 0;
+        const quantidade = Number(item.quantidade) || 0;
+        const semSaldo = saldo < preco;
+
+        let textoBotao = 'Resgatar';
+
+        if (ehCoroa && equipado) {
+            textoBotao = 'Equipada';
+        } else if (ehCoroa && adquirido) {
+            textoBotao = 'Equipar';
+        } else if (!ehCoroa) {
+            textoBotao = semSaldo
+                ? 'Sem saldo'
+                : 'Comprar';
+        } else if (semSaldo) {
+            textoBotao = 'Sem saldo';
+        }
+
+        return (
+            <View
+                key={String(item.id)}
+                style={[
+                    styles.itemLoja,
+                    {
+                        backgroundColor: theme.colors.surface,
+                        borderColor: equipado
+                            ? theme.colors.primary
+                            : theme.colors.outline
+                    }
+                ]}
+            >
+                <View
+                    style={[
+                        styles.itemLojaIcone,
+                        {
+                            backgroundColor:
+                                theme.colors.surfaceVariant
+                        }
+                    ]}
+                >
+                    {ehCoroa ? (
+                        <MaterialCommunityIcons
+                            name="crown-outline"
+                            size={29}
+                            color={theme.colors.primary}
+                        />
+                    ) : (
+                        <Ionicons
+                            name={item.icone || 'flower-outline'}
+                            size={28}
+                            color={theme.colors.primary}
+                        />
+                    )}
+                </View>
+
+                <View style={styles.itemLojaInformacoes}>
+                    <Text
+                        style={[
+                            styles.itemLojaNome,
+                            { color: theme.colors.text }
+                        ]}
+                    >
+                        {item.nome}
+                    </Text>
+
+                    <Text
+                        style={[
+                            styles.itemLojaDescricao,
+                            {
+                                color: theme.colors.textSecondary
+                            }
+                        ]}
+                    >
+                        {item.descricao}
+                    </Text>
+
+                    <Text
+                        style={[
+                            styles.itemLojaPreco,
+                            { color: theme.colors.primary }
+                        ]}
+                    >
+                        {ehCoroa && adquirido
+                            ? 'Desbloqueada'
+                            : `${preco} tokens`}
+                    </Text>
+
+                    {!ehCoroa && (
+                        <Text
+                            style={[
+                                styles.itemLojaPreco,
+                                {
+                                    color:
+                                        theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Você possui: {quantidade}
+                        </Text>
+                    )}
+                </View>
+
+                <Button
+                    compact
+                    mode={equipado ? 'outlined' : 'contained'}
+                    disabled={
+                        ocupado ||
+                        (ehCoroa && equipado) ||
+                        ((!ehCoroa || !adquirido) && semSaldo)
+                    }
+                    loading={
+                        Number(processandoItem) === Number(item.id)
+                    }
+                    onPress={() => {
+                        if (!ehCoroa) {
+                            comprarRecompensa(item);
+                        } else if (!adquirido) {
+                            comprarRecompensa(item);
+                        } else {
+                            equiparRecompensa(item);
+                        }
+                    }}
+                    labelStyle={styles.itemLojaBotaoTexto}
+                >
+                    {textoBotao}
+                </Button>
+            </View>
+        );
+    }
+
     if (carregando && !dados) {
         return (
-            <SafeAreaView style={[styles.loading, { backgroundColor: theme.colors.background }]}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
+            <SafeAreaView
+                style={[
+                    styles.loading,
+                    {
+                        backgroundColor:
+                            theme.colors.background
+                    }
+                ]}
+            >
+                <ActivityIndicator
+                    size="large"
+                    color={theme.colors.primary}
+                />
             </SafeAreaView>
         );
     }
 
     return (
-        <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <SafeAreaView
+            style={[
+                styles.container,
+                {
+                    backgroundColor:
+                        theme.colors.background
+                }
+            ]}
+        >
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.content}
+            >
                 <View style={styles.header}>
                     <Pressable
                         onPress={() => navigation.goBack()}
-                        style={({ pressed }) => [
+                        style={[
                             styles.headerButton,
                             {
-                                backgroundColor: theme.colors.surface,
-                                opacity: pressed ? 0.7 : 1
+                                backgroundColor:
+                                    theme.colors.surface
                             }
                         ]}
                     >
-                        <Ionicons name="chevron-back" size={27} color={theme.colors.text} />
+                        <Ionicons
+                            name="chevron-back"
+                            size={27}
+                            color={theme.colors.text}
+                        />
                     </Pressable>
 
-                    <Text variant="headlineSmall" style={[styles.title, { color: theme.colors.text }]}>
+                    <Text
+                        variant="headlineSmall"
+                        style={[
+                            styles.title,
+                            { color: theme.colors.text }
+                        ]}
+                    >
                         Conquistas
                     </Text>
 
@@ -331,224 +619,259 @@ export default function ConquistasScreen({ navigation }) {
                         }
                     ]}
                 >
-                    <View style={[styles.heroCrown, { backgroundColor: theme.colors.surfaceVariant }]}>
-                        <MaterialCommunityIcons name="crown-outline" size={34} color={theme.colors.secondary} />
+                    <View
+                        style={[
+                            styles.heroCrown,
+                            {
+                                backgroundColor:
+                                    theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
+                        <MaterialCommunityIcons
+                            name="crown-outline"
+                            size={34}
+                            color={theme.colors.secondary}
+                        />
                     </View>
 
                     <View style={styles.heroText}>
-                        <Text style={[styles.balanceLabel, { color: theme.colors.textSecondary }]}>
+                        <Text
+                            style={[
+                                styles.balanceLabel,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
                             SEUS TOKENS
                         </Text>
 
-                        <Text style={[styles.balance, { color: theme.colors.text }]}>
+                        <Text
+                            style={[
+                                styles.balance,
+                                { color: theme.colors.text }
+                            ]}
+                        >
                             {loja?.saldoTokens ?? dados?.saldoTokens ?? 0}
                         </Text>
 
-                        <Text style={[styles.heroDescription, { color: theme.colors.textSecondary }]}>
-                            Conquiste tokens lendo e desbloqueie coroas exclusivas.
+                        <Text
+                            style={[
+                                styles.heroDescription,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
+                        >
+                            Conquiste tokens lendo e personalize seu perfil e suas prateleiras.
                         </Text>
                     </View>
                 </View>
 
                 <Pressable
-                    onPress={() => setMostrandoLoja(valor => !valor)}
-                    style={{
-                        marginTop: 17,
-                        paddingVertical: 15,
-                        paddingHorizontal: 18,
-                        backgroundColor: theme.colors.primary,
-                        borderRadius: 18,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 10
-                    }}
+                    onPress={() =>
+                        setMostrandoLoja(valor => !valor)
+                    }
+                    style={[
+                        styles.lojaToggle,
+                        {
+                            backgroundColor:
+                                theme.colors.primary
+                        }
+                    ]}
                 >
-                    <MaterialCommunityIcons
-                        name="crown"
+                    <Ionicons
+                        name="storefront-outline"
                         size={22}
                         color={theme.colors.onPrimary}
                     />
+
                     <Text
-                        style={{
-                            color: theme.colors.onPrimary,
-                            fontSize: 14,
-                            fontWeight: '700'
-                        }}
+                        style={[
+                            styles.lojaToggleTexto,
+                            {
+                                color: theme.colors.onPrimary
+                            }
+                        ]}
                     >
                         {mostrandoLoja
                             ? 'Fechar loja'
                             : 'Loja de Recompensas'}
                     </Text>
+
                     <Ionicons
-                        name={mostrandoLoja ? 'chevron-up' : 'chevron-down'}
+                        name={mostrandoLoja
+                            ? 'chevron-up'
+                            : 'chevron-down'}
                         size={18}
                         color={theme.colors.onPrimary}
                     />
                 </Pressable>
 
                 {mostrandoLoja && (
-                    <View style={{ marginTop: 20, gap: 12 }}>
+                    <View style={styles.lojaArea}>
                         <Text
-                            style={{
-                                fontSize: 19,
-                                fontWeight: '700',
-                                color: theme.colors.text
-                            }}
+                            style={[
+                                styles.lojaTitulo,
+                                { color: theme.colors.text }
+                            ]}
                         >
-                            Coroas colecionáveis
+                            Loja de Recompensas
                         </Text>
 
                         <Text
-                            style={{
-                                fontSize: 12,
-                                color: theme.colors.textSecondary,
-                                marginBottom: 5
-                            }}
+                            style={[
+                                styles.lojaSubtitulo,
+                                {
+                                    color: theme.colors.textSecondary
+                                }
+                            ]}
                         >
-                            Troque tokens por coroas e escolha sua favorita.
+                            Escolha a categoria de recompensas que deseja explorar.
                         </Text>
 
-                        {(loja?.itens || []).map(item => {
-                            const ocupado = processandoItem !== null;
-                            const saldo = Number(loja?.saldoTokens) || 0;
-                            const semSaldo = saldo < item.preco;
+                        <View style={styles.categoriasRow}>
+                            {categoriasLoja.map(categoria => {
+                                const ativa =
+                                    categoriaLoja === categoria.id;
 
-                            return (
-                                <View
-                                    key={item.id}
-                                    style={{
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        padding: 14,
-                                        gap: 12,
-                                        backgroundColor: theme.colors.surface,
-                                        borderWidth: 1,
-                                        borderColor: item.equipado
-                                            ? theme.colors.primary
-                                            : theme.colors.outline,
-                                        borderRadius: 20
-                                    }}
-                                >
-                                    <View
-                                        style={{
-                                            width: 54,
-                                            height: 54,
-                                            borderRadius: 18,
-                                            backgroundColor: theme.colors.surfaceVariant,
-                                            alignItems: 'center',
-                                            justifyContent: 'center'
-                                        }}
+                                return (
+                                    <Pressable
+                                        key={categoria.id}
+                                        onPress={() =>
+                                            setCategoriaLoja(categoria.id)
+                                        }
+                                        style={[
+                                            styles.categoriaBotao,
+                                            {
+                                                backgroundColor: ativa
+                                                    ? theme.colors.primary
+                                                    : theme.colors.surfaceVariant
+                                            }
+                                        ]}
                                     >
                                         <Ionicons
-                                            name={item.icone || 'ribbon-outline'}
-                                            size={27}
-                                            color={theme.colors.primary}
+                                            name={categoria.icone}
+                                            size={17}
+                                            color={ativa
+                                                ? theme.colors.onPrimary
+                                                : theme.colors.textSecondary}
                                         />
-                                    </View>
-
-                                    <View
-                                        style={{
-                                            flex: 1,
-                                            gap: 4
-                                        }}
-                                    >
-                                        <Text
-                                            style={{
-                                                fontWeight: '700',
-                                                fontSize: 13,
-                                                color: theme.colors.text
-                                            }}
-                                        >
-                                            {item.nome}
-                                        </Text>
 
                                         <Text
-                                            style={{
-                                                fontSize: 10,
-                                                lineHeight: 15,
-                                                color: theme.colors.textSecondary
-                                            }}
+                                            style={[
+                                                styles.categoriaTexto,
+                                                {
+                                                    color: ativa
+                                                        ? theme.colors.onPrimary
+                                                        : theme.colors.text
+                                                }
+                                            ]}
                                         >
-                                            {item.descricao}
+                                            {categoria.nome}
                                         </Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
 
-                                        <Text
-                                            style={{
-                                                fontSize: 11,
-                                                fontWeight: '700',
-                                                color: theme.colors.primary
-                                            }}
-                                        >
-                                            {item.adquirido
-                                                ? 'Desbloqueada'
-                                                : `${item.preco} tokens`}
-                                        </Text>
-                                    </View>
+                        <View
+                            style={[
+                                styles.categoriaDescricao,
+                                {
+                                    backgroundColor:
+                                        theme.colors.surfaceVariant
+                                }
+                            ]}
+                        >
+                            <Ionicons
+                                name={categoriaLoja === 'coroa'
+                                    ? 'ribbon-outline'
+                                    : 'flower-outline'}
+                                size={22}
+                                color={theme.colors.primary}
+                            />
 
-                                    <Button
-                                        compact
-                                        mode={item.equipado
-                                            ? 'outlined'
-                                            : 'contained'}
-                                        disabled={
-                                            ocupado ||
-                                            item.equipado ||
-                                            (!item.adquirido && semSaldo)
+                            <View style={styles.categoriaDescricaoTexto}>
+                                <Text
+                                    style={[
+                                        styles.categoriaDescricaoTitulo,
+                                        { color: theme.colors.text }
+                                    ]}
+                                >
+                                    {categoriaLoja === 'coroa'
+                                        ? 'Coroas colecionáveis'
+                                        : 'Decorações de prateleira'}
+                                </Text>
+
+                                <Text
+                                    style={[
+                                        styles.categoriaDescricaoSubtitulo,
+                                        {
+                                            color: theme.colors.textSecondary
                                         }
-                                        loading={
-                                            processandoItem === item.id
-                                        }
-                                        onPress={() => item.adquirido
-                                            ? equiparRecompensa(item)
-                                            : comprarRecompensa(item)}
-                                        labelStyle={{
-                                            fontSize: 10,
-                                            marginHorizontal: 9
-                                        }}
-                                    >
-                                        {item.equipado
-                                            ? 'Equipada'
-                                            : item.adquirido
-                                                ? 'Equipar'
-                                                : semSaldo
-                                                    ? 'Sem saldo'
-                                                    : 'Resgatar'}
-                                    </Button>
-                                </View>
-                            );
-                        })}
+                                    ]}
+                                >
+                                    {categoriaLoja === 'coroa'
+                                        ? 'Personalize sua foto de perfil com uma coroa especial.'
+                                        : 'Adquira enfeites e coloque-os nas prateleiras da sua biblioteca.'}
+                                </Text>
+                            </View>
+                        </View>
 
-                        {!!loja && !loja.itens?.length && (
-                            <Text style={{
-                                color: theme.colors.textSecondary
-                            }}>
-                                Nenhuma recompensa disponível.
+                        {itensLoja.map(renderRecompensa)}
+
+                        {!!loja && itensLoja.length === 0 && (
+                            <Text
+                                style={[
+                                    styles.mensagemVazia,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Nenhuma recompensa disponível nesta categoria.
                             </Text>
                         )}
 
                         {!loja && (
                             <Button
                                 mode="outlined"
-                                onPress={carregarLoja}
+                                onPress={() =>
+                                    carregarLoja().catch(error =>
+                                        setErro(error?.message ||
+                                            'Não foi possível carregar a loja.')
+                                    )
+                                }
                             >
                                 Carregar recompensas
                             </Button>
                         )}
 
-                        {!!loja?.itens?.some(item => item.equipado) && (
+                        {categoriaLoja === 'coroa' && coroaAtiva && (
                             <Text
-                                style={{
-                                    textAlign: 'center',
-                                    color: theme.colors.primary,
-                                    fontWeight: '700',
-                                    fontSize: 12,
-                                    marginTop: 6
-                                }}
+                                style={[
+                                    styles.coroaAtiva,
+                                    { color: theme.colors.primary }
+                                ]}
                             >
-                                Coroa ativa: {
-                                    loja.itens.find(item => item.equipado)?.nome
-                                }
+                                Coroa ativa: {coroaAtiva.nome}
+                            </Text>
+                        )}
+
+                        {categoriaLoja === 'decoracao' && (
+                            <Text
+                                style={[
+                                    styles.avisoDecoracoes,
+                                    {
+                                        color:
+                                            theme.colors.textSecondary
+                                    }
+                                ]}
+                            >
+                                Para colocar uma decoração adquirida, entre em Biblioteca, abra Arrumar Estante e toque em Decorar.
                             </Text>
                         )}
                     </View>
@@ -556,38 +879,63 @@ export default function ConquistasScreen({ navigation }) {
 
                 <View style={styles.generalProgress}>
                     <View style={styles.generalProgressHeader}>
-                        <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+                        <Text
+                            style={[
+                                styles.sectionTitle,
+                                { color: theme.colors.text }
+                            ]}
+                        >
                             Seu progresso
                         </Text>
 
-                        <Text style={[styles.generalProgressValue, { color: theme.colors.primary }]}>
+                        <Text
+                            style={[
+                                styles.generalProgressValue,
+                                { color: theme.colors.primary }
+                            ]}
+                        >
                             {dados?.desbloqueadas || 0} de {dados?.totalConquistas || 0}
                         </Text>
                     </View>
 
-                    <View style={[styles.generalTrack, { backgroundColor: theme.colors.surfaceVariant }]}>
+                    <View
+                        style={[
+                            styles.generalTrack,
+                            {
+                                backgroundColor:
+                                    theme.colors.surfaceVariant
+                            }
+                        ]}
+                    >
                         <View
                             style={[
                                 styles.generalFill,
                                 {
                                     width: dados?.totalConquistas > 0
-                                        ? `${(dados.desbloqueadas / dados.totalConquistas) * 100}%`
+                                        ? `${Math.min((dados.desbloqueadas / dados.totalConquistas) * 100, 100)}%`
                                         : '0%',
-                                    backgroundColor: theme.colors.primary
+                                    backgroundColor:
+                                        theme.colors.primary
                                 }
                             ]}
                         />
                     </View>
                 </View>
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filters}
+                >
                     {filtros.map(item => {
                         const ativo = filtro === item.id;
 
                         return (
                             <Pressable
                                 key={item.id}
-                                onPress={() => setFiltro(item.id)}
+                                onPress={() =>
+                                    setFiltro(item.id)
+                                }
                                 style={[
                                     styles.filter,
                                     {
@@ -615,14 +963,11 @@ export default function ConquistasScreen({ navigation }) {
                 </ScrollView>
 
                 <View style={styles.cards}>
-                    {conquistasFiltradas.map(conquista => (
-                        <ConquistaCard key={conquista.id} conquista={conquista} />
-                    ))}
+                    {conquistasFiltradas.map(renderConquista)}
                 </View>
             </ScrollView>
 
             <Portal>
-
                 <Dialog
                     visible={Boolean(mensagemLoja)}
                     onDismiss={() => setMensagemLoja('')}
@@ -637,21 +982,20 @@ export default function ConquistasScreen({ navigation }) {
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <View style={{
-                            alignItems: 'center',
-                            marginBottom: 14
-                        }}>
+                        <View style={styles.unlockCrown}>
                             <MaterialCommunityIcons
                                 name="crown"
-                                size={46}
+                                size={42}
                                 color={theme.colors.primary}
                             />
                         </View>
 
-                        <Text style={{
-                            color: theme.colors.text,
-                            textAlign: 'center'
-                        }}>
+                        <Text
+                            style={[
+                                styles.dialogText,
+                                { color: theme.colors.text }
+                            ]}
+                        >
                             {mensagemLoja}
                         </Text>
                     </Dialog.Content>
@@ -668,40 +1012,77 @@ export default function ConquistasScreen({ navigation }) {
                 <Dialog
                     visible={novasConquistas.length > 0}
                     onDismiss={() => setNovasConquistas([])}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
+                    <Dialog.Title
+                        style={{ color: theme.colors.text }}
+                    >
                         Novas conquistas
                     </Dialog.Title>
 
                     <Dialog.Content>
                         <View style={styles.unlockCrown}>
-                            <MaterialCommunityIcons name="crown" size={38} color={theme.colors.secondary} />
+                            <MaterialCommunityIcons
+                                name="crown"
+                                size={38}
+                                color={theme.colors.secondary}
+                            />
                         </View>
 
                         {novasConquistas.map(item => (
-                            <View key={item.id} style={styles.unlockItem}>
-                                <Ionicons name={item.icone} size={20} color={theme.colors.primary} />
+                            <View
+                                key={String(item.id)}
+                                style={styles.unlockItem}
+                            >
+                                <Ionicons
+                                    name={item.icone || 'trophy-outline'}
+                                    size={20}
+                                    color={theme.colors.primary}
+                                />
 
                                 <View style={styles.unlockText}>
-                                    <Text style={[styles.unlockName, { color: theme.colors.text }]}>
+                                    <Text
+                                        style={[
+                                            styles.unlockName,
+                                            { color: theme.colors.text }
+                                        ]}
+                                    >
                                         {item.nome}
                                     </Text>
 
-                                    <Text style={[styles.unlockReward, { color: theme.colors.textSecondary }]}>
+                                    <Text
+                                        style={[
+                                            styles.unlockReward,
+                                            {
+                                                color:
+                                                    theme.colors.textSecondary
+                                            }
+                                        ]}
+                                    >
                                         +{item.recompensaTokens} tokens
                                     </Text>
                                 </View>
                             </View>
                         ))}
 
-                        <Text style={[styles.totalReward, { color: theme.colors.primary }]}>
+                        <Text
+                            style={[
+                                styles.totalReward,
+                                { color: theme.colors.primary }
+                            ]}
+                        >
                             Total recebido: {totalTokensNovos()} tokens
                         </Text>
                     </Dialog.Content>
 
                     <Dialog.Actions>
-                        <Button onPress={() => setNovasConquistas([])}>
+                        <Button
+                            onPress={() =>
+                                setNovasConquistas([])
+                            }
+                        >
                             Continuar
                         </Button>
                     </Dialog.Actions>
@@ -710,14 +1091,22 @@ export default function ConquistasScreen({ navigation }) {
                 <Dialog
                     visible={Boolean(erro)}
                     onDismiss={() => setErro('')}
-                    style={{ backgroundColor: theme.colors.surface }}
+                    style={{
+                        backgroundColor: theme.colors.surface
+                    }}
                 >
-                    <Dialog.Title style={{ color: theme.colors.text }}>
-                        Não foi possível carregar as conquistas
+                    <Dialog.Title
+                        style={{ color: theme.colors.text }}
+                    >
+                        Não foi possível concluir
                     </Dialog.Title>
 
                     <Dialog.Content>
-                        <Text style={{ color: theme.colors.textSecondary }}>
+                        <Text
+                            style={{
+                                color: theme.colors.textSecondary
+                            }}
+                        >
                             {erro}
                         </Text>
                     </Dialog.Content>
@@ -737,25 +1126,22 @@ const styles = StyleSheet.create({
     container: {
         flex: 1
     },
-
     loading: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center'
     },
-
     content: {
         paddingHorizontal: 20,
-        paddingTop: 12,
-        paddingBottom: 70
+        paddingTop: 15,
+        paddingBottom: 100
     },
-
     header: {
-        height: 52,
         flexDirection: 'row',
-        alignItems: 'center'
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 20
     },
-
     headerButton: {
         width: 48,
         height: 48,
@@ -763,26 +1149,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
-
-    title: {
-        flex: 1,
-        textAlign: 'center',
-        fontWeight: '700'
-    },
-
     headerSpace: {
         width: 48
     },
-
+    title: {
+        fontWeight: '700'
+    },
     hero: {
+        borderWidth: 1,
+        borderRadius: 24,
+        padding: 19,
         flexDirection: 'row',
         alignItems: 'center',
-        borderWidth: 1,
-        borderRadius: 27,
-        padding: 18,
-        marginTop: 23
+        gap: 15
     },
-
     heroCrown: {
         width: 68,
         height: 68,
@@ -790,195 +1170,278 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
-
     heroText: {
         flex: 1,
-        marginLeft: 16
+        gap: 3
     },
-
     balanceLabel: {
         fontSize: 10,
-        fontWeight: '700'
+        fontWeight: '700',
+        letterSpacing: 1
     },
-
     balance: {
-        fontSize: 30,
-        fontWeight: '800',
-        marginTop: 2
+        fontSize: 29,
+        fontWeight: '800'
     },
-
     heroDescription: {
-        fontSize: 10,
-        lineHeight: 15,
-        marginTop: 3
+        fontSize: 11,
+        lineHeight: 16
     },
-
-    generalProgress: {
-        marginTop: 28
-    },
-
-    generalProgressHeader: {
+    lojaToggle: {
+        marginTop: 17,
+        paddingVertical: 15,
+        paddingHorizontal: 18,
+        borderRadius: 18,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between'
+        justifyContent: 'center',
+        gap: 10
     },
-
-    sectionTitle: {
+    lojaToggleTexto: {
+        fontSize: 14,
+        fontWeight: '700'
+    },
+    lojaArea: {
+        marginTop: 20,
+        gap: 12
+    },
+    lojaTitulo: {
         fontSize: 19,
         fontWeight: '700'
     },
-
-    generalProgressValue: {
+    lojaSubtitulo: {
+        fontSize: 12,
+        lineHeight: 18,
+        marginBottom: 3
+    },
+    categoriasRow: {
+        flexDirection: 'row',
+        gap: 9
+    },
+    categoriaBotao: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 7,
+        paddingHorizontal: 8,
+        paddingVertical: 13,
+        borderRadius: 16
+    },
+    categoriaTexto: {
         fontSize: 12,
         fontWeight: '700'
     },
-
-    generalTrack: {
-        height: 8,
-        borderRadius: 8,
-        overflow: 'hidden',
-        marginTop: 11
+    categoriaDescricao: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 13,
+        padding: 13,
+        borderRadius: 16
     },
-
-    generalFill: {
-        height: '100%',
-        borderRadius: 8
+    categoriaDescricaoTexto: {
+        flex: 1,
+        gap: 4
     },
-
-    filters: {
-        gap: 8,
-        marginTop: 24,
-        paddingRight: 10
+    categoriaDescricaoTitulo: {
+        fontSize: 13,
+        fontWeight: '700'
     },
-
-    filter: {
-        minHeight: 38,
-        paddingHorizontal: 16,
-        borderRadius: 19,
+    categoriaDescricaoSubtitulo: {
+        fontSize: 11,
+        lineHeight: 16
+    },
+    itemLoja: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 12,
+        gap: 10,
+        borderWidth: 1,
+        borderRadius: 19
+    },
+    itemLojaIcone: {
+        width: 49,
+        height: 49,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center'
     },
-
-    filterText: {
+    itemLojaInformacoes: {
+        flex: 1,
+        gap: 4
+    },
+    itemLojaNome: {
+        fontSize: 13,
+        fontWeight: '700'
+    },
+    itemLojaDescricao: {
+        fontSize: 10,
+        lineHeight: 15
+    },
+    itemLojaPreco: {
         fontSize: 11,
         fontWeight: '700'
     },
-
-    cards: {
-        marginTop: 18,
+    itemLojaBotaoTexto: {
+        fontSize: 10,
+        marginHorizontal: 7
+    },
+    mensagemVazia: {
+        textAlign: 'center',
+        paddingVertical: 15,
+        fontSize: 12
+    },
+    coroaAtiva: {
+        textAlign: 'center',
+        fontWeight: '700',
+        fontSize: 12,
+        marginTop: 6
+    },
+    avisoDecoracoes: {
+        textAlign: 'center',
+        fontSize: 11,
+        lineHeight: 17,
+        marginTop: 5
+    },
+    generalProgress: {
+        marginTop: 27,
         gap: 11
     },
-
+    generalProgressHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center'
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: '700'
+    },
+    generalProgressValue: {
+        fontSize: 13,
+        fontWeight: '700'
+    },
+    generalTrack: {
+        width: '100%',
+        height: 10,
+        borderRadius: 10,
+        overflow: 'hidden'
+    },
+    generalFill: {
+        height: '100%',
+        borderRadius: 10
+    },
+    filters: {
+        flexDirection: 'row',
+        gap: 8,
+        paddingVertical: 20
+    },
+    filter: {
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 14
+    },
+    filterText: {
+        fontSize: 12,
+        fontWeight: '700'
+    },
+    cards: {
+        gap: 13
+    },
     card: {
         borderWidth: 1,
-        borderRadius: 23,
-        padding: 15
+        borderRadius: 20,
+        padding: 15,
+        gap: 13
     },
-
     cardTop: {
-        flexDirection: 'row'
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 12
     },
-
     iconBox: {
-        width: 54,
-        height: 54,
-        borderRadius: 18,
+        width: 52,
+        height: 52,
+        borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center'
     },
-
     cardText: {
         flex: 1,
-        marginLeft: 13
+        gap: 6
     },
-
     nameRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6
     },
-
     cardName: {
-        flex: 1,
-        fontSize: 15,
+        flexShrink: 1,
+        fontSize: 14,
         fontWeight: '700'
     },
-
     description: {
         fontSize: 11,
-        lineHeight: 16,
-        marginTop: 4
+        lineHeight: 17
     },
-
     progressHeader: {
         flexDirection: 'row',
-        alignItems: 'center',
         justifyContent: 'space-between',
-        marginTop: 15
+        alignItems: 'center',
+        gap: 8
     },
-
     progressText: {
         flex: 1,
-        fontSize: 10
+        fontSize: 11
     },
-
     reward: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 5,
-        marginLeft: 8
+        paddingHorizontal: 9,
+        paddingVertical: 6,
+        borderRadius: 12
     },
-
     rewardText: {
-        fontSize: 10,
+        fontSize: 11,
         fontWeight: '700'
     },
-
     progressTrack: {
-        height: 7,
-        borderRadius: 7,
-        overflow: 'hidden',
-        marginTop: 9
+        height: 8,
+        borderRadius: 8,
+        overflow: 'hidden'
     },
-
     progressFill: {
         height: '100%',
-        borderRadius: 7
+        borderRadius: 8
     },
-
+    dialogText: {
+        textAlign: 'center'
+    },
     unlockCrown: {
         alignItems: 'center',
-        marginBottom: 15
+        marginBottom: 14
     },
-
     unlockItem: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 12,
         marginBottom: 12
     },
-
     unlockText: {
         flex: 1,
-        marginLeft: 10
+        gap: 3
     },
-
     unlockName: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '700'
     },
-
     unlockReward: {
-        fontSize: 11,
-        marginTop: 2
+        fontSize: 11
     },
-
     totalReward: {
         textAlign: 'center',
         fontSize: 13,
         fontWeight: '700',
-        marginTop: 10
+        marginTop: 12
     }
 });

@@ -194,22 +194,44 @@ async function listar(usuarioId) {
         [usuarioId]
     );
 
-    const mapa = new Map(
-        adquiridos.map(item => [
-            Number(item.item_id),
-            item
+    const [unidades] = await pool.query(
+        `SELECT item_id, COUNT(*) AS quantidade
+         FROM usuario_decoracoes_unidades
+         WHERE usuario_id = ?
+         GROUP BY item_id`,
+        [usuarioId]
+    );
+
+    const mapaAdquiridos = new Map(
+        adquiridos.map(registro => [
+            Number(registro.item_id),
+            registro
+        ])
+    );
+
+    const mapaQuantidades = new Map(
+        unidades.map(registro => [
+            Number(registro.item_id),
+            Number(registro.quantidade)
         ])
     );
 
     return {
         saldoTokens: Number(usuarios[0].saldo_tokens) || 0,
         itens: ITENS.map(item => {
-            const registro = mapa.get(item.id);
+            const registro = mapaAdquiridos.get(item.id);
+
+            const quantidade = item.tipo === 'decoracao'
+                ? mapaQuantidades.get(item.id) || 0
+                : registro ? 1 : 0;
 
             return {
                 ...item,
-                adquirido: Boolean(registro),
-                equipado: Boolean(registro?.equipada),
+                adquirido: quantidade > 0,
+                equipado: item.tipo === 'coroa'
+                    ? Boolean(registro?.equipada)
+                    : false,
+                quantidade,
                 adquiridoEm: registro?.adquirida_em || null
             };
         })
@@ -218,7 +240,10 @@ async function listar(usuarioId) {
 
 async function comprar(usuarioId, itemId) {
     const id = Number(itemId);
-    const item = ITENS.find(produto => produto.id === id);
+
+    const item = ITENS.find(
+        produto => produto.id === id
+    );
 
     if (!item) {
         throw erroUsuario('Recompensa não encontrada.', 404);
@@ -241,42 +266,72 @@ async function comprar(usuarioId, itemId) {
             throw erroUsuario('Usuário não encontrado.', 404);
         }
 
-        const [existentes] = await connection.query(
-            `SELECT id
-             FROM usuario_recompensas
-             WHERE usuario_id = ?
-             AND item_id = ?`,
-            [usuarioId, id]
-        );
+        if (item.tipo === 'coroa') {
+            const [existentes] = await connection.query(
+                `SELECT id
+                 FROM usuario_recompensas
+                 WHERE usuario_id = ?
+                   AND item_id = ?`,
+                [usuarioId, id]
+            );
 
-        if (existentes.length) {
-            throw erroUsuario('Você já possui esta recompensa.', 409);
+            if (existentes.length) {
+                throw erroUsuario(
+                    'Você já possui esta coroa.',
+                    409
+                );
+            }
         }
 
-        const saldo = Number(usuarios[0].saldo_tokens) || 0;
+        const saldo = Number(
+            usuarios[0].saldo_tokens
+        ) || 0;
 
         if (saldo < item.preco) {
-            throw erroUsuario('Você não tem tokens suficientes.');
+            throw erroUsuario(
+                'Você não tem tokens suficientes.'
+            );
         }
 
         const [debito] = await connection.query(
             `UPDATE usuarios
              SET saldo_tokens = saldo_tokens - ?
              WHERE id = ?
-             AND saldo_tokens >= ?`,
-            [item.preco, usuarioId, item.preco]
+               AND saldo_tokens >= ?`,
+            [
+                item.preco,
+                usuarioId,
+                item.preco
+            ]
         );
 
         if (debito.affectedRows !== 1) {
             throw erroUsuario('Saldo insuficiente.');
         }
 
-        await connection.query(
-            `INSERT INTO usuario_recompensas
-             (usuario_id, item_id, equipada)
-             VALUES (?, ?, 0)`,
-            [usuarioId, id]
-        );
+        if (item.tipo === 'coroa') {
+            await connection.query(
+                `INSERT INTO usuario_recompensas
+                 (usuario_id, item_id, equipada)
+                 VALUES (?, ?, 0)`,
+                [usuarioId, id]
+            );
+        } else {
+            await connection.query(
+                `INSERT INTO usuario_recompensas
+                 (usuario_id, item_id, equipada)
+                 VALUES (?, ?, 0)
+                 ON DUPLICATE KEY UPDATE id = id`,
+                [usuarioId, id]
+            );
+
+            await connection.query(
+                `INSERT INTO usuario_decoracoes_unidades
+                 (usuario_id, item_id)
+                 VALUES (?, ?)`,
+                [usuarioId, id]
+            );
+        }
 
         await connection.query(
             `INSERT INTO movimentos_tokens
@@ -293,7 +348,9 @@ async function comprar(usuarioId, itemId) {
         await connection.commit();
 
         return {
-            mensagem: `${item.nome} desbloqueada!`,
+            mensagem: item.tipo === 'decoracao'
+                ? `${item.nome} adicionada ao inventário!`
+                : `${item.nome} desbloqueada!`,
             item,
             saldoTokens: saldo - item.preco
         };
@@ -307,7 +364,10 @@ async function comprar(usuarioId, itemId) {
 
 async function equipar(usuarioId, itemId) {
     const id = Number(itemId);
-    const item = ITENS.find(produto => produto.id === id);
+
+    const item = ITENS.find(
+        produto => produto.id === id
+    );
 
     if (!item) {
         throw erroUsuario('Recompensa não encontrada.', 404);
@@ -340,18 +400,21 @@ async function equipar(usuarioId, itemId) {
             `SELECT id
              FROM usuario_recompensas
              WHERE usuario_id = ?
-             AND item_id = ?`,
+               AND item_id = ?`,
             [usuarioId, id]
         );
 
         if (!adquiridos.length) {
-            throw erroUsuario('Desbloqueie esta recompensa primeiro.');
+            throw erroUsuario(
+                'Desbloqueie esta recompensa primeiro.'
+            );
         }
 
         await connection.query(
             `UPDATE usuario_recompensas
              SET equipada = 0
-             WHERE usuario_id = ?`,
+             WHERE usuario_id = ?
+               AND item_id BETWEEN 1 AND 3`,
             [usuarioId]
         );
 
@@ -359,7 +422,7 @@ async function equipar(usuarioId, itemId) {
             `UPDATE usuario_recompensas
              SET equipada = 1
              WHERE usuario_id = ?
-             AND item_id = ?`,
+               AND item_id = ?`,
             [usuarioId, id]
         );
 

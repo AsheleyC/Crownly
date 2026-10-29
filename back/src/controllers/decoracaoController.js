@@ -55,8 +55,39 @@ async function remover(req, res) {
     }
 }
 
+async function removerUnidade(req, res) {
+    try {
+        const dados = await DecoracaoModel.removerUnidade(
+            req.usuarioId,
+            req.params.estanteId,
+            req.params.unidadeId
+        );
+
+        return res.json(dados);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+}
+
+async function moverUnidade(req, res) {
+    try {
+        const dados = await DecoracaoModel.moverUnidade(
+            req.usuarioId,
+            req.params.estanteId,
+            req.params.unidadeId,
+            req.body?.posicao
+        );
+
+        return res.json(dados);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+}
+
 module.exports = {
     listar,
     adicionar,
-    remover
+    remover,
+    removerUnidade,
+    moverUnidade
 };

@@ -11,8 +11,35 @@ router.post('/sincronizar', authMiddleware, sincronizar);
 router.get('/loja', authMiddleware, RecompensaController.listar);
 router.post('/loja/comprar', authMiddleware, RecompensaController.comprar);
 router.post('/loja/equipar', authMiddleware, RecompensaController.equipar);
-router.get('/decoracoes/:estanteId', authMiddleware, DecoracaoController.listar);
-router.post('/decoracoes/:estanteId', authMiddleware, DecoracaoController.adicionar);
-router.delete('/decoracoes/:estanteId/:itemId', authMiddleware, DecoracaoController.remover);
+
+router.get(
+    '/decoracoes/:estanteId',
+    authMiddleware,
+    DecoracaoController.listar
+);
+
+router.post(
+    '/decoracoes/:estanteId',
+    authMiddleware,
+    DecoracaoController.adicionar
+);
+
+router.patch(
+    '/decoracoes/:estanteId/unidades/:unidadeId',
+    authMiddleware,
+    DecoracaoController.moverUnidade
+);
+
+router.delete(
+    '/decoracoes/:estanteId/unidades/:unidadeId',
+    authMiddleware,
+    DecoracaoController.removerUnidade
+);
+
+router.delete(
+    '/decoracoes/:estanteId/:itemId',
+    authMiddleware,
+    DecoracaoController.remover
+);
 
 module.exports = router;

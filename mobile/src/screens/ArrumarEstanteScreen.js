@@ -518,7 +518,6 @@ export default function ArrumarEstanteScreen({ navigation }) {
 
                 try {
                     setCarregando(true);
-
                     const dados = await api('/estantes', {
                         headers: {
                             Authorization: `Bearer ${token}`
@@ -2149,55 +2148,58 @@ export default function ArrumarEstanteScreen({ navigation }) {
                     collapsable={false}
                     style={styles.areaDeLivros}
                 >
-                    <ScrollView
-                        horizontal
-                        scrollEnabled={!arrastando}
-                        showsHorizontalScrollIndicator={false}
-                        scrollEventThrottle={16}
-                        onScroll={evento => {
-                            offsetsHorizontaisRef.current[
-                                String(estante.id)
-                            ] = evento.nativeEvent.contentOffset.x;
-                        }}
-                        contentContainerStyle={styles.livros}
-                    >
-                        {grupos.map(grupo =>
-                            renderGrupoArrastavel(
-                                grupo,
-                                estante
-                            )
-                        )}
-
-                        <Pressable
-                            onPress={() =>
-                                navigation.navigate(
-                                    'TodosLivros',
-                                    {
-                                        estanteId: estante.id,
-                                        estanteNome: estante.nome
-                                    }
-                                )
-                            }
-                            style={[
-                                styles.plus,
-                                {
-                                    backgroundColor:
-                                        theme.colors.surface
-                                }
-                            ]}
+                    <View style={styles.areaDecoravel}>
+                        <ScrollView
+                            horizontal
+                            scrollEnabled={!arrastando}
+                            showsHorizontalScrollIndicator={false}
+                            scrollEventThrottle={16}
+                            onScroll={evento => {
+                                offsetsHorizontaisRef.current[
+                                    String(estante.id)
+                                ] = evento.nativeEvent.contentOffset.x;
+                            }}
+                            contentContainerStyle={styles.livros}
                         >
-                            <Ionicons
-                                name="add"
-                                size={26}
-                                color={theme.colors.text}
-                            />
-                        </Pressable>
-                    </ScrollView>
+                            {grupos.map(grupo =>
+                                renderGrupoArrastavel(
+                                    grupo,
+                                    estante
+                                )
+                            )}
 
-                    <DecoracoesPrateleira
-                        estanteId={estante.id}
-                        editavel
-                    />
+                            <Pressable
+                                onPress={() =>
+                                    navigation.navigate(
+                                        'TodosLivros',
+                                        {
+                                            estanteId: estante.id,
+                                            estanteNome: estante.nome
+                                        }
+                                    )
+                                }
+                                style={[
+                                    styles.plus,
+                                    {
+                                        backgroundColor:
+                                            theme.colors.surface
+                                    }
+                                ]}
+                            >
+                                <Ionicons
+                                    name="add"
+                                    size={26}
+                                    color={theme.colors.text}
+                                />
+                            </Pressable>
+                        </ScrollView>
+
+                        <DecoracoesPrateleira
+                            estanteId={estante.id}
+                            editavel
+                        />
+
+                    </View>
 
                     <View style={styles.prateleira}>
                         <View style={styles.tabuado} />
@@ -2874,6 +2876,11 @@ export default function ArrumarEstanteScreen({ navigation }) {
 const styles = StyleSheet.create({
     areaDeLivros: {
         width: '100%'
+    },
+    areaDecoravel: {
+        position: 'relative',
+        width: '100%',
+        height: ALTURA_LIVRO + 10
     },
     visualFlutuante: {
         position: 'absolute',
