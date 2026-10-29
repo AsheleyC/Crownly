@@ -1,5 +1,7 @@
 const pool = require('../database/connection');
 
+const POSICOES_INICIAIS = [9, 25, 41, 57, 73, 90];
+
 function falha(mensagem, statusCode = 400) {
     const error = new Error(mensagem);
     error.statusCode = statusCode;
@@ -14,6 +16,40 @@ function validarNumero(valor, nome) {
     }
 
     return numero;
+}
+
+function validarItem(itemId) {
+    const id = Number(itemId);
+
+    if (!Number.isInteger(id) || id < 4 || id > 21) {
+        throw falha('Decoração inválida.');
+    }
+
+    return id;
+}
+
+function validarPorcentagem(valor) {
+    if (
+        valor === null ||
+        valor === undefined ||
+        valor === ''
+    ) {
+        throw falha('Informe a posição da decoração.');
+    }
+
+    const numero = Number(valor);
+
+    if (
+        !Number.isFinite(numero) ||
+        numero < 0 ||
+        numero > 100
+    ) {
+        throw falha(
+            'A posição horizontal deve estar entre 0 e 100.'
+        );
+    }
+
+    return Number(numero.toFixed(2));
 }
 
 async function verificarEstante(
@@ -40,6 +76,22 @@ async function verificarEstante(
     return id;
 }
 
+function formatarUnidade(registro) {
+    return {
+        unidadeId: Number(registro.id),
+        itemId: Number(registro.item_id),
+        estanteId: registro.estante_id === null
+            ? null
+            : Number(registro.estante_id),
+        posicao: registro.posicao === null
+            ? null
+            : Number(registro.posicao),
+        xPercent: registro.x_percent === null
+            ? null
+            : Number(registro.x_percent)
+    };
+}
+
 async function listar(usuarioId, estanteId) {
     const idEstante = await verificarEstante(
         pool,
@@ -48,7 +100,12 @@ async function listar(usuarioId, estanteId) {
     );
 
     const [inventario] = await pool.query(
-        `SELECT id, item_id, estante_id, posicao
+        `SELECT
+             id,
+             item_id,
+             estante_id,
+             posicao,
+             x_percent
          FROM usuario_decoracoes_unidades
          WHERE usuario_id = ?
          ORDER BY item_id, id`,
@@ -59,43 +116,22 @@ async function listar(usuarioId, estanteId) {
         .filter(registro =>
             Number(registro.estante_id) === idEstante
         )
-        .sort((a, b) =>
-            Number(a.posicao) - Number(b.posicao)
+        .sort(
+            (a, b) =>
+                Number(a.posicao) - Number(b.posicao)
         );
 
     return {
-        inventario: inventario.map(registro =>
-            Number(registro.item_id)
+        inventario: inventario.map(
+            registro => Number(registro.item_id)
         ),
-        unidades: inventario.map(registro => ({
-            unidadeId: Number(registro.id),
-            itemId: Number(registro.item_id),
-            estanteId: registro.estante_id === null
-                ? null
-                : Number(registro.estante_id),
-            posicao: registro.posicao === null
-                ? null
-                : Number(registro.posicao)
-        })),
-        colocados: colocados.map(registro => ({
-            unidadeId: Number(registro.id),
-            itemId: Number(registro.item_id),
-            posicao: Number(registro.posicao)
-        }))
+        unidades: inventario.map(formatarUnidade),
+        colocados: colocados.map(formatarUnidade)
     };
 }
 
 async function adicionar(usuarioId, estanteId, itemId) {
-    const idItem = Number(itemId);
-
-    if (
-        !Number.isInteger(idItem) ||
-        idItem < 4 ||
-        idItem > 21
-    ) {
-        throw falha('Decoração inválida.');
-    }
-
+    const idItem = validarItem(itemId);
     const connection = await pool.getConnection();
 
     try {
@@ -112,7 +148,8 @@ async function adicionar(usuarioId, estanteId, itemId) {
             `SELECT id, posicao
              FROM usuario_decoracoes_unidades
              WHERE estante_id = ?
-             ORDER BY posicao`,
+             ORDER BY posicao
+             FOR UPDATE`,
             [idEstante]
         );
 
@@ -141,8 +178,8 @@ async function adicionar(usuarioId, estanteId, itemId) {
         }
 
         const ocupadas = new Set(
-            colocados.map(registro =>
-                Number(registro.posicao)
+            colocados.map(
+                registro => Number(registro.posicao)
             )
         );
 
@@ -152,27 +189,38 @@ async function adicionar(usuarioId, estanteId, itemId) {
             posicao++;
         }
 
-        await connection.query(
+        const xPercent = POSICOES_INICIAIS[posicao];
+
+        const [resultado] = await connection.query(
             `UPDATE usuario_decoracoes_unidades
              SET estante_id = ?,
-                 posicao = ?
+                 posicao = ?,
+                 x_percent = ?
              WHERE id = ?
                AND usuario_id = ?
                AND estante_id IS NULL`,
             [
                 idEstante,
                 posicao,
+                xPercent,
                 disponiveis[0].id,
                 usuarioId
             ]
         );
+
+        if (resultado.affectedRows !== 1) {
+            throw falha(
+                'Não foi possível colocar esta decoração.'
+            );
+        }
 
         await connection.commit();
 
         return {
             mensagem: 'Decoração adicionada!',
             unidadeId: Number(disponiveis[0].id),
-            posicao
+            posicao,
+            xPercent
         };
     } catch (error) {
         await connection.rollback();
@@ -207,7 +255,8 @@ async function removerUnidade(
         const [resultado] = await connection.query(
             `UPDATE usuario_decoracoes_unidades
              SET estante_id = NULL,
-                 posicao = NULL
+                 posicao = NULL,
+                 x_percent = NULL
              WHERE id = ?
                AND usuario_id = ?
                AND estante_id = ?`,
@@ -243,16 +292,7 @@ async function remover(
     estanteId,
     itemId
 ) {
-    const idItem = Number(itemId);
-
-    if (
-        !Number.isInteger(idItem) ||
-        idItem < 4 ||
-        idItem > 21
-    ) {
-        throw falha('Decoração inválida.');
-    }
-
+    const idItem = validarItem(itemId);
     const connection = await pool.getConnection();
 
     try {
@@ -272,7 +312,8 @@ async function remover(
                AND estante_id = ?
                AND item_id = ?
              ORDER BY id
-             LIMIT 1`,
+             LIMIT 1
+             FOR UPDATE`,
             [usuarioId, idEstante, idItem]
         );
 
@@ -286,9 +327,11 @@ async function remover(
         await connection.query(
             `UPDATE usuario_decoracoes_unidades
              SET estante_id = NULL,
-                 posicao = NULL
-             WHERE id = ?`,
-            [unidades[0].id]
+                 posicao = NULL,
+                 x_percent = NULL
+             WHERE id = ?
+               AND usuario_id = ?`,
+            [unidades[0].id, usuarioId]
         );
 
         await connection.commit();
@@ -308,25 +351,14 @@ async function moverUnidade(
     usuarioId,
     estanteId,
     unidadeId,
-    novaPosicao
+    xPercent
 ) {
     const idUnidade = validarNumero(
         unidadeId,
         'Unidade'
     );
 
-    const posicao = Number(novaPosicao);
-
-    if (
-        !Number.isInteger(posicao) ||
-        posicao < 0 ||
-        posicao > 5
-    ) {
-        throw falha(
-            'A posição deve estar entre 0 e 5.'
-        );
-    }
-
+    const novaPosicao = validarPorcentagem(xPercent);
     const connection = await pool.getConnection();
 
     try {
@@ -340,17 +372,13 @@ async function moverUnidade(
         );
 
         const [unidades] = await connection.query(
-            `SELECT id, posicao
+            `SELECT id, x_percent
              FROM usuario_decoracoes_unidades
              WHERE id = ?
                AND usuario_id = ?
                AND estante_id = ?
              FOR UPDATE`,
-            [
-                idUnidade,
-                usuarioId,
-                idEstante
-            ]
+            [idUnidade, usuarioId, idEstante]
         );
 
         if (!unidades.length) {
@@ -360,67 +388,26 @@ async function moverUnidade(
             );
         }
 
-        const posicaoAnterior = Number(
-            unidades[0].posicao
+        await connection.query(
+            `UPDATE usuario_decoracoes_unidades
+             SET x_percent = ?
+             WHERE id = ?
+               AND usuario_id = ?
+               AND estante_id = ?`,
+            [
+                novaPosicao,
+                idUnidade,
+                usuarioId,
+                idEstante
+            ]
         );
-
-        if (posicaoAnterior === posicao) {
-            await connection.commit();
-
-            return {
-                mensagem: 'Decoração já está nesta posição.',
-                posicao
-            };
-        }
-
-        const [ocupantes] = await connection.query(
-            `SELECT id
-             FROM usuario_decoracoes_unidades
-             WHERE estante_id = ?
-               AND posicao = ?
-             FOR UPDATE`,
-            [idEstante, posicao]
-        );
-
-        if (ocupantes.length) {
-            const idOcupante = Number(
-                ocupantes[0].id
-            );
-
-            await connection.query(
-                `UPDATE usuario_decoracoes_unidades
-                 SET posicao = 6
-                 WHERE id = ?`,
-                [idOcupante]
-            );
-
-            await connection.query(
-                `UPDATE usuario_decoracoes_unidades
-                 SET posicao = ?
-                 WHERE id = ?`,
-                [posicao, idUnidade]
-            );
-
-            await connection.query(
-                `UPDATE usuario_decoracoes_unidades
-                 SET posicao = ?
-                 WHERE id = ?`,
-                [posicaoAnterior, idOcupante]
-            );
-        } else {
-            await connection.query(
-                `UPDATE usuario_decoracoes_unidades
-                 SET posicao = ?
-                 WHERE id = ?`,
-                [posicao, idUnidade]
-            );
-        }
 
         await connection.commit();
 
         return {
             mensagem: 'Posição atualizada!',
-            posicao
+            unidadeId: idUnidade,
+            xPercent: novaPosicao
         };
     } catch (error) {
         await connection.rollback();

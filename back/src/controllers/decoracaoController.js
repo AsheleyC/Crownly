@@ -75,7 +75,7 @@ async function moverUnidade(req, res) {
             req.usuarioId,
             req.params.estanteId,
             req.params.unidadeId,
-            req.body?.posicao
+            req.body?.xPercent
         );
 
         return res.json(dados);

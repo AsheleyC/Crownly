@@ -6,11 +6,29 @@ const DecoracaoController = require('../controllers/decoracaoController');
 
 const router = express.Router();
 
-router.post('/sincronizar', authMiddleware, sincronizar);
+router.post(
+    '/sincronizar',
+    authMiddleware,
+    sincronizar
+);
 
-router.get('/loja', authMiddleware, RecompensaController.listar);
-router.post('/loja/comprar', authMiddleware, RecompensaController.comprar);
-router.post('/loja/equipar', authMiddleware, RecompensaController.equipar);
+router.get(
+    '/loja',
+    authMiddleware,
+    RecompensaController.listar
+);
+
+router.post(
+    '/loja/comprar',
+    authMiddleware,
+    RecompensaController.comprar
+);
+
+router.post(
+    '/loja/equipar',
+    authMiddleware,
+    RecompensaController.equipar
+);
 
 router.get(
     '/decoracoes/:estanteId',

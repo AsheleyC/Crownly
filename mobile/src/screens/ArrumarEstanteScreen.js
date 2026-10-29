@@ -212,7 +212,8 @@ function GrupoArrastavel({
     aoSelecionar,
     aoIniciar,
     aoMover,
-    aoSoltar
+    aoSoltar,
+    aoPressionar
 }) {
     const theme = useTheme();
 
@@ -230,7 +231,8 @@ function GrupoArrastavel({
         aoSelecionar,
         aoIniciar,
         aoMover,
-        aoSoltar
+        aoSoltar,
+        aoPressionar
     };
 
     const panResponder = useRef(
