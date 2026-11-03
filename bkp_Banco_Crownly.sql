@@ -16,10 +16,12 @@
 
 
 -- Copiando estrutura do banco de dados para crownly
+DROP DATABASE IF EXISTS `crownly`;
 CREATE DATABASE IF NOT EXISTS `crownly` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */;
 USE `crownly`;
 
 -- Copiando estrutura para tabela crownly.anotacoes
+DROP TABLE IF EXISTS `anotacoes`;
 CREATE TABLE IF NOT EXISTS `anotacoes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -43,6 +45,7 @@ INSERT INTO `anotacoes` (`id`, `usuario_id`, `livro_id`, `pagina`, `tipo`, `text
 	(1, 2, 2, NULL, 'trecho', '"jdkensksna"', 0, 0, '2026-10-07 22:45:48');
 
 -- Copiando estrutura para tabela crownly.biblioteca
+DROP TABLE IF EXISTS `biblioteca`;
 CREATE TABLE IF NOT EXISTS `biblioteca` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -86,6 +89,7 @@ INSERT INTO `biblioteca` (`id`, `usuario_id`, `livro_id`, `status`, `pagina_atua
 	(10, 2, 10, 'lendo', 233, 0, NULL, 'fisico', '2026-10-20', NULL, '2026-10-20 18:15:18', '2026-10-22 12:49:11', 0, NULL, NULL, NULL, 'Divinos rivais', NULL, NULL, NULL, 'Fantasia / Histórico / Romance', NULL, NULL, NULL, NULL, NULL);
 
 -- Copiando estrutura para tabela crownly.conquistas
+DROP TABLE IF EXISTS `conquistas`;
 CREATE TABLE IF NOT EXISTS `conquistas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `codigo` varchar(50) NOT NULL,
@@ -127,6 +131,7 @@ INSERT INTO `conquistas` (`id`, `codigo`, `nome`, `descricao`, `icone`, `categor
 	(17, 'dez_horas', 'Dez horas entre páginas', 'Acumule 10 horas de leitura.', 'time-outline', 'tempo', 'tempo_total_minutos', 1, 600, 100, 12, 1, '2026-10-07 22:13:26', '2026-10-07 22:13:26');
 
 -- Copiando estrutura para tabela crownly.estante_decoracoes
+DROP TABLE IF EXISTS `estante_decoracoes`;
 CREATE TABLE IF NOT EXISTS `estante_decoracoes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `estante_id` int(11) NOT NULL,
@@ -144,6 +149,7 @@ INSERT INTO `estante_decoracoes` (`id`, `estante_id`, `item_id`, `posicao`) VALU
 	(1, 11, 7, 0);
 
 -- Copiando estrutura para tabela crownly.estante_livros
+DROP TABLE IF EXISTS `estante_livros`;
 CREATE TABLE IF NOT EXISTS `estante_livros` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `estante_id` int(11) NOT NULL,
@@ -167,6 +173,7 @@ INSERT INTO `estante_livros` (`id`, `estante_id`, `livro_id`, `adicionado_em`, `
 	(15, 11, 9, '2026-10-15 17:08:15', 'capa', 1, 0);
 
 -- Copiando estrutura para tabela crownly.estantes
+DROP TABLE IF EXISTS `estantes`;
 CREATE TABLE IF NOT EXISTS `estantes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -187,6 +194,7 @@ INSERT INTO `estantes` (`id`, `usuario_id`, `nome`, `descricao`, `modo_visualiza
 	(12, 2, 'Acotar', NULL, 'capa', 0, '2026-10-12 20:14:56');
 
 -- Copiando estrutura para tabela crownly.generos_literarios
+DROP TABLE IF EXISTS `generos_literarios`;
 CREATE TABLE IF NOT EXISTS `generos_literarios` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nome` varchar(100) NOT NULL,
@@ -220,6 +228,7 @@ INSERT INTO `generos_literarios` (`id`, `nome`, `ativo`) VALUES
 	(20, 'Desenvolvimento pessoal', 1);
 
 -- Copiando estrutura para tabela crownly.livros
+DROP TABLE IF EXISTS `livros`;
 CREATE TABLE IF NOT EXISTS `livros` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `titulo` varchar(200) NOT NULL,
@@ -272,6 +281,7 @@ INSERT INTO `livros` (`id`, `titulo`, `titulo_original`, `autor`, `capa_url`, `l
 	(10, 'Divinos rivais (Sucesso no TikTok)', NULL, 'Rebecca Ross', 'https://books.google.com/books/publisher/content?id=9lbfEAAAQBAJ&printsec=frontcover&img=1&zoom=6&edge=curl&imgtk=AFLRE71W5lsfg693QVF0d6ph77SdbZYWCJkYfT9Sd_PhEQIwS3N4QzzQJOZVeCklqqR1RCgwCAGfQyGKwq__wavD6ZTVn7o_FuiR0KsJ49heeIndyuFrbY92qtOnlhCYJZlrmt_WMcnl&source=gbs_api', NULL, 454, 'Young Adult Fiction / Fantasy / Historical / Young Adult Fiction / Fantasy / Romance / Young Adult Fiction / Romance / Historical', 'Dois jornalistas rivais encontram o amor em meio a uma guerra entre deuses\nO romance épico com toques de fantasia sucesso do TikTok\n\n\nApós séculos adormecidos, os deuses estão em guerra novamente. No entanto, a única preocupação de Iris Winnow, uma jovem jornalista de dezoito anos, é manter sua família unida e em segurança.\n\n\nEnquanto a mãe de Iris sofre para superar um vício e o irmão está desaparecido em meio às trincheiras da guerra, a melhor forma de a garota atingir seu objetivo é conquistando a vaga de colunista no jornal onde trabalha, a Gazeta de Oath.\n\n\nEnquanto isso, para lidar com suas preocupações, Iris escreve cartas para o irmão. Porém, misteriosamente, elas vão parar nas mãos de Roman Kitt, seu insensível e fascinante rival na redação do jornal.\n\n\nQuando ele passa a responder anonimamente as cartas, os dois criam uma conexão mágica que seguirá Iris até a linha de frente da batalha, em uma busca por seu irmão, pela salvação da humanidade e pelo amor.\n\n\nDivinos rivais é o início de uma emocionante duologia da autora best-seller Rebecca Ross. Um romance repleto de esperança, desilusões e o incomparável poder do amor.', '9786585348256', '2026-10-20 18:15:18', 'Alt', 2023, 'pt-BR', 'google_books', '6585348257', '9786585348256', NULL, '9lbfEAAAQBAJ', NULL, 'google_books', '2026-10-20 15:15:18', NULL, NULL, 'encontrada', 'google_books+brasil_api');
 
 -- Copiando estrutura para tabela crownly.metas
+DROP TABLE IF EXISTS `metas`;
 CREATE TABLE IF NOT EXISTS `metas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -293,6 +303,7 @@ INSERT INTO `metas` (`id`, `usuario_id`, `unidade`, `periodicidade`, `valor_meta
 	(1, 2, 'minutos', 'diaria', 60, '2026-10-17', NULL, 1, '2026-10-17 23:11:31');
 
 -- Copiando estrutura para tabela crownly.movimentos_tokens
+DROP TABLE IF EXISTS `movimentos_tokens`;
 CREATE TABLE IF NOT EXISTS `movimentos_tokens` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -319,6 +330,7 @@ INSERT INTO `movimentos_tokens` (`id`, `usuario_id`, `tipo`, `quantidade`, `orig
 	(6, 2, 'gasto', 75, 'loja', 9, 'Resgate: Mini Castelo', '2026-10-29 17:18:29');
 
 -- Copiando estrutura para tabela crownly.sessoes_leitura
+DROP TABLE IF EXISTS `sessoes_leitura`;
 CREATE TABLE IF NOT EXISTS `sessoes_leitura` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -347,6 +359,7 @@ INSERT INTO `sessoes_leitura` (`id`, `usuario_id`, `livro_id`, `iniciado_em`, `p
 	(3, 2, 8, '2026-10-17 19:17:29', NULL, 0, '2026-10-17 19:24:40', 431, 0, 5, 5, '2026-10-17 22:17:29');
 
 -- Copiando estrutura para tabela crownly.usuario_conquistas
+DROP TABLE IF EXISTS `usuario_conquistas`;
 CREATE TABLE IF NOT EXISTS `usuario_conquistas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -380,6 +393,7 @@ INSERT INTO `usuario_conquistas` (`id`, `usuario_id`, `conquista_id`, `progresso
 	(12, 2, 17, 8, 0, 0, NULL, '2026-10-17 22:44:56');
 
 -- Copiando estrutura para tabela crownly.usuario_decoracoes_unidades
+DROP TABLE IF EXISTS `usuario_decoracoes_unidades`;
 CREATE TABLE IF NOT EXISTS `usuario_decoracoes_unidades` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -404,6 +418,7 @@ INSERT INTO `usuario_decoracoes_unidades` (`id`, `usuario_id`, `item_id`, `estan
 	(5, 2, 9, NULL, NULL, '2026-10-29 17:18:29', NULL);
 
 -- Copiando estrutura para tabela crownly.usuario_generos
+DROP TABLE IF EXISTS `usuario_generos`;
 CREATE TABLE IF NOT EXISTS `usuario_generos` (
   `usuario_id` int(11) NOT NULL,
   `genero_id` int(11) NOT NULL,
@@ -419,6 +434,7 @@ INSERT INTO `usuario_generos` (`usuario_id`, `genero_id`) VALUES
 	(2, 3);
 
 -- Copiando estrutura para tabela crownly.usuario_recompensas
+DROP TABLE IF EXISTS `usuario_recompensas`;
 CREATE TABLE IF NOT EXISTS `usuario_recompensas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `usuario_id` int(11) NOT NULL,
@@ -441,6 +457,7 @@ INSERT INTO `usuario_recompensas` (`id`, `usuario_id`, `item_id`, `equipada`, `a
 	(5, 2, 9, 0, '2026-10-29 17:18:29');
 
 -- Copiando estrutura para tabela crownly.usuarios
+DROP TABLE IF EXISTS `usuarios`;
 CREATE TABLE IF NOT EXISTS `usuarios` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `nome` varchar(100) NOT NULL,
