@@ -1,344 +1,316 @@
 # CROWNLY — PENDÊNCIAS OFICIAIS ATUALIZADAS
 
-**Data:** 03/11/2026  
-**Base:** Lista oficial de 22/10/2026 e validações posteriores de 29/10 e 03/11/2026.  
-**Objetivo:** Concluir a primeira versão funcional do Crownly, evitando funcionalidades adicionais que possam atrasar o lançamento.
+**Data:** 04/11/2026  
+**Versão planejada:** 1.0.0  
+**Base:** Lista oficial de 03/11/2026 e validações realizadas em 04/11/2026.
+
+**Objetivo:** Finalizar o Crownly para utilização fora do ambiente local, evitando implementar novas funcionalidades antes do lançamento.
 
 ## Legenda
 
-- **[VALIDADO]** — Implementado, testado e confirmado.
-- **[CONCLUÍDO]** — Implementado, mas pode exigir testes finais.
-- **[TESTAR]** — Aguarda confirmação específica.
-- **[PARCIAL]** — Parte concluída, com entregas restantes.
+- **[VALIDADO]** — Implementado e confirmado em teste.
+- **[CONCLUÍDO]** — Implementado, com possível regressão pendente.
+- **[TESTAR]** — Aguarda teste específico.
+- **[PARCIAL]** — Parte implementada.
 - **[PENDENTE]** — Ainda precisa ser realizado.
-- **[OPCIONAL]** — Pode esperar uma versão futura.
-- **[FORA DO ESCOPO]** — Não será implementado nesta versão.
+- **[OPCIONAL]** — Melhoria futura.
+- **[FORA DO ESCOPO]** — Não desenvolver nesta versão.
 
 ---
 
 # A. FUNCIONALIDADES DO APLICATIVO
 
 ### 1. Biblioteca e prateleiras
+**Situação: CONCLUÍDO — regressão pendente.**
 
-**Situação: CONCLUÍDO — regressão final pendente.**
-
-- [CONCLUÍDO] Biblioteca com filtros por status.
+- [CONCLUÍDO] Biblioteca e filtros por status.
 - [CONCLUÍDO] Livros sem prateleira.
-- [CONCLUÍDO] Adição de livros já salvos pelo botão (+).
-- [CONCLUÍDO] Criação, renomeação, reordenação e exclusão de prateleiras.
+- [CONCLUÍDO] Adicionar livros salvos pelo botão (+).
+- [CONCLUÍDO] Criar, renomear, reordenar e excluir prateleiras.
 - [CONCLUÍDO] Remoção individual e múltipla de livros.
 - [CONCLUÍDO] Capas e lombadas personalizadas.
-- [VALIDADO — 29/10] Movimentação de livros e pilhas funcionando.
-- [TESTAR] Persistência após reiniciar o aplicativo.
-- [TESTAR] Prateleiras vazias, muitos livros e alterações de status.
+- [VALIDADO — 29/10] Movimentação de livros e pilhas.
+- [TESTAR] Persistência após reinicialização.
+- [TESTAR] Prateleiras vazias, muitos livros e mudanças de status.
 
 ### 2. Organização das prateleiras e decorações
+**Situação: CONCLUÍDO E VALIDADO — 29/10.**
 
-**Situação: CONCLUÍDO E VALIDADO — 29/10/2026.**
-
-- [VALIDADO] Capas com dimensões de 80 × 120.
-- [VALIDADO] Livros individuais e pilhas de até quatro livros.
+- [VALIDADO] Capas de 80 × 120.
+- [VALIDADO] Livros em capa, lombada e deitados.
+- [VALIDADO] Pilhas automáticas de até quatro livros.
 - [VALIDADO] Arraste individual de livros.
 - [VALIDADO] Arraste de pilhas inteiras.
 - [VALIDADO] Movimentação das decorações.
-- [VALIDADO] Funcionamento dos controles de decoração.
-- [CONCLUÍDO] Armazenamento da organização das pilhas.
-- [CONCLUÍDO] Salvamento das posições das decorações pelo backend.
-- [TESTAR] Persistência das posições após reiniciar o aplicativo.
-- [TESTAR] Comportamento com muitos livros e falhas de conexão.
+- [VALIDADO] Controles da janela Decorar.
+- [CONCLUÍDO] Salvamento das posições e organização no backend.
+- [TESTAR] Persistência de posições e ordem após reinicialização.
+- [TESTAR] Muitos livros, operações rápidas e falhas de conexão.
 
-**Decisão:** Não implementar posicionamento XY totalmente livre na primeira versão. Preservar a organização atual.
+**Decisão:** Não implementar posicionamento XY totalmente livre na versão 1.0.0.
 
 ### 3. Capas e lombadas personalizadas
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Personalização por usuário.
-- [CONCLUÍDO] Imagem global quando não houver original.
-- [CONCLUÍDO] Restauração das imagens originais.
-- [CONCLUÍDO] Exibição das personalizações nas telas relevantes.
-- [TESTAR] Consistência após reiniciar e editar informações.
+- [CONCLUÍDO] Imagem global quando não houver personalização.
+- [CONCLUÍDO] Restauração da imagem original.
+- [CONCLUÍDO] Integração às telas relevantes.
+- [TESTAR] Persistência e consistência visual.
 
 ### 4. Catálogo
-
 **Situação: FUNCIONAL — testes finais pendentes.**
 
 - [CONCLUÍDO] Pesquisa por título e autor.
 - [CONCLUÍDO] Priorização de edições brasileiras.
-- [CONCLUÍDO] Categorias e recomendações literárias.
-- [CONCLUÍDO] Cache, carregamento progressivo e redução de duplicados.
+- [CONCLUÍDO] Categorias e preferências literárias.
+- [CONCLUÍDO] Cache e carregamento progressivo.
+- [CONCLUÍDO] Redução de duplicados.
 - [CONCLUÍDO] Botão Carregar mais livros.
-- [CONCLUÍDO] Adição à biblioteca ou prateleira.
-- [VALIDADO] Correção do erro de gênero extenso no MySQL.
-- [TESTAR] Aviso de erro acima do card aberto.
-- [TESTAR] Pesquisas sucessivas e cancelamento de buscas.
-- [TESTAR] Falhas da API e livros pouco conhecidos.
+- [CONCLUÍDO] Adição à biblioteca e às prateleiras.
+- [VALIDADO] Correção da coluna de gênero extenso no MySQL.
+- [TESTAR] Mensagem de erro acima do card.
+- [TESTAR] Cancelamento de buscas e pesquisas sucessivas.
+- [TESTAR] Tratamento de falhas da API.
 
 ### 5. Scanner ISBN
-
 **Situação: CONCLUÍDO E VALIDADO.**
 
-- [VALIDADO] Leitura EAN-13/ISBN.
+- [VALIDADO] Leitura ISBN/EAN-13.
 - [CONCLUÍDO] Busca e adição de livros.
 - [TESTAR] Funcionamento na build Android final.
 
-**Decisão:** Não modificar a versão funcional do scanner sem necessidade.
-
 ### 6. Fluxo de adicionar livros
-
-**Situação: CONCLUÍDO — regressão pendente.**
+**Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Catálogo, scanner e cadastro manual.
 - [CONCLUÍDO] Prevenção de duplicidades.
-- [CONCLUÍDO] Associação opcional a prateleiras.
+- [CONCLUÍDO] Prateleira opcional.
 - [CONCLUÍDO] Reutilização de livros salvos.
-- [TESTAR] Cadastro manual, duplicados e erros de conexão.
+- [TESTAR] Casos extremos e erros de conexão.
 
 ### 7. Detalhes do Livro
-
-**Situação: CONCLUÍDO E VALIDADO — regressão final pendente.**
+**Situação: CONCLUÍDO E VALIDADO.**
 
 - [VALIDADO] Status de leitura.
-- [VALIDADO] Avaliação de 0,5 a 5 estrelas.
-- [VALIDADO] Resenha/opinião pessoal.
-- [VALIDADO] Edição manual da página atual.
-- [VALIDADO] Edição das informações bibliográficas por usuário.
-- [VALIDADO] Gêneros apresentados como hashtags.
-- [VALIDADO] Integração das informações personalizadas com LeituraModel.js.
+- [VALIDADO] Avaliação em intervalos de 0,5 estrela.
+- [VALIDADO] Resenha pessoal.
+- [VALIDADO] Edição manual de progresso.
+- [VALIDADO] Edição bibliográfica personalizada.
+- [VALIDADO] Gêneros em hashtags.
+- [VALIDADO] Integração com LeituraModel.js.
 - [CONCLUÍDO] Restauração das informações originais.
 - [TESTAR] Limites de páginas e sessões abertas.
-- [TESTAR] Sincronização entre Detalhes, Biblioteca, Home e Insights.
+- [TESTAR] Sincronização entre telas.
 
 ### 8. Sessão de leitura
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Cronômetro, pausa e finalização.
 - [CONCLUÍDO] Registro de páginas e duração.
-- [CONCLUÍDO] Atualização de progresso e estatísticas.
-- [TESTAR] Interrupção da sessão, retorno ao aplicativo e recuperação de dados.
+- [CONCLUÍDO] Atualização das estatísticas.
+- [TESTAR] Interrupção e retomada das sessões.
 
 ### 9. Metas diária e semanal
-
 **Situação: CONCLUÍDO E VALIDADO.**
 
 - [VALIDADO] Carrossel de metas.
-- [VALIDADO] Meta semanal equivalente a 8 × a meta diária.
+- [VALIDADO] Meta semanal igual a 8 × meta diária.
 - [CONCLUÍDO] Acompanhamento do progresso.
 
 ### 10. Tela Ler
-
-**Situação: CONCLUÍDO E VALIDADO — regressão pendente.**
+**Situação: CONCLUÍDO E VALIDADO.**
 
 - [VALIDADO] Estado vazio e escolha de livros.
 - [VALIDADO] Toque e toque prolongado.
-- [VALIDADO] Capas ajustadas para 87 × 132.
-- [TESTAR] Rolagem e seleção durante sessões ativas.
+- [VALIDADO] Capas de 87 × 132.
+- [TESTAR] Rolagem e seleção durante sessões.
 
 ### 11. Insights
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Estatísticas semanais, mensais e anuais.
 - [CONCLUÍDO] Tempo, páginas, sessões e livros concluídos.
-- [TESTAR] Atualização após mudanças de progresso e metadados.
+- [TESTAR] Consistência após alterações de progresso.
 
 ### 12. Calendário e streak
-
 **Situação: CONCLUÍDO.**
 
-- [CONCLUÍDO] Registro dos dias de leitura.
+- [CONCLUÍDO] Registro de dias de leitura.
 - [CONCLUÍDO] Sequência diária.
-- [TESTAR] Virada de dia e semana, dias sem leitura e atualização de sessões.
+- [TESTAR] Virada de dia e semana.
 
 ### 13. Conquistas e tokens
-
 **Situação: CONCLUÍDO.**
 
-- [CONCLUÍDO] Critérios e desbloqueio automático.
-- [CONCLUÍDO] Recompensas e saldo de tokens.
-- [TESTAR] Persistência das recompensas e atualização do saldo.
+- [CONCLUÍDO] Desbloqueio e recompensas.
+- [CONCLUÍDO] Saldo de tokens.
+- [TESTAR] Atualização e persistência.
 
-### 14. Meu caderno de leitura
-
+### 14. Caderno de leitura
 **Situação: CONCLUÍDO.**
 
-- [CONCLUÍDO] Trechos, notas e observações por livro.
+- [CONCLUÍDO] Trechos, notas e observações.
 - [CONCLUÍDO] Criação, edição e exclusão.
 - [TESTAR] Persistência após reinicialização.
 
 ### 15. Teclado e formulários
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Ajustes de login e cadastro.
-- [TESTAR] Teclado em dispositivos com telas pequenas.
-- [TESTAR] Validação e mensagens de erro dos formulários.
+- [TESTAR] Telas pequenas e validações.
 
 ### 16. Home
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Dashboard e estatísticas rápidas.
-- [TESTAR] Atualização ao retornar de uma leitura ou edição.
+- [TESTAR] Atualização ao voltar de outras telas.
 
 ### 17. Widgets Android
+**Situação: IMPLEMENTADOS — TESTES NATIVOS PENDENTES.**
 
-**Situação: IMPLEMENTADO — TESTES NATIVOS PENDENTES.**
-
-- [TESTAR] Widget de sequência de leitura.
-- [TESTAR] Widget do livro atual.
-- [TESTAR] Widget de meta diária.
-- [TESTAR] Widget de progresso.
-- [TESTAR] Atualização automática e redimensionamento na build.
+- [TESTAR] Sequência de leitura.
+- [TESTAR] Livro atual.
+- [TESTAR] Meta diária.
+- [TESTAR] Progresso.
+- [TESTAR] Atualização e redimensionamento.
 
 ### 18. Configurações
-
 **Situação: CONCLUÍDO.**
 
 - [CONCLUÍDO] Conta, tema e preferências literárias.
-- [TESTAR] Persistência após reiniciar.
-- [TESTAR] Consistência da aparência entre telas.
+- [TESTAR] Persistência e aplicação do tema.
 
 ---
 
 # B. PREPARAÇÃO PARA LANÇAMENTO
 
 ### 19. Identidade visual
+**Situação: PRINCIPAL CONCLUÍDO E VALIDADO.**
 
-**Situação: PARCIAL — LOGO E ÍCONE VALIDADOS.**
+- [VALIDADO — 29/10] Identidade oficial da coroa/livro.
+- [VALIDADO] Paleta em roxo e lilás.
+- [VALIDADO — 03/11] Ícone Android atualizado e exibido corretamente.
+- [VALIDADO — 04/11] Animação criada no Figma e exportada pelo LottieFiles.
+- [VALIDADO — 04/11] Integração da animação Lottie ao Crownly.
+- [VALIDADO — 04/11] Correção de cortes, piscadas e distorções.
+- [VALIDADO — 04/11] Versão final aprovada, com a coroa aparecendo, desaparecendo e retornando.
+- [CONCLUÍDO] Arquivo Lottie integrado à abertura do aplicativo.
+- [TESTAR] Transição da animação para login/Home em diferentes situações.
+- [PENDENTE] Conferir a splash nativa do Android na build, separadamente da animação Lottie.
+- [PENDENTE] Revisar símbolos temporários e pequenos detalhes visuais.
+- [TESTAR] Aparência em diferentes resoluções.
 
-- [VALIDADO — 29/10] Conceito da logo: livro aberto formando uma coroa com três estrelas.
-- [VALIDADO] Identidade em tons de roxo e lilás.
-- [CONCLUÍDO] Arquivos PNG preparados para Expo/Android.
-- [VALIDADO — 03/11] Substituição dos assets do Android.
-- [VALIDADO — 03/11] Nova logo aparecendo corretamente no aplicativo.
-- [PENDENTE] Criar/configurar splash screen oficial.
-- [PENDENTE] Revisar símbolos temporários nas telas.
-- [PENDENTE] Padronizar tipografia, espaçamentos e pequenos detalhes.
-- [TESTAR] Identidade visual em diferentes resoluções.
-
-**Decisão:** Manter as cores atuais do Crownly. Não redesenhar a logo.
+**Decisão:** Manter a logo, a paleta e a animação aprovadas. Não redesenhar a identidade.
 
 ### 20. Backend e banco de dados
-
 **Situação: FUNCIONAL — REVISÃO PENDENTE.**
 
 - [CONCLUÍDO] Relacionamentos entre biblioteca e prateleiras.
 - [CONCLUÍDO] Reordenação e transferência de livros.
 - [CONCLUÍDO] Informações bibliográficas personalizadas por usuário.
 - [VALIDADO] Integração dos dados personalizados com a leitura.
-- [PENDENTE] Revisar autenticação e autorização.
-- [PENDENTE] Conferir relacionamentos e índices do banco.
-- [PENDENTE] Revisar transações e tratamento de erros.
-- [PENDENTE] Conferir uploads e armazenamento de imagens.
-- [PENDENTE] Preparar backups e migrações.
+- [VALIDADO — 03/11] Conexão local e teste da rota de login corrigidos.
+- [PENDENTE] Revisar autenticação e autorização por usuário.
+- [PENDENTE] Validar entradas, erros e limites de requisições.
+- [PENDENTE] Conferir chaves estrangeiras, índices e transações.
+- [PENDENTE] Revisar consultas de Biblioteca, Leitura e Insights.
+- [PENDENTE] Revisar uploads e acesso às imagens.
+- [PENDENTE] Realizar backup e preparar migrações.
+- [PENDENTE] Substituir segredos que tenham sido expostos.
 
 ### 21. Hospedagem
-
 **Situação: PENDENTE — ESSENCIAL.**
 
-- [PENDENTE] Definir infraestrutura definitiva.
-- [PENDENTE] Preparar migração do MySQL para PostgreSQL/Supabase, caso a estratégia seja mantida.
-- [PENDENTE] Migrar dados e validar integridade.
-- [PENDENTE] Configurar armazenamento das imagens.
-- [PENDENTE] Hospedar a API Node.js/Express.
-- [PENDENTE] Configurar variáveis de ambiente, segredos, CORS e URL pública.
-- [PENDENTE] Integrar aplicativo ao backend hospedado.
-- [PENDENTE] Testar o funcionamento em redes externas.
+- [PENDENTE] Definir infraestrutura de produção.
+- [PENDENTE] Decidir estratégia definitiva de banco de dados.
+- [PENDENTE] Preparar migração do MySQL para PostgreSQL/Supabase, caso aprovada.
+- [PENDENTE] Validar dados migrados.
+- [PENDENTE] Configurar armazenamento de imagens.
+- [PENDENTE] Hospedar API Node.js/Express.
+- [PENDENTE] Configurar variáveis de ambiente, URL pública e CORS.
+- [PENDENTE] Conectar o aplicativo à API hospedada.
+- [PENDENTE] Testar em redes externas.
 
 ### 22. Finalização e publicação Android
-
 **Situação: PARCIAL — BUILD FINAL PENDENTE.**
 
-- [VALIDADO — 03/11] Identidade do ícone Android instalada e visualizada.
-- [PENDENTE] Configurar splash screen.
-- [PENDENTE] Revisar segurança e proteção de dados.
-- [PENDENTE] Tratar erros e carregamentos.
-- [PENDENTE] Revisar desempenho e mensagens do console.
-- [PENDENTE] Gerar build Android de produção.
-- [PENDENTE] Testar widgets e scanner na build.
-- [PENDENTE] Testar login, leitura, biblioteca e imagens fora do ambiente local.
-- [PENDENTE] Preparar distribuição da primeira versão.
+- [VALIDADO] Ícone oficial do Android.
+- [VALIDADO] Abertura animada com Lottie.
+- [PENDENTE] Validar splash nativa de produção.
+- [PENDENTE] Revisar segurança e proteção dos dados.
+- [PENDENTE] Verificar erros e carregamentos.
+- [PENDENTE] Conferir desempenho e logs.
+- [PENDENTE] Gerar build Android.
+- [PENDENTE] Testar scanner e widgets na build.
+- [PENDENTE] Validar todos os fluxos com backend hospedado.
+- [PENDENTE] Preparar distribuição da versão 1.0.0.
 
 ---
 
-# C. MELHORIAS PARA VERSÕES FUTURAS
+# C. FUNCIONALIDADES PARA VERSÕES FUTURAS
 
 ### 23. Navegação por gestos
-
 **Situação: OPCIONAL.**
 
 - Deslizar entre abas.
-- Navegação lateral por gestos.
-- Garantir compatibilidade com carrosséis e prateleiras.
-
-Não desenvolver antes da primeira build estável.
+- Avançar e voltar por gestos.
+- Evitar conflitos com carrosséis e arrastes.
 
 ### 24. OCR de capas
-
 **Situação: FORA DO ESCOPO.**
 
-- Reconhecimento de título e autor por fotografia.
-- Extração automática de dados por imagem.
-
-Decisão mantida: preservar o scanner ISBN.
+- Não implementar reconhecimento por fotografia nesta versão.
+- Manter o scanner ISBN funcional.
 
 ### 25. Loja e recompensas cosméticas
+**Situação: OPCIONAL.**
 
-**Situação: OPCIONAL — VERSÃO FUTURA.**
-
-- Molduras, temas e decorações adicionais.
+- Molduras, temas e novas decorações.
 - Variações de coroa.
-- Recompensas cosméticas e personagens.
+- Personagens e recompensas cosméticas.
 
 ---
 
-# D. ORDEM OFICIAL DA RETA FINAL
+# D. RETA FINAL — ORDEM DE EXECUÇÃO
 
-**Etapa 1 — Acabamento visual**
-- Concluir splash screen.
-- Substituir símbolos temporários.
-- Revisar consistência visual.
+**Etapa 1 — CONCLUÍDA EM 04/11**
 
-**Etapa 2 — Testes de regressão**
-- Verificar catálogo, biblioteca, leitura, prateleiras e decorações.
-- Validar persistência e tratamento de erros.
-- Corrigir somente falhas identificadas.
+Identidade visual principal: logo, ícones Android e animação Lottie.
 
-**Etapa 3 — Revisão do backend**
-- Segurança, autorização e validação.
-- Banco de dados, índices e transações.
-- Backups e preparação para produção.
+**Etapa 2 — PRÓXIMA**
 
-**Etapa 4 — Hospedagem**
-- Banco e armazenamento de imagens.
-- API hospedada.
-- Configuração do aplicativo para acesso externo.
+Testes de regressão das funcionalidades principais. Corrigir somente problemas identificados.
 
-**Etapa 5 — Build Android**
-- Gerar build instalável.
-- Testar em dispositivo real.
-- Validar widgets e scanner ISBN.
+**Etapa 3 — PENDENTE**
 
-**Etapa 6 — Validação e distribuição**
-- Executar checklist completo.
-- Corrigir falhas críticas.
-- Preparar a versão 1.0.0 para distribuição.
+Revisão do backend e banco de dados, incluindo segurança, integridade, autenticação e uploads.
+
+**Etapa 4 — PENDENTE**
+
+Hospedagem do banco, das imagens e da API.
+
+**Etapa 5 — PENDENTE**
+
+Build Android instalável, validação nativa da splash, scanner e widgets.
+
+**Etapa 6 — PENDENTE**
+
+Testes completos e preparação da distribuição.
 
 ---
 
-# E. HISTÓRICO RECENTE
+# E. HISTÓRICO DAS VALIDAÇÕES RECENTES
 
-- **17/10:** Metas de leitura, estados, avaliações e navegação de leitura validados.
-- **19/10:** Edição manual da página atual validada.
-- **20/10:** Tamanhos das capas ajustados e aprovados.
-- **21/10:** Edição de informações bibliográficas e gêneros validada.
-- **22/10:** Integração do LeituraModel.js com dados personalizados validada.
-- **29/10:** Movimentação de livros, pilhas e decorações confirmada como funcional.
-- **29/10:** Identidade visual da coroa/livro definida.
-- **03/11:** Ícones Android substituídos e nova logo confirmada no aplicativo.
+- **17/10:** Metas, avaliações, status e tela Ler.
+- **19/10:** Edição manual de páginas.
+- **20/10:** Dimensões das capas ajustadas.
+- **21/10:** Edição bibliográfica personalizada.
+- **22/10:** Integração com LeituraModel.js.
+- **29/10:** Livros, pilhas e decorações funcionando.
+- **03/11:** Ícone Android oficial validado.
+- **03/11:** Conexão local da API e login corrigidos.
+- **04/11:** Splash Lottie integrada ao Crownly.
+- **04/11:** Versão final da animação aprovada.
 
-**STATUS GERAL EM 03/11/2026:** As funcionalidades centrais estão implementadas, com validações importantes concluídas. Restam acabamento visual, testes integrados, revisão do backend, hospedagem e build Android.
-
-**Prioridade:** terminar o lançamento funcional, evitando expansão desnecessária do escopo.
+**STATUS EM 04/11/2026:** As funcionalidades centrais e a identidade visual principal estão implementadas. A fase restante concentra-se em testes integrados, revisão técnica, infraestrutura e distribuição Android.
