@@ -52,6 +52,23 @@ function validarPorcentagem(valor) {
     return Number(numero.toFixed(2));
 }
 
+function validarCor(corHex) {
+    if (corHex === null) {
+        return null;
+    }
+
+    if (
+        typeof corHex !== 'string' ||
+        !/^#[0-9A-Fa-f]{6}$/.test(corHex)
+    ) {
+        throw falha(
+            'Informe uma cor hexadecimal válida.'
+        );
+    }
+
+    return corHex.toUpperCase();
+}
+
 async function verificarEstante(
     connection,
     usuarioId,
@@ -79,6 +96,7 @@ async function verificarEstante(
 function formatarUnidade(registro) {
     return {
         unidadeId: Number(registro.id),
+        corHex: registro.cor_hex || null,
         itemId: Number(registro.item_id),
         estanteId: registro.estante_id === null
             ? null
@@ -105,7 +123,8 @@ async function listar(usuarioId, estanteId) {
              item_id,
              estante_id,
              posicao,
-             x_percent
+             x_percent,
+             cor_hex
          FROM usuario_decoracoes_unidades
          WHERE usuario_id = ?
          ORDER BY item_id, id`,
@@ -417,10 +436,84 @@ async function moverUnidade(
     }
 }
 
+async function alterarCor(
+    usuarioId,
+    estanteId,
+    unidadeId,
+    corHex
+) {
+    const idUnidade = validarNumero(
+        unidadeId,
+        'Unidade'
+    );
+
+    const novaCor = validarCor(corHex);
+
+    const connection = await pool.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const idEstante = await verificarEstante(
+            connection,
+            usuarioId,
+            estanteId,
+            true
+        );
+
+        const [unidades] = await connection.query(
+            `SELECT id
+             FROM usuario_decoracoes_unidades
+             WHERE id = ?
+               AND usuario_id = ?
+               AND estante_id = ?
+             FOR UPDATE`,
+            [idUnidade, usuarioId, idEstante]
+        );
+
+        if (!unidades.length) {
+            throw falha(
+                'Decoração não encontrada nesta prateleira.',
+                404
+            );
+        }
+
+        await connection.query(
+            `UPDATE usuario_decoracoes_unidades
+             SET cor_hex = ?
+             WHERE id = ?
+               AND usuario_id = ?
+               AND estante_id = ?`,
+            [
+                novaCor,
+                idUnidade,
+                usuarioId,
+                idEstante
+            ]
+        );
+
+        await connection.commit();
+
+        return {
+            mensagem: novaCor
+                ? 'Cor da decoração atualizada!'
+                : 'Cor original restaurada!',
+            unidadeId: idUnidade,
+            corHex: novaCor
+        };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
 module.exports = {
     listar,
     adicionar,
     remover,
+    alterarCor,
     removerUnidade,
     moverUnidade
 };

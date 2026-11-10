@@ -3,6 +3,7 @@ import React, {
     useRef,
     useState
 } from 'react';
+
 import {
     Modal,
     PanResponder,
@@ -11,19 +12,35 @@ import {
     StyleSheet,
     View
 } from 'react-native';
+
 import {
     ActivityIndicator,
     Button,
     Text,
     useTheme
 } from 'react-native-paper';
+
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 
 const TAMANHO_DECORACAO = 40;
+
 const POSICOES_INICIAIS = [9, 25, 41, 57, 73, 90];
+
+const CORES_DECORACAO = [
+    '#9C78B0',
+    '#D5A6BD',
+    '#8AAE9D',
+    '#E5BB72',
+    '#88A7CE',
+    '#B7A0E2',
+    '#E48D8D',
+    '#5B3A6E',
+    '#FFFFFF',
+    '#555555'
+];
 
 function limitar(valor, minimo, maximo) {
     return Math.max(minimo, Math.min(maximo, valor));
@@ -46,6 +63,15 @@ function obterPosicao(registro) {
     ] ?? 50;
 }
 
+function corDaUnidade(registro, theme) {
+    return registro.corHex || theme.colors.primary;
+}
+
+/*
+ * Editor da posição horizontal.
+ * Mantém o arraste e os botões já utilizados
+ * pelo Crownly.
+ */
 function TrilhaPosicao({
     registro,
     item,
@@ -54,6 +80,7 @@ function TrilhaPosicao({
     theme
 }) {
     const [largura, setLargura] = useState(0);
+
     const [percentual, setPercentual] = useState(
         obterPosicao(registro)
     );
@@ -85,39 +112,43 @@ function TrilhaPosicao({
         PanResponder.create({
             onStartShouldSetPanResponder: () =>
                 !dadosRef.current.bloqueado,
+
             onMoveShouldSetPanResponder: (_, gesto) =>
                 !dadosRef.current.bloqueado &&
                 Math.abs(gesto.dx) > 3,
+
             onPanResponderGrant: () => {
                 dadosRef.current.inicial =
                     dadosRef.current.percentual;
             },
+
             onPanResponderMove: (_, gesto) => {
                 if (dadosRef.current.bloqueado) return;
 
                 const percurso = Math.max(
                     1,
                     dadosRef.current.largura -
-                    TAMANHO_DECORACAO
+                        TAMANHO_DECORACAO
                 );
 
                 mudarVisual(
                     dadosRef.current.inicial +
-                    gesto.dx * 100 / percurso
+                        (gesto.dx * 100) / percurso
                 );
             },
+
             onPanResponderRelease: (_, gesto) => {
                 if (dadosRef.current.bloqueado) return;
 
                 const percurso = Math.max(
                     1,
                     dadosRef.current.largura -
-                    TAMANHO_DECORACAO
+                        TAMANHO_DECORACAO
                 );
 
                 const novo = mudarVisual(
                     dadosRef.current.inicial +
-                    gesto.dx * 100 / percurso
+                        (gesto.dx * 100) / percurso
                 );
 
                 if (
@@ -131,11 +162,13 @@ function TrilhaPosicao({
                     );
                 }
             },
+
             onPanResponderTerminate: () => {
                 mudarVisual(
                     dadosRef.current.inicial
                 );
             },
+
             onPanResponderTerminationRequest: () => false
         })
     ).current;
@@ -155,10 +188,11 @@ function TrilhaPosicao({
     }
 
     const posicaoPixels =
-        Math.max(
-            0,
-            largura - TAMANHO_DECORACAO
-        ) * percentual / 100;
+        Math.max(0, largura - TAMANHO_DECORACAO) *
+        percentual /
+        100;
+
+    const cor = corDaUnidade(registro, theme);
 
     return (
         <View
@@ -175,8 +209,9 @@ function TrilhaPosicao({
                     <Ionicons
                         name={item.icone || 'star-outline'}
                         size={22}
-                        color={theme.colors.primary}
+                        color={cor}
                     />
+
                     <Text
                         variant="titleSmall"
                         numberOfLines={1}
@@ -222,15 +257,14 @@ function TrilhaPosicao({
                             left: posicaoPixels,
                             backgroundColor:
                                 theme.colors.surface,
-                            borderColor:
-                                theme.colors.primary
+                            borderColor: cor
                         }
                     ]}
                 >
                     <Ionicons
                         name={item.icone || 'star-outline'}
                         size={26}
-                        color={theme.colors.primary}
+                        color={cor}
                     />
                 </View>
             </View>
@@ -268,6 +302,137 @@ function TrilhaPosicao({
     );
 }
 
+/*
+ * Paleta individual de cada decoração.
+ * null significa utilizar a cor original do tema.
+ */
+function SeletorCor({
+    registro,
+    bloqueado,
+    aoAlterar,
+    theme
+}) {
+    const corAtual = registro.corHex;
+
+    return (
+        <View
+            style={[
+                styles.seletorCor,
+                {
+                    borderColor:
+                        theme.colors.outlineVariant
+                }
+            ]}
+        >
+            <View style={styles.cabecalhoCor}>
+                <Text variant="labelLarge">
+                    Cor da decoração
+                </Text>
+
+                <Text
+                    variant="labelSmall"
+                    style={{
+                        color:
+                            theme.colors.onSurfaceVariant
+                    }}
+                >
+                    {corAtual || 'Cor original'}
+                </Text>
+            </View>
+
+            <View style={styles.paletaCores}>
+                {CORES_DECORACAO.map(cor => {
+                    const selecionada = corAtual === cor;
+
+                    return (
+                        <Pressable
+                            key={cor}
+                            disabled={bloqueado}
+                            onPress={() =>
+                                aoAlterar(
+                                    registro.unidadeId,
+                                    cor
+                                )
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                `Selecionar cor ${cor}`
+                            }
+                            style={[
+                                styles.areaCor,
+                                {
+                                    borderColor: selecionada
+                                        ? theme.colors.primary
+                                        : 'transparent',
+                                    opacity: bloqueado
+                                        ? 0.5
+                                        : 1
+                                }
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.circuloCor,
+                                    {
+                                        backgroundColor: cor,
+                                        borderColor:
+                                            theme.colors.outline
+                                    }
+                                ]}
+                            >
+                                {selecionada && (
+                                    <Ionicons
+                                        name="checkmark"
+                                        size={18}
+                                        color={
+                                            cor === '#FFFFFF'
+                                                ? '#333333'
+                                                : '#FFFFFF'
+                                        }
+                                    />
+                                )}
+                            </View>
+                        </Pressable>
+                    );
+                })}
+            </View>
+
+            <Pressable
+                disabled={bloqueado || !corAtual}
+                onPress={() =>
+                    aoAlterar(
+                        registro.unidadeId,
+                        null
+                    )
+                }
+                style={[
+                    styles.restaurarCor,
+                    {
+                        opacity: bloqueado || !corAtual
+                            ? 0.45
+                            : 1
+                    }
+                ]}
+            >
+                <Ionicons
+                    name="refresh-outline"
+                    size={17}
+                    color={theme.colors.primary}
+                />
+
+                <Text
+                    variant="labelMedium"
+                    style={{
+                        color: theme.colors.primary
+                    }}
+                >
+                    Restaurar cor original
+                </Text>
+            </Pressable>
+        </View>
+    );
+}
+
 export default function DecoracoesPrateleira({
     estanteId,
     editavel = false
@@ -278,6 +443,7 @@ export default function DecoracoesPrateleira({
     const [loja, setLoja] = useState([]);
     const [unidades, setUnidades] = useState([]);
     const [colocados, setColocados] = useState([]);
+
     const [
         larguraPrateleira,
         setLarguraPrateleira
@@ -356,21 +522,24 @@ export default function DecoracoesPrateleira({
 
     function encontrarItem(itemId) {
         return loja.find(
-            item => Number(item.id) === Number(itemId)
+            item =>
+                Number(item.id) === Number(itemId)
         );
     }
 
     function totalDoItem(itemId) {
         return unidades.filter(
             unidade =>
-                Number(unidade.itemId) === Number(itemId)
+                Number(unidade.itemId) ===
+                Number(itemId)
         ).length;
     }
 
     function disponiveisDoItem(itemId) {
         return unidades.filter(
             unidade =>
-                Number(unidade.itemId) === Number(itemId) &&
+                Number(unidade.itemId) ===
+                    Number(itemId) &&
                 unidade.estanteId == null
         ).length;
     }
@@ -408,7 +577,8 @@ export default function DecoracoesPrateleira({
                     {
                         method: 'POST',
                         headers: {
-                            Authorization: `Bearer ${token}`
+                            Authorization:
+                                `Bearer ${token}`
                         },
                         body: JSON.stringify({
                             itemId: Number(item.id)
@@ -427,7 +597,8 @@ export default function DecoracoesPrateleira({
                     {
                         method: 'DELETE',
                         headers: {
-                            Authorization: `Bearer ${token}`
+                            Authorization:
+                                `Bearer ${token}`
                         }
                     }
                 ),
@@ -463,21 +634,13 @@ export default function DecoracoesPrateleira({
         );
 
         try {
-            console.log(
-                '[DECORACAO] Salvando:',
-                {
-                    estanteId,
-                    unidadeId,
-                    xPercent: valor
-                }
-            );
-
             await api(
                 `/conquistas/decoracoes/${estanteId}/unidades/${unidadeId}`,
                 {
                     method: 'PATCH',
                     headers: {
-                        Authorization: `Bearer ${token}`
+                        Authorization:
+                            `Bearer ${token}`
                     },
                     body: JSON.stringify({
                         xPercent: valor
@@ -485,12 +648,7 @@ export default function DecoracoesPrateleira({
                 }
             );
 
-            console.log(
-                '[DECORACAO] PATCH concluído'
-            );
-
             await carregar();
-
             return true;
         } catch (error) {
             setColocados(anteriores);
@@ -499,6 +657,72 @@ export default function DecoracoesPrateleira({
                 error?.mensagem ||
                 error?.message ||
                 'Não foi possível salvar a posição.'
+            );
+
+            return false;
+        } finally {
+            salvandoRef.current = false;
+            setSalvando(false);
+        }
+    }
+
+    async function alterarCor(unidadeId, corHex) {
+        if (salvandoRef.current) return false;
+
+        const atual = colocados.find(
+            registro =>
+                Number(registro.unidadeId) ===
+                Number(unidadeId)
+        );
+
+        if (!atual) return false;
+        if (atual.corHex === corHex) return true;
+
+        const anteriores = colocados.map(
+            registro => ({ ...registro })
+        );
+
+        salvandoRef.current = true;
+        setSalvando(true);
+        setErro('');
+
+        // Mostra a cor escolhida imediatamente.
+        setColocados(lista =>
+            lista.map(registro =>
+                Number(registro.unidadeId) ===
+                Number(unidadeId)
+                    ? {
+                        ...registro,
+                        corHex
+                    }
+                    : registro
+            )
+        );
+
+        try {
+            await api(
+                `/conquistas/decoracoes/${estanteId}/unidades/${unidadeId}/cor`,
+                {
+                    method: 'PATCH',
+                    headers: {
+                        Authorization:
+                            `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        corHex
+                    })
+                }
+            );
+
+            await carregar();
+            return true;
+        } catch (error) {
+            setColocados(anteriores);
+
+            setErro(
+                error?.mensagem ||
+                error?.message ||
+                'Não foi possível salvar a cor.'
             );
 
             return false;
@@ -571,7 +795,10 @@ export default function DecoracoesPrateleira({
                                         'star-outline'
                                     }
                                     size={32}
-                                    color={theme.colors.primary}
+                                    color={corDaUnidade(
+                                        registro,
+                                        theme
+                                    )}
                                 />
                             </View>
                         );
@@ -641,13 +868,13 @@ export default function DecoracoesPrateleira({
                                     color={theme.colors.primary}
                                 />
 
-                                <View>
+                                <View style={styles.tituloTexto}>
                                     <Text variant="titleLarge">
                                         Decorar prateleira
                                     </Text>
 
                                     <Text variant="bodySmall">
-                                        Organize seus enfeites
+                                        Organize e personalize seus enfeites
                                     </Text>
                                 </View>
                             </View>
@@ -670,13 +897,13 @@ export default function DecoracoesPrateleira({
 
                         {salvando && (
                             <View
-                                style={
-                                    styles.indicadorSalvando
-                                }
+                                style={styles.indicadorSalvando}
                             >
                                 <ActivityIndicator
                                     size="small"
-                                    color={theme.colors.primary}
+                                    color={
+                                        theme.colors.primary
+                                    }
                                 />
 
                                 <Text variant="bodySmall">
@@ -718,8 +945,8 @@ export default function DecoracoesPrateleira({
                                 </Text>
 
                                 <Text variant="bodySmall">
-                                    Arraste ou use as setas
-                                    para ajustar.
+                                    Arraste, use as setas ou escolha
+                                    uma cor para cada enfeite.
                                 </Text>
 
                                 {carregando &&
@@ -738,8 +965,7 @@ export default function DecoracoesPrateleira({
                                                 styles.estadoVazio,
                                                 {
                                                     backgroundColor:
-                                                        theme.colors
-                                                            .surfaceVariant
+                                                        theme.colors.surfaceVariant
                                                 }
                                             ]}
                                         >
@@ -777,6 +1003,13 @@ export default function DecoracoesPrateleira({
                                             }
                                             bloqueado={salvando}
                                             aoMover={mover}
+                                            theme={theme}
+                                        />
+
+                                        <SeletorCor
+                                            registro={registro}
+                                            bloqueado={salvando}
+                                            aoAlterar={alterarCor}
                                             theme={theme}
                                         />
 
@@ -832,8 +1065,7 @@ export default function DecoracoesPrateleira({
                                                 styles.itemInventario,
                                                 {
                                                     borderColor:
-                                                        theme.colors
-                                                            .outlineVariant
+                                                        theme.colors.outlineVariant
                                                 }
                                             ]}
                                         >
@@ -853,15 +1085,11 @@ export default function DecoracoesPrateleira({
                                                     styles.dadosInventario
                                                 }
                                             >
-                                                <Text
-                                                    variant="titleSmall"
-                                                >
+                                                <Text variant="titleSmall">
                                                     {item.nome}
                                                 </Text>
 
-                                                <Text
-                                                    variant="bodySmall"
-                                                >
+                                                <Text variant="bodySmall">
                                                     {disponiveis} disponíveis
                                                     {' '}de {total}
                                                 </Text>
@@ -880,10 +1108,8 @@ export default function DecoracoesPrateleira({
                                                     {
                                                         backgroundColor:
                                                             disponiveis > 0
-                                                                ? theme.colors
-                                                                    .primary
-                                                                : theme.colors
-                                                                    .surfaceDisabled
+                                                                ? theme.colors.primary
+                                                                : theme.colors.surfaceDisabled
                                                     }
                                                 ]}
                                             >
@@ -891,8 +1117,7 @@ export default function DecoracoesPrateleira({
                                                     name="add"
                                                     size={23}
                                                     color={
-                                                        theme.colors
-                                                            .onPrimary
+                                                        theme.colors.onPrimary
                                                     }
                                                 />
                                             </Pressable>
@@ -942,6 +1167,7 @@ const styles = StyleSheet.create({
         ...StyleSheet.absoluteFillObject,
         overflow: 'visible'
     },
+
     decoracaoPrateleira: {
         position: 'absolute',
         bottom: 8,
@@ -950,6 +1176,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
+
     botaoDecorar: {
         position: 'absolute',
         top: 5,
@@ -964,11 +1191,13 @@ const styles = StyleSheet.create({
         elevation: 3,
         zIndex: 5
     },
+
     modalFundo: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.45)',
         justifyContent: 'flex-end'
     },
+
     modalConteudo: {
         width: '100%',
         height: '87%',
@@ -976,6 +1205,7 @@ const styles = StyleSheet.create({
         borderTopRightRadius: 26,
         overflow: 'hidden'
     },
+
     modalCabecalho: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -984,12 +1214,18 @@ const styles = StyleSheet.create({
         paddingTop: 20,
         paddingBottom: 14
     },
+
     tituloModal: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
         flex: 1
     },
+
+    tituloTexto: {
+        flex: 1
+    },
+
     indicadorSalvando: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -997,24 +1233,29 @@ const styles = StyleSheet.create({
         gap: 8,
         paddingVertical: 8
     },
+
     caixaErro: {
         marginHorizontal: 18,
         marginBottom: 9,
         borderRadius: 10,
         padding: 12
     },
+
     conteudoRolavel: {
         flex: 1
     },
+
     conteudoInterno: {
         paddingHorizontal: 18,
         paddingBottom: 30
     },
+
     secao: {
         marginTop: 14,
         marginBottom: 20,
         gap: 12
     },
+
     estadoVazio: {
         minHeight: 110,
         borderRadius: 14,
@@ -1023,33 +1264,40 @@ const styles = StyleSheet.create({
         gap: 10,
         padding: 15
     },
+
     editorItem: {
-        marginBottom: 6
+        marginBottom: 12
     },
+
     trilhaContainer: {
         borderRadius: 16,
         padding: 14,
         gap: 12
     },
+
     trilhaCabecalho: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 10
     },
+
     nomeDecoracao: {
         flexDirection: 'row',
         alignItems: 'center',
         flex: 1,
         gap: 9
     },
+
     nomeTexto: {
         flexShrink: 1
     },
+
     trilha: {
         height: 57,
         justifyContent: 'center'
     },
+
     linhaTrilha: {
         position: 'absolute',
         left: 18,
@@ -1057,6 +1305,7 @@ const styles = StyleSheet.create({
         height: 5,
         borderRadius: 4
     },
+
     enfeiteArrastavel: {
         position: 'absolute',
         height: TAMANHO_DECORACAO,
@@ -1067,11 +1316,62 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         elevation: 2
     },
+
     controlesTrilha: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between'
     },
+
+    seletorCor: {
+        marginTop: 8,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        borderWidth: 1,
+        borderRadius: 15,
+        gap: 10
+    },
+
+    cabecalhoCor: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8
+    },
+
+    paletaCores: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 8
+    },
+
+    areaCor: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        borderWidth: 2,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    circuloCor: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center'
+    },
+
+    restaurarCor: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 7,
+        paddingVertical: 7
+    },
+
     botaoRemover: {
         alignSelf: 'flex-end',
         flexDirection: 'row',
@@ -1080,6 +1380,7 @@ const styles = StyleSheet.create({
         marginTop: 7,
         padding: 7
     },
+
     itemInventario: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -1088,10 +1389,12 @@ const styles = StyleSheet.create({
         padding: 12,
         gap: 12
     },
+
     dadosInventario: {
         flex: 1,
         gap: 4
     },
+
     botaoAdicionar: {
         width: 38,
         height: 38,
@@ -1099,6 +1402,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center'
     },
+
     modalRodape: {
         borderTopWidth: 1,
         paddingHorizontal: 20,

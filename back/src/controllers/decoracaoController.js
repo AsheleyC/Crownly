@@ -84,10 +84,26 @@ async function moverUnidade(req, res) {
     }
 }
 
+async function alterarCor(req, res) {
+    try {
+        const dados = await DecoracaoModel.alterarCor(
+            req.usuarioId,
+            req.params.estanteId,
+            req.params.unidadeId,
+            req.body?.corHex
+        );
+
+        return res.json(dados);
+    } catch (error) {
+        return responderErro(res, error);
+    }
+}
+
 module.exports = {
     listar,
     adicionar,
     remover,
     removerUnidade,
-    moverUnidade
+    moverUnidade,
+    alterarCor
 };
