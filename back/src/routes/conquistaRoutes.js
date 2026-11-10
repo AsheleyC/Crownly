@@ -36,15 +36,12 @@ router.post(
     authMiddleware,
     DecoracaoController.adicionar
 );
+
+// Movimentação das decorações
 router.patch(
     '/decoracoes/:estanteId/unidades/:unidadeId',
     authMiddleware,
     DecoracaoController.moverUnidade
-);
-router.patch(
-    '/decoracoes/:estanteId/unidades/:unidadeId/cor',
-    authMiddleware,
-    DecoracaoController.alterarCor
 );
 router.delete(
     '/decoracoes/:estanteId/unidades/:unidadeId',
