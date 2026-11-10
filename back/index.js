@@ -1,11 +1,10 @@
-
 require('dotenv').config();
 
-const ip = require('ip');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const pool = require('./src/database/connection');
+
 const authRoutes = require('./src/routes/authRoutes');
 const perfilRoutes = require('./src/routes/perfilRoutes');
 const livroRoutes = require('./src/routes/livroRoutes');
@@ -19,10 +18,13 @@ const homeRoutes = require('./src/routes/homeRoutes');
 const preferenciasRoutes = require('./src/routes/preferenciasRoutes');
 
 const app = express();
-
+app.disable('x-powered-by');
 app.use(cors());
 app.use(express.json({ limit: '12mb' }));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+app.use('/uploads', express.static(
+    path.join(__dirname, 'uploads')
+));
 
 app.use('/auth', authRoutes);
 app.use('/perfil', perfilRoutes);
@@ -44,20 +46,18 @@ app.get('/', (req, res) => {
 
 app.get('/health', async (req, res) => {
     try {
-        const [resultado] = await pool.query('SELECT NOW() AS horario');
+        await pool.query('SELECT 1');
 
         return res.json({
             api: 'online',
-            banco: 'conectado',
-            horario: resultado[0].horario
+            banco: 'conectado'
         });
     } catch (error) {
-        console.error(error);
+        console.error('Falha na verificação do banco:', error);
 
-        return res.status(500).json({
+        return res.status(503).json({
             api: 'online',
-            banco: 'erro',
-            erro: error.message
+            banco: 'indisponível'
         });
     }
 });
@@ -65,5 +65,7 @@ app.get('/health', async (req, res) => {
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor rodando em: http://${ip.address()}:${PORT}`);
+    console.log(
+        `Servidor Crownly rodando na porta ${PORT}`
+    );
 });
