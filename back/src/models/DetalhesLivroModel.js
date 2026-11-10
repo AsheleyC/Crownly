@@ -53,8 +53,8 @@ async function buscar(usuarioId, livroId) {
             b.nota,
             b.resenha,
             b.formato,
-            b.data_inicio,
-            b.data_fim,
+            DATE_FORMAT(b.data_inicio, '%Y-%m-%d') AS data_inicio,
+            DATE_FORMAT(b.data_fim, '%Y-%m-%d') AS data_fim,
             COALESCE(s.total_sessoes, 0) AS total_sessoes,
             COALESCE(s.tempo_total_segundos, 0) AS tempo_total_segundos,
             COALESCE(s.paginas_lidas, 0) AS paginas_lidas_sessoes,
@@ -83,6 +83,17 @@ async function buscar(usuarioId, livroId) {
     );
 
     return livros[0] || null;
+}
+
+async function salvarDatasLeitura(usuarioId, livroId, dataInicio, dataFim) {
+    const [resultado] = await pool.query(
+        `UPDATE biblioteca
+         SET data_inicio = ?, data_fim = ?
+         WHERE usuario_id = ? AND livro_id = ?`,
+        [dataInicio, dataFim, usuarioId, livroId]
+    );
+
+    return resultado.affectedRows > 0;
 }
 
 async function salvarResenha(usuarioId, livroId, resenha) {
@@ -364,6 +375,7 @@ async function removerDaBiblioteca(usuarioId, livroId) {
 
 module.exports = {
     buscar,
+    salvarDatasLeitura,
     salvarAparencia,
     restaurarAparencia,
     removerDaBiblioteca,

@@ -14,7 +14,8 @@ const {
     removerDaBiblioteca,
     salvarResenha,
     salvarInformacoes,
-    restaurarInformacoes
+    restaurarInformacoes,
+    salvarDatasLeitura
 } = require('../controllers/detalhesLivroController');
 const {
     atualizarProgresso
@@ -30,6 +31,7 @@ router.get('/:id/detalhes', authMiddleware, buscarDetalhes);
 
 router.put('/:id/informacoes', authMiddleware, salvarInformacoes);
 router.delete('/:id/informacoes', authMiddleware, restaurarInformacoes);
+router.put('/:id/datas-leitura', authMiddleware, salvarDatasLeitura);
 
 router.put('/:id/aparencia', authMiddleware, salvarAparencia);
 router.delete('/:id/aparencia/:tipo', authMiddleware, restaurarAparencia);

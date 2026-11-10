@@ -239,6 +239,61 @@ async function restaurarInformacoes(req, res) {
     }
 }
 
+// Datas independentes das sessões: YYYY-MM-DD ou null.
+function validarDataLeitura(valor, nomeCampo) {
+    if (valor === null) return null;
+
+    if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) {
+        throw erroValidacao(`${nomeCampo}: use uma data válida ou deixe em branco.`);
+    }
+
+    const [ano, mes, dia] = valor.split('-').map(Number);
+    const bissexto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+    const diasMes = [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+    if (ano < 1000 || mes < 1 || mes > 12 || dia < 1 || dia > diasMes[mes - 1]) {
+        throw erroValidacao(`${nomeCampo}: data inválida.`);
+    }
+
+    return valor;
+}
+
+async function salvarDatasLeitura(req, res) {
+    try {
+        const livroId = idValido(req);
+        if (!livroId) {
+            return res.status(400).json({ mensagem: 'Livro inválido.' });
+        }
+
+        const dataInicio = validarDataLeitura(req.body?.data_inicio, 'Início');
+        const dataFim = validarDataLeitura(req.body?.data_fim, 'Término');
+
+        if (dataInicio && dataFim && dataFim < dataInicio) {
+            return res.status(400).json({
+                mensagem: 'A data de término não pode ser anterior à data de início.'
+            });
+        }
+
+        const atualizou = await DetalhesLivroModel.salvarDatasLeitura(
+            req.usuarioId, livroId, dataInicio, dataFim
+        );
+
+        if (!atualizou) {
+            return res.status(404).json({
+                mensagem: 'Livro não encontrado na sua biblioteca.'
+            });
+        }
+
+        const livro = await DetalhesLivroModel.buscar(req.usuarioId, livroId);
+        return res.json({ mensagem: 'Datas de leitura atualizadas.', livro });
+    } catch (error) {
+        console.error('Erro ao salvar datas de leitura:', error);
+        return res.status(error.status || 500).json({
+            mensagem: error.status ? error.message : 'Não foi possível salvar as datas.'
+        });
+    }
+}
+
 async function salvarResenha(req, res) {
     try {
         const livroId = idValido(req);
@@ -487,6 +542,7 @@ async function removerDaBiblioteca(req, res) {
 
 module.exports = {
     buscarDetalhes,
+    salvarDatasLeitura,
     salvarAparencia,
     restaurarAparencia,
     removerDaBiblioteca,

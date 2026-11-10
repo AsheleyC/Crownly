@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
     Image,
+    Platform,
     Pressable,
     ScrollView,
     Share,
@@ -20,6 +21,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import BookCover from '../components/BookCover';
@@ -102,6 +104,33 @@ function organizarGenerosEmTags(genero) {
     return resultado;
 }
 
+// O backend usa YYYY-MM-DD; a interface exibe DD/MM/AAAA.
+function dataParaTela(valor) {
+    if (!valor) return '';
+    const iso = String(valor).slice(0, 10);
+    const partes = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : '';
+}
+
+function dataParaApi(valor) {
+    const texto = String(valor || '').trim();
+    if (!texto) return null;
+    const partes = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!partes) throw new Error('Informe as datas no formato DD/MM/AAAA.');
+
+    const dia = Number(partes[1]);
+    const mes = Number(partes[2]);
+    const ano = Number(partes[3]);
+    const bissexto = ano % 4 === 0 && (ano % 100 !== 0 || ano % 400 === 0);
+    const diasMes = [31, bissexto ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+    if (ano < 1000 || mes < 1 || mes > 12 || dia < 1 || dia > diasMes[mes - 1]) {
+        throw new Error('Informe uma data válida.');
+    }
+
+    return `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+
 function StatCard({ icon, titulo, valor, theme }) {
     return (
         <View
@@ -159,6 +188,10 @@ export default function DetalhesLivroScreen({ route, navigation }) {
     const [dialogRemover, setDialogRemover] = useState(false);
     const [dialogAparencia, setDialogAparencia] = useState(false);
     const [dialogStatus, setDialogStatus] = useState(false);
+    const [dialogDatasLeitura, setDialogDatasLeitura] = useState(false);
+    const [salvandoDatasLeitura, setSalvandoDatasLeitura] = useState(false);
+    const [dataInicioEdicao, setDataInicioEdicao] = useState('');
+    const [dataFimEdicao, setDataFimEdicao] = useState('');
 
     const [paginaNova, setPaginaNova] = useState('');
     const [textoResenha, setTextoResenha] = useState('');
@@ -487,6 +520,98 @@ export default function DetalhesLivroScreen({ route, navigation }) {
             );
         } finally {
             setRestaurandoInformacoes(false);
+        }
+    }
+
+    function abrirCalendarioLeitura(campo) {
+        if (salvandoDatasLeitura) return;
+
+        // Android: abre o calendário nativo sobre a janela de edição.
+        if (Platform.OS !== 'android') {
+            setErro('O calendário nativo desta versão está disponível no Android.');
+            return;
+        }
+
+        const textoAtual = campo === 'inicio' ? dataInicioEdicao : dataFimEdicao;
+        const partes = textoAtual.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        const inicial = partes
+            ? new Date(Number(partes[3]), Number(partes[2]) - 1, Number(partes[1]))
+            : new Date();
+        const dataInicial = Number.isNaN(inicial.getTime()) ? new Date() : inicial;
+
+        DateTimePickerAndroid.open({
+            value: dataInicial,
+            mode: 'date',
+            display: 'calendar',
+
+            onValueChange: (evento, selecionada) => {
+                if (!selecionada) return;
+
+                const dia = String(selecionada.getDate()).padStart(2, '0');
+                const mes = String(selecionada.getMonth() + 1).padStart(2, '0');
+                const ano = String(selecionada.getFullYear()).padStart(4, '0');
+
+                const texto = `${dia}/${mes}/${ano}`;
+
+                setErro('');
+
+                if (campo === 'inicio') {
+                    setDataInicioEdicao(texto);
+                } else {
+                    setDataFimEdicao(texto);
+                }
+            },
+
+            onDismiss: () => {
+                // Usuário fechou o calendário sem escolher uma data.
+            }
+        });
+    }
+
+    function abrirEdicaoDatasLeitura() {
+        if (!livro) return;
+        setDataInicioEdicao(dataParaTela(livro.data_inicio));
+        setDataFimEdicao(dataParaTela(livro.data_fim));
+        setDialogDatasLeitura(true);
+    }
+
+    async function salvarDatasLeitura() {
+        if (!livro || salvandoDatasLeitura) return;
+
+        let data_inicio;
+        let data_fim;
+        try {
+            data_inicio = dataParaApi(dataInicioEdicao);
+            data_fim = dataParaApi(dataFimEdicao);
+        } catch (error) {
+            setErro(error.message);
+            return;
+        }
+
+        if (data_inicio && data_fim && data_fim < data_inicio) {
+            setErro('A data de término não pode ser anterior à data de início.');
+            return;
+        }
+
+        try {
+            setErro('');
+            setSalvandoDatasLeitura(true);
+            const resposta = await api(`/livros/${livroId}/datas-leitura`, {
+                method: 'PUT',
+                headers: autorizacao,
+                body: JSON.stringify({ data_inicio, data_fim })
+            });
+
+            if (resposta?.livro) {
+                setLivro(resposta.livro);
+            } else {
+                await carregar();
+            }
+            setDialogDatasLeitura(false);
+        } catch (error) {
+            setErro(error?.message || 'Não foi possível salvar as datas.');
+        } finally {
+            setSalvandoDatasLeitura(false);
         }
     }
 
@@ -1085,6 +1210,44 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                             )}
                         </View>
                     )}
+
+                <View
+                    style={[
+                        styles.card,
+                        {
+                            backgroundColor: theme.colors.surface,
+                            borderColor: theme.colors.outline
+                        }
+                    ]}
+                >
+                    <View style={styles.informacoesActions}>
+                        <View style={styles.informacoesHeaderText}>
+                            <Text style={[styles.informacoesSectionTitle, { color: theme.colors.text }]}>
+                                Histórico de leitura
+                            </Text>
+                            <Text style={[styles.informacoesSubtitle, { color: theme.colors.textSecondary }]}>
+                                Datas opcionais da sua biblioteca
+                            </Text>
+                        </View>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Editar datas de leitura"
+                            onPress={abrirEdicaoDatasLeitura}
+                            style={[styles.informacoesEditButton, { borderColor: theme.colors.primary }]}
+                        >
+                            <Ionicons name="calendar-outline" size={17} color={theme.colors.primary} />
+                            <Text style={[styles.informacoesEditText, { color: theme.colors.primary }]}>
+                                Editar
+                            </Text>
+                        </Pressable>
+                    </View>
+                    <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                        Início: {dataParaTela(livro.data_inicio) || 'Não informado'}
+                    </Text>
+                    <Text style={[styles.metadata, { color: theme.colors.textSecondary }]}>
+                        Término: {dataParaTela(livro.data_fim) || 'Não informado'}
+                    </Text>
+                </View>
             </View>
         );
     }
@@ -2020,6 +2183,97 @@ export default function DetalhesLivroScreen({ route, navigation }) {
                 </Dialog>
 
                 <Dialog
+                    visible={dialogDatasLeitura}
+                    onDismiss={() => {
+                        if (!salvandoDatasLeitura) setDialogDatasLeitura(false);
+                    }}
+                    style={{ backgroundColor: theme.colors.surface }}
+                >
+                    <Dialog.Title style={{ color: theme.colors.text }}>
+                        Datas de leitura
+                    </Dialog.Title>
+                    <Dialog.Content>
+                        <Text style={[styles.informacoesHelper, { color: theme.colors.textSecondary }]}>
+                            Preencha uma, as duas ou nenhuma. Para apagar uma data, deixe o campo vazio.
+                        </Text>
+                        <View style={styles.informacoesCampo}>
+                            <Text style={[styles.informacoesLabel, { color: theme.colors.text }]}>
+                                Data de início (opcional)
+                            </Text>
+                            <View style={styles.dateFieldRow}>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Abrir calendário da data de início"
+                                    disabled={salvandoDatasLeitura}
+                                    onPress={() => abrirCalendarioLeitura('inicio')}
+                                    style={[styles.dateInput, styles.datePickerButton, {
+                                        backgroundColor: theme.colors.background,
+                                        borderColor: theme.colors.outline
+                                    }]}
+                                >
+                                    <Text style={{ color: dataInicioEdicao ? theme.colors.text : theme.colors.textSecondary }}>
+                                        {dataInicioEdicao || 'Selecionar data'}
+                                    </Text>
+                                    <Ionicons name="calendar-outline" size={22} color={theme.colors.primary} />
+                                </Pressable>
+                                {!!dataInicioEdicao && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Limpar data de início"
+                                        disabled={salvandoDatasLeitura}
+                                        onPress={() => setDataInicioEdicao('')}
+                                        style={styles.dateClearButton}
+                                    >
+                                        <Ionicons name="close-circle-outline" size={25} color={theme.colors.textSecondary} />
+                                    </Pressable>
+                                )}
+                            </View>
+                        </View>
+                        <View style={styles.informacoesCampo}>
+                            <Text style={[styles.informacoesLabel, { color: theme.colors.text }]}>
+                                Data de término (opcional)
+                            </Text>
+                            <View style={styles.dateFieldRow}>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Abrir calendário da data de término"
+                                    disabled={salvandoDatasLeitura}
+                                    onPress={() => abrirCalendarioLeitura('fim')}
+                                    style={[styles.dateInput, styles.datePickerButton, {
+                                        backgroundColor: theme.colors.background,
+                                        borderColor: theme.colors.outline
+                                    }]}
+                                >
+                                    <Text style={{ color: dataFimEdicao ? theme.colors.text : theme.colors.textSecondary }}>
+                                        {dataFimEdicao || 'Selecionar data'}
+                                    </Text>
+                                    <Ionicons name="calendar-outline" size={22} color={theme.colors.primary} />
+                                </Pressable>
+                                {!!dataFimEdicao && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Limpar data de término"
+                                        disabled={salvandoDatasLeitura}
+                                        onPress={() => setDataFimEdicao('')}
+                                        style={styles.dateClearButton}
+                                    >
+                                        <Ionicons name="close-circle-outline" size={25} color={theme.colors.textSecondary} />
+                                    </Pressable>
+                                )}
+                            </View>
+                        </View>
+                    </Dialog.Content>
+                    <Dialog.Actions>
+                        <Button disabled={salvandoDatasLeitura} onPress={() => setDialogDatasLeitura(false)}>
+                            Cancelar
+                        </Button>
+                        <Button loading={salvandoDatasLeitura} disabled={salvandoDatasLeitura} onPress={salvarDatasLeitura}>
+                            Salvar
+                        </Button>
+                    </Dialog.Actions>
+                </Dialog>
+
+                <Dialog
                     visible={dialogProgresso}
                     onDismiss={() => {
                         if (!salvandoProgresso) setDialogProgresso(false);
@@ -2378,6 +2632,35 @@ export default function DetalhesLivroScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+    dateFieldRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10
+    },
+    datePickerButton: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        minHeight: 48
+    },
+    dateClearButton: {
+        minWidth: 34,
+        height: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 12,
+        marginTop: 8
+    },
+    dateInput: {
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        fontSize: 16,
+        marginTop: 8,
+        marginBottom: 12
+    },
     container: {
         flex: 1
     },
